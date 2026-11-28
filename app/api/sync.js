@@ -3,6 +3,7 @@ import { sql, currentUser, isOwnerEmail, isAdminEmail, hasAdminPass, send, OWNER
 import { pushTo } from './_push.js';
 // 🔔 Aqlli bildirishnomalar: cron kerak emas — vaqti kelgach birinchi sync bajaradi (kuniga bir marta, bazadagi qulf bilan)
 const JOBS_DONE = new Set();
+let TOUR_AT = 0; // tugagan turnirlarni tekshirish: 30 soniyada bir
 async function once(db, job, day) {
   const k = job + day; if (JOBS_DONE.has(k)) return false;
   const [r] = await db`insert into daily_jobs (job, day) values (${job}, ${day}::date) on conflict do nothing returning job`;
@@ -60,22 +61,28 @@ export default async function handler(req, res) {
     const seenQ = db`update users set last_seen = now() where id = ${uid} and (last_seen is null or last_seen < now() - interval '10 seconds')`;
     // ⚡ Yengil tekshiruv: bitta kichik so'rov bilan "biror narsa o'zgardimi?" barmoq izi (fingerprint).
     // O'zgarmagan bo'lsa og'ir so'rovlar umuman ishlamaydi — server CPU'si ~10 baravar kam sarflanadi.
-    const [fpRow] = await db`select concat_ws(':', ${admin}::text, (now() at time zone 'Asia/Tashkent')::date::text,
-      (select count(*) || '.' || coalesce(max(id), 0) || '.' || coalesce(sum(length(body)), 0) || '.' || count(*) filter (where is_hidden) || '.' || count(*) filter (where created_at > now()) || '.' || coalesce(sum(hashtext(coalesce(poll::text, ''))), 0) from posts),
-      (select count(*) from post_likes), (select count(*) || '.' || coalesce(sum(opt), 0) from post_votes),
-      (select count(*) || '.' || coalesce(max(id), 0) || '.' || coalesce(sum(length(body)), 0) from replies),
-      (select count(*) || '.' || coalesce(max(id), 0) || '.' || count(*) filter (where edited) || '.' || coalesce(sum(length(coalesce(xo::text, ''))), 0) || '.' || count(*) filter (where created_at > now()) from messages),
-      (select count(*) from reactions), (select count(*) || '.' || coalesce(sum(opt), 0) from poll_votes),
-      (select count(*) || '.' || coalesce(sum(hashtext(concat_ws('|', status, last_read, muted))), 0) || '.' || count(*) filter (where typing_at > now() - interval '6 seconds') from chat_members),
-      (select count(*) || '.' || count(*) filter (where is_read) from notifications where user_id = ${uid}),
-      (select count(*) from follows),
-      (select count(*) || '.' || coalesce(sum(hashtext(concat_ws('|', username, name, bio, color, star_color, cover, star_until, is_blocked, pinned_post, hide_online, hide_read, length(photo), right(photo, 24), warns, dm_from, rr_off, bday, streak, streak_day))), 0) from users),
-      (select count(*) || '.' || coalesce(sum(hashtext(concat_ws('|', name, description, access, color, pin_id, flappy_score, tetris_score, g2048_score, mines_score, admin_id))), 0) from chats),
-      (select count(*) from daily_answers), (select count(*) from daily_likes),
-      (select coalesce(max(body), '') from daily_q where day = (now() at time zone 'Asia/Tashkent')::date),
-      (select count(*) || '.' || coalesce(sum(score), 0) from tourney_scores), (select count(*) || '.' || count(*) filter (where done) from tournaments),
-      (select count(*) from reports), (select coalesce(max(value), '') from app_flags where key = 'maint'),
-      (select count(*) || '.' || coalesce(max(id), 0) from lv_posts where day = ${lvDay()}::date)) as f,
+    // ⚡ Qisman sync: ma'lumot 7 bo'limga bo'lingan, har birining o'z barmoq izi bor. Telefon o'zidagi izlarni yuboradi,
+    // server faqat o'zgargan bo'limlarni yig'adi. Boshqalarning chatidagi xabar sizning chatlaringizni qayta yuklatmaydi.
+    const [fpRow] = await db`with my as (select chat_id from chat_members where user_id = ${uid} and status = 'member'),
+        rd as (select chat_id from my union select id from chats where ${admin} and kind = 'group' and access = 'open'),
+        vis as (select id from chats where id in (select chat_id from chat_members where user_id = ${uid}) or (kind = 'group' and access in ('open', 'ask')))
+      select (now() at time zone 'Asia/Tashkent')::date::text as day,
+      concat_ws(':', (select count(*) || '.' || coalesce(sum(hashtext(concat_ws('|', username, name, bio, color, star_color, cover, star_until, is_blocked, pinned_post, hide_online, hide_read, length(photo), right(photo, 24), warns, dm_from, rr_off, bday, streak, streak_day))), 0) from users),
+        (select count(*) || '.' || coalesce(sum(hashtext(follower_id || '>' || followee_id)), 0) from follows)) as u,
+      concat_ws(':', (select count(*) || '.' || coalesce(max(id), 0) || '.' || coalesce(sum(length(body)), 0) || '.' || count(*) filter (where is_hidden) || '.' || count(*) filter (where created_at > now()) || '.' || coalesce(sum(hashtext(coalesce(poll::text, ''))), 0) from posts),
+        (select count(*) || '.' || coalesce(sum(hashtext(post_id || '>' || user_id)), 0) from post_likes), (select count(*) || '.' || coalesce(sum(opt), 0) from post_votes),
+        (select count(*) || '.' || coalesce(max(id), 0) || '.' || coalesce(sum(length(body)), 0) from replies), (select count(*) from reports)) as p,
+      concat_ws(':', (select count(*) || '.' || coalesce(sum(hashtext(concat_ws('|', id, name, description, access, color, pin_id, flappy_score, tetris_score, g2048_score, mines_score, admin_id))), 0) from chats where id in (select id from vis)),
+        (select count(*) || '.' || coalesce(max(id), 0) || '.' || count(*) filter (where edited) || '.' || coalesce(sum(length(coalesce(xo::text, ''))), 0) || '.' || count(*) filter (where created_at > now()) || '.' || coalesce(sum(length(coalesce(body, ''))), 0) from messages where chat_id in (select chat_id from rd)),
+        (select count(*) || '.' || coalesce(sum(hashtext(r.emoji || r.user_id)), 0) from reactions r join messages m on m.id = r.message_id where m.chat_id in (select chat_id from rd)),
+        (select count(*) || '.' || coalesce(sum(v.opt), 0) from poll_votes v join messages m on m.id = v.message_id where m.chat_id in (select chat_id from rd)),
+        (select count(*) || '.' || coalesce(sum(hashtext(concat_ws('|', chat_id, user_id, status))), 0) from chat_members where chat_id in (select id from vis)),
+        (select coalesce(sum(hashtext(concat_ws('|', chat_id, user_id, last_read, muted))), 0) || '.' || count(*) filter (where typing_at > now() - interval '6 seconds' and user_id <> ${uid}) from chat_members where chat_id in (select chat_id from my)),
+        (select count(*) || '.' || coalesce(sum(score), 0) from tourney_scores), (select count(*) || '.' || count(*) filter (where done) from tournaments)) as c,
+      (select count(*) || '.' || count(*) filter (where is_read) from notifications where user_id = ${uid}) as n,
+      concat_ws(':', (select count(*) from daily_answers), (select count(*) from daily_likes), (select coalesce(max(body), '') from daily_q where day = (now() at time zone 'Asia/Tashkent')::date)) as d,
+      (select count(*) || '.' || coalesce(max(id), 0) from lv_posts where day = ${lvDay()}::date) as l,
+      (select count(*) from reactions where emoji = '⭐') as s,
       (select max(value) from app_flags where key = 'maint') as maint`;
     // 🛠 Texnik ishlar: egasidan boshqa hamma uchun sayt yopiq
     if (fpRow.maint && !isAdminEmail(me.email)) { res.setHeader('Cache-Control', 'no-store'); return send(res, 503, { error: 'maint', maint: fpRow.maint }); }
@@ -87,16 +94,20 @@ export default async function handler(req, res) {
         await pushTo(db, all.map(r => Number(r.id)), { title: '📸 Lahza vaqti!', body: '2 daqiqa ichida hozirgi lahzangizni suratga oling. Hamma bir vaqtda!', url: '/', tag: 'lv' + lvD, always: true }).catch(() => {}); }
     }
     await dailyJobs(db, lvD, lvState).catch(() => {});
-    const fp = createHash('sha1').update(String(fpRow.f) + ':lv' + lvState).digest('base64url').slice(0, 16);
-    if (req.query && req.query.fp === fp) { await seenQ.catch(() => {}); res.setHeader('Cache-Control', 'private, no-store'); return send(res, 200, { same: 1 }); }
+    const H = x => createHash('sha1').update(String(x)).digest('base64url').slice(0, 8);
+    const F = { u: H(fpRow.u + admin), p: H(fpRow.p + admin + fpRow.day), c: H(fpRow.c + fpRow.u + admin), n: H(fpRow.n), d: H(fpRow.d + fpRow.day), l: H(fpRow.l + ':' + lvState + fpRow.day), s: H(fpRow.s) };
+    const KEYS = Object.keys(F), fs = KEYS.map(k => F[k]).join('.'), fp = H(fs);
+    const cs = String((req.query && req.query.s) || '').split('.'), cl = cs.length === KEYS.length ? Object.fromEntries(KEYS.map((k, i) => [k, cs[i]])) : null;
+    const need = k => !cl || cl[k] !== F[k];
+    if ((req.query && req.query.fp === fp) || (cl && !KEYS.some(need))) { await seenQ.catch(() => {}); res.setHeader('Cache-Control', 'private, no-store'); return send(res, 200, { same: 1, fs }); }
     const [users, follows, posts, likes, replies, myReports, chats, members, notifs, stars, daily, dq, pvotes] = await Promise.all([
-      db`select id, username, name, bio, color, is_system, is_blocked, created_at, dm_from, rr_off, warns, lower(email) = any(${OWNER_EMAILS}) as is_owner, coalesce(star_until > now(), false) or lower(email) = any(${OWNER_EMAILS}) as is_star, star_color, cover, pinned_post, hide_online, hide_read, bday,
+      need('u') ? db`select id, username, name, bio, color, is_system, is_blocked, created_at, dm_from, rr_off, warns, lower(email) = any(${OWNER_EMAILS}) as is_owner, coalesce(star_until > now(), false) or lower(email) = any(${OWNER_EMAILS}) as is_star, star_color, cover, pinned_post, hide_online, hide_read, bday,
            case when streak_day >= (now() at time zone 'Asia/Tashkent')::date - 1 then streak else 0 end as sk,
            case when photo is null then null else substr(md5(photo), 1, 10) end as ph,
            coalesce(last_seen > now() - interval '45 seconds', false) as online, (extract(epoch from date_trunc('minute', last_seen)) * 1000)::bigint as ls
-         from users order by id limit 2000`,
-      db`select follower_id, followee_id from follows limit 20000`,
-      db`select p.id, p.user_id, p.body, p.is_lahza, p.is_hidden, p.created_at, p.edited, p.poll, p.quote_id,
+         from users order by id limit 2000` : [],
+      need('u') ? db`select follower_id, followee_id from follows limit 20000` : [],
+      need('p') ? db`select p.id, p.user_id, p.body, p.is_lahza, p.is_hidden, p.created_at, p.edited, p.poll, p.quote_id,
            case when p.img like 'https://%' then p.img when p.img is not null then '' end as img_url,
            (select count(*)::int from post_views v where v.post_id = p.id) as views,
            exists(select 1 from post_views v where v.post_id = p.id and v.user_id = ${uid}) as seen,
@@ -104,42 +115,42 @@ export default async function handler(req, res) {
          from posts p
          where (${admin} or not p.is_hidden) and (not p.is_lahza or p.created_at > now() - interval '1 day')
            and (p.created_at <= now() or p.user_id = ${uid})
-         order by p.created_at desc limit 200`,
-      db`select l.post_id, l.user_id from post_likes l join (select id from posts order by created_at desc limit 200) p on p.id = l.post_id`,
-      db`select r.id, r.post_id, r.user_id, r.body, r.created_at, r.parent_id from replies r join (select id from posts order by created_at desc limit 200) p on p.id = r.post_id order by r.created_at`,
-      db`select post_id from reports where reporter_id = ${uid}`,
-      db`select c.* from chats c
+         order by p.created_at desc limit 200` : [],
+      need('p') ? db`select l.post_id, l.user_id from post_likes l join (select id from posts order by created_at desc limit 200) p on p.id = l.post_id` : [],
+      need('p') ? db`select r.id, r.post_id, r.user_id, r.body, r.created_at, r.parent_id from replies r join (select id from posts order by created_at desc limit 200) p on p.id = r.post_id order by r.created_at` : [],
+      need('p') ? db`select post_id from reports where reporter_id = ${uid}` : [],
+      need('c') ? db`select c.* from chats c
          where exists(select 1 from chat_members m where m.chat_id = c.id and m.user_id = ${uid})
             or (c.kind = 'group' and c.access in ('open', 'ask'))
-         order by c.id limit 500`,
-      db`select m.chat_id, m.user_id, m.status, m.last_read, m.muted, coalesce(m.typing_at > now() - interval '6 seconds', false) as typing from chat_members m
+         order by c.id limit 500` : [],
+      need('c') ? db`select m.chat_id, m.user_id, m.status, m.last_read, m.muted, coalesce(m.typing_at > now() - interval '6 seconds', false) as typing from chat_members m
          join chats c on c.id = m.chat_id
-         where exists(select 1 from chat_members x where x.chat_id = c.id and x.user_id = ${uid}) or (c.kind = 'group' and c.access in ('open', 'ask'))`,
-      db`select id, body, link, is_read, created_at from notifications where user_id = ${uid} and link not like '/c/%' order by created_at desc limit 60`,
-      db`select m.user_id as receiver,
+         where exists(select 1 from chat_members x where x.chat_id = c.id and x.user_id = ${uid}) or (c.kind = 'group' and c.access in ('open', 'ask'))` : [],
+      need('n') ? db`select id, body, link, is_read, created_at from notifications where user_id = ${uid} and link not like '/c/%' order by created_at desc limit 60` : [],
+      need('s') ? db`select m.user_id as receiver,
            count(distinct r.user_id)::int as total,
            count(distinct r.user_id) filter (where m.created_at > now() - interval '7 days')::int as week
          from reactions r join messages m on m.id = r.message_id join chats c on c.id = m.chat_id
          where r.emoji = '⭐' and c.kind = 'group' and r.user_id <> m.user_id
-         group by m.user_id`,
-      db`select d.id, d.user_id, d.body, d.created_at,
+         group by m.user_id` : [],
+      need('d') ? db`select d.id, d.user_id, d.body, d.created_at,
            (select count(*)::int from daily_likes l where l.answer_id = d.id) as likes,
            exists(select 1 from daily_likes l where l.answer_id = d.id and l.user_id = ${uid}) as liked
          from daily_answers d where d.day = (now() at time zone 'Asia/Tashkent')::date
-         order by likes desc, d.created_at desc limit 100`,
-      db`select body from daily_q where day = (now() at time zone 'Asia/Tashkent')::date`,
-      db`select v.post_id, v.user_id, v.opt from post_votes v join (select id from posts where poll is not null order by created_at desc limit 200) p on p.id = v.post_id`
+         order by likes desc, d.created_at desc limit 100` : [],
+      need('d') ? db`select body from daily_q where day = (now() at time zone 'Asia/Tashkent')::date` : [],
+      need('p') ? db`select v.post_id, v.user_id, v.opt from post_votes v join (select id from posts where poll is not null order by created_at desc limit 200) p on p.id = v.post_id` : []
     ]);
     await seenQ.catch(() => {});
     // 🏁 Vaqti tugagan turnirlar yakunlanadi: g'olib chatga e'lon qilinadi (faqat bir marta)
-    const ended = await db`update tournaments set done = true where not done and ends_at <= now() returning id, chat_id, game`;
+    const ended = (need('c') || Date.now() - TOUR_AT > 30e3) ? (TOUR_AT = Date.now(), await db`update tournaments set done = true where not done and ends_at <= now() returning id, chat_id, game`) : [];
     for (const tn of ended) {
       const top = await db`select u.username, s.score from tourney_scores s join users u on u.id = s.user_id where s.tid = ${tn.id} order by s.score desc limit 3`;
       const g = { flappy: 'Flappy', tetris: 'Tetris', '2048': '2048', mines: 'Mina' }[tn.game];
       const body = top.length ? `🏆 ${g} turniri tugadi! G‘olib: @${top[0].username} (${top[0].score} ochko)` + (top[1] ? ` · 🥈 @${top[1].username} (${top[1].score})` : '') + (top[2] ? ` · 🥉 @${top[2].username} (${top[2].score})` : '') : `🏁 ${g} turniri tugadi: hech kim o‘ynamadi`;
       await db`insert into messages (chat_id, user_id, body, is_sys) values (${tn.chat_id}, null, ${body}, true)`;
     }
-    const tours = await db`select t.id, t.chat_id, t.game, t.ends_at, coalesce(json_agg(json_build_object('u', s.user_id, 's', s.score) order by s.score desc) filter (where s.user_id is not null), '[]') as sc
+    const tours = !need('c') ? [] : await db`select t.id, t.chat_id, t.game, t.ends_at, coalesce(json_agg(json_build_object('u', s.user_id, 's', s.score) order by s.score desc) filter (where s.user_id is not null), '[]') as sc
       from tournaments t left join tourney_scores s on s.tid = t.id where not t.done and t.ends_at > now() group by t.id`;
     const tourBy = Object.fromEntries(tours.map(x => [Number(x.chat_id), { id: Number(x.id), game: x.game, ends: ms(x.ends_at), sc: (typeof x.sc === 'string' ? JSON.parse(x.sc) : x.sc).map(r => ({ u: Number(r.u), s: Number(r.s) })) }]));
 
@@ -148,7 +159,7 @@ export default async function handler(req, res) {
     const peek = admin ? chats.filter(c => c.kind === 'group' && c.access === 'open').map(c => Number(c.id)) : [];
     const readable = [...new Set([...mem, ...peek])];
     let msgs = [], reacts = [], votes = [];
-    if (readable.length) {
+    if (need('c') && readable.length) {
       msgs = await db`select * from (select id, chat_id, user_id, body, is_game, is_sys, reply_to, edited, case when img like 'https://%' then img when img is not null then '' end as img_url, poll, fwd_user, xo, created_at,
           row_number() over (partition by chat_id order by created_at desc) rn from messages where chat_id = any(${readable}::bigint[]) and (created_at <= now() or user_id = ${uid})) x where rn <= 300 order by created_at`;
       if (msgs.length) {
@@ -161,7 +172,7 @@ export default async function handler(req, res) {
     }
 
     // ⭐ "o'qildi" belgisini yashirgan Yulduz a'zolari
-    const hideRead = new Set(users.filter(x => x.is_star && x.hide_read).map(x => Number(x.id)));
+    const hideRead = new Set((need('u') ? users : need('c') ? await db`select id, true as is_star, hide_read from users where hide_read and (coalesce(star_until > now(), false) or lower(email) = any(${OWNER_EMAILS}))` : []).filter(x => x.is_star && x.hide_read).map(x => Number(x.id)));
     const likeMap = {}, repMap = {};
     likes.forEach(l => (likeMap[l.post_id] = likeMap[l.post_id] || []).push(Number(l.user_id)));
     replies.forEach(r => (repMap[r.post_id] = repMap[r.post_id] || []).push({ id: 'r' + r.id, uid: Number(r.user_id), text: r.body, t: ms(r.created_at), parent: r.parent_id ? 'r' + r.parent_id : undefined }));
@@ -188,16 +199,16 @@ export default async function handler(req, res) {
     members.forEach(m => (memByChat[m.chat_id] = memByChat[m.chat_id] || []).push(m));
 
     let lv;
-    if (lvState) {
+    if (lvState && need('l')) {
       const lvRows = await db`select id, user_id, img, caption, late_min, created_at from lv_posts where day = ${lvD}::date order by late_min, created_at`;
       const mine = lvRows.some(r => Number(r.user_id) === uid);
       lv = { at: lvT, win: LV_WIN, mine, n: lvRows.length,
         posts: mine || admin ? lvRows.map(r => ({ id: 'v' + r.id, uid: Number(r.user_id), img: r.img, cap: r.caption || undefined, late: r.late_min || undefined, t: ms(r.created_at) })) : undefined };
     }
     const payload = {
-      lv,
-      me: Number(me.id), admin, maint: fpRow.maint || undefined,
-      users: users.filter(u => !u.is_blocked || admin || Number(u.id) === uid).map(u => ({
+      lv: need('l') ? (lv || null) : undefined,
+      me: Number(me.id), admin, maint: fpRow.maint || undefined, fs,
+      users: !need('u') ? undefined : users.filter(u => !u.is_blocked || admin || Number(u.id) === uid).map(u => ({
         id: Number(u.id), u: u.username, name: u.name, bio: u.bio, color: u.color, system: u.is_system || undefined,
         blocked: u.is_blocked || undefined, joined: ms(u.created_at), photo: photoUrl(u.id, u.ph),
         owner: u.is_owner || undefined,
@@ -207,8 +218,8 @@ export default async function handler(req, res) {
         bd: u.bday || undefined, sk: u.sk > 0 ? u.sk : undefined,
         dmFrom: u.dm_from === 'fol' ? 'fol' : undefined, rrOff: u.rr_off || undefined, warns: admin ? u.warns : undefined
       })),
-      follows: follows.map(f => [Number(f.follower_id), Number(f.followee_id)]),
-      posts: posts.map(p => { const P = p.poll ? (typeof p.poll === 'string' ? JSON.parse(p.poll) : p.poll) : null; return {
+      follows: !need('u') ? undefined : follows.map(f => [Number(f.follower_id), Number(f.followee_id)]),
+      posts: !need('p') ? undefined : posts.map(p => { const P = p.poll ? (typeof p.poll === 'string' ? JSON.parse(p.poll) : p.poll) : null; return {
         id: 'p' + p.id, uid: Number(p.user_id), text: p.body, t: ms(p.created_at), edited: p.edited || undefined, lahza: p.is_lahza || undefined, hidden: p.is_hidden || undefined,
         img: p.img_url == null ? undefined : `/api/img?p=${p.id}`,
         likes: likeMap[p.id] || [], views: p.views, seen: p.seen, replies: repMap[p.id] || [],
@@ -216,7 +227,7 @@ export default async function handler(req, res) {
         poll: P ? { q: P.q, opts: P.opts.map((t, i) => ({ t, v: pvotes.filter(v => v.post_id == p.id && v.opt === i).map(v => Number(v.user_id)) })) } : undefined,
         quote: p.quote_id ? 'p' + p.quote_id : undefined, sched: ms(p.created_at) > Date.now() || undefined
       }; }),
-      chats: chats.map(c => {
+      chats: !need('c') ? undefined : chats.map(c => {
         const ms2 = memByChat[c.id] || [], mine = ms2.find(m => Number(m.user_id) === uid);
         const isMember = !!mine && mine.status === 'member', canRead = readable.includes(Number(c.id));
         const read = {};
@@ -238,10 +249,10 @@ export default async function handler(req, res) {
           pin: c.pin_id ? 'm' + c.pin_id : null, read, msgs: canRead ? (byChat[c.id] || []) : [], full: canRead
         };
       }),
-      dq: dq[0] ? dq[0].body : null,
-      daily: daily.map(d => ({ id: 'q' + d.id, uid: Number(d.user_id), text: d.body, t: ms(d.created_at), likes: d.likes, liked: d.liked || undefined })),
-      notifs: notifs.map(n => ({ id: 'n' + n.id, text: n.body, link: n.link, read: n.is_read, t: ms(n.created_at) })),
-      stars: Object.fromEntries(stars.map(s => [Number(s.receiver), { all: s.total, week: s.week }])),
+      dq: !need('d') ? undefined : dq[0] ? dq[0].body : null,
+      daily: !need('d') ? undefined : daily.map(d => ({ id: 'q' + d.id, uid: Number(d.user_id), text: d.body, t: ms(d.created_at), likes: d.likes, liked: d.liked || undefined })),
+      notifs: !need('n') ? undefined : notifs.map(n => ({ id: 'n' + n.id, text: n.body, link: n.link, read: n.is_read, t: ms(n.created_at) })),
+      stars: !need('s') ? undefined : Object.fromEntries(stars.map(s => [Number(s.receiver), { all: s.total, week: s.week }])),
       fp
     };
     // O'zgarmagan bo'lsa 304: telefon hech narsa yuklamaydi (trafik va tezlik)

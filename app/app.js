@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.24.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.25.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -60,6 +60,7 @@ const afterLogin = () => { let p = '/'; try { sessionStorage.removeItem('lz_addi
 function adoptSession(su) {
   const prev = DB.me;
   SESSION = su || null; DB.sess = SESSION;
+  if (!su || prev !== su.id) SYNC.fs = '';
   if (!su) { if (prev != null) DB = fresh(DB); return; }
   if (prev != null && prev !== su.id) DB = Object.assign(fresh(DB), { sess: su }); // boshqa akkaunt: eski keshni tozalaymiz
   DB.me = su.id;
@@ -72,24 +73,28 @@ async function sync(force) {
   SYNC.busy = true;
   let r;
   try {
-    // ⚡ avval yengil tekshiruv (fp); onlayn holatlar yangilanib turishi uchun har 60 soniyada bir to'liq sync
-    const light = SYNC.fp && !force && now() - (SYNC.full || 0) < 60e3;
-    const res = await fetch('/api/sync' + (light ? '?fp=' + encodeURIComponent(SYNC.fp) : ''), { credentials: 'same-origin', headers: SYNC.etag && !force ? { 'If-None-Match': SYNC.etag, 'X-Lz-Tz': TZ } : { 'X-Lz-Tz': TZ } });
+    // ⚡ Qisman sync: telefondagi bo'lim izlarini yuboramiz — server faqat o'zgargan bo'limlarni qaytaradi.
+    // Onlayn holatlar uchun odamlar bo'limi 2 daqiqada bir majburan yangilanadi.
+    let fs = !force && SYNC.fs ? SYNC.fs : '';
+    if (fs && now() - (SYNC.uAt || 0) > 120e3) fs = 'x' + fs.slice(fs.indexOf('.'));
+    const res = await fetch('/api/sync' + (fs ? '?s=' + encodeURIComponent(fs) : ''), { credentials: 'same-origin', headers: { 'X-Lz-Tz': TZ } });
     SYNC.busy = false; SYNC.last = now();
-    if (res.status === 304) { SYNC.full = now(); return; } // o'zgarish yo'q: hech narsa yuklanmaydi
     r = { ok: res.ok, status: res.status, ...(await res.json().catch(() => ({}))) };
-    if (r.same) return;
-    if (res.ok) { SYNC.etag = res.headers.get('ETag'); SYNC.fp = r.fp; SYNC.full = now(); }
+    if (r.same) { if (r.fs) SYNC.fs = r.fs; return; }
+    if (res.ok) { SYNC.fs = r.fs || ''; if (r.users) SYNC.uAt = now(); }
   } catch (e) { SYNC.busy = false; SYNC.last = now(); return; }
   vpnScreen(r.status === 451 && r.error === 'vpn'); if (r.status === 451) return;
   if (r.status === 503 && r.error === 'maint') { MAINT_AUTH = false; setMaint(r.maint); return; }
   if (r.status === 401) { adoptSession(null); save(); render(); return; }
   if (!r.ok) return;
   setMaint(r.maint); xoSyncOld();
-  const sig = JSON.stringify([r.users, r.follows, r.posts, r.chats, r.notifs, r.stars, r.daily, r.dq, r.lv]);
-  if (sig === SYNC.sig && !force) return;
-  SYNC.sig = sig;
-  Object.assign(DB, { me: r.me, users: r.users, follows: r.follows, stars: r.stars || {}, posts: r.posts, daily: r.daily || [], dq: r.dq || null, lv: r.lv || null, chats: r.chats, notifs: r.notifs.map(n => ({ ...n, to: r.me })) });
+  // faqat kelgan bo'limlar yangilanadi, qolganlari telefondagidek qoladi
+  const upd = { me: r.me };
+  if ('users' in r) upd.users = r.users; if ('follows' in r) upd.follows = r.follows; if ('stars' in r) upd.stars = r.stars || {};
+  if ('posts' in r) upd.posts = r.posts; if ('daily' in r) upd.daily = r.daily || []; if ('dq' in r) upd.dq = r.dq || null;
+  if ('lv' in r) upd.lv = r.lv || null; if ('chats' in r) upd.chats = r.chats; if ('notifs' in r) upd.notifs = r.notifs.map(n => ({ ...n, to: r.me }));
+  if (Object.keys(upd).length === 1 && DB.me === r.me && !force) return;
+  Object.assign(DB, upd);
   if (isAdminSession() && ADM.checked && r.admin !== ADM.verified) ADM.verified = r.admin;
   save(); softRender();
 }
@@ -1102,13 +1107,13 @@ async function initGoogle() {
   if (!GCFG) { box.innerHTML = '<p class="muted" style="margin:0;text-align:center">Google bilan kirish sozlanmoqda, tez orada ishga tushadi.</p>'; return; }
   const draw = () => {
     const b = $('#gbtn'); if (!b || !window.google || !google.accounts) return;
-    // auto_select: avval kirgan odam tugma bosmasdan kiradi; yangi odamga bir bosishli oyna chiqadi
-    google.accounts.id.initialize({ client_id: GCFG, callback: onGoogle, ux_mode: 'popup', context: 'signin', itp_support: true, auto_select: !noAuto(), cancel_on_tap_outside: false, use_fedcm_for_prompt: true });
+    // Faqat tugma bosilganda kiriladi: avtomatik akkaunt tanlash oynasi (One Tap) chiqmaydi — avval rozilik belgisi qo'yiladi
+    google.accounts.id.initialize({ client_id: GCFG, callback: onGoogle, ux_mode: 'popup', context: 'signin', itp_support: true, auto_select: false, cancel_on_tap_outside: true });
+    try { google.accounts.id.cancel(); } catch (e) {}
     b.innerHTML = '';
     // Google'ning haqiqiy tugmasi o'zimizning tugma ustiga aniq joylashadi (absolute): sahifa sakramaydi
     google.accounts.id.renderButton(b, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', logo_alignment: 'center', width: Math.min(400, b.clientWidth || 320), locale: 'uz' });
     b.closest('.gwrap') && b.closest('.gwrap').classList.add('ready');
-    try { google.accounts.id.prompt(); } catch (e) {}
   };
   loadGsi(draw);
 }
@@ -1872,7 +1877,7 @@ document.addEventListener('click', async e => {
     case 'tour': { try { localStorage.removeItem(tourKey()); } catch (e) {} go('/'); setTimeout(() => tourOpen(0), 500); break; }
     case 'theme': { DB.theme = DB.theme === 'dark' ? 'light' : 'dark'; save(); closeSheet(); const y = scrollY; render(); scrollTo(0, y); break; }
     case 'logout': $('#modal-root').innerHTML = ''; el.disabled = true; try { localStorage.setItem('lahzam_noauto', '1'); window.google && google.accounts && google.accounts.id.disableAutoSelect(); } catch (e) {} const lo = await api(el.dataset.all ? 'auth/me?all=1' : 'auth/me', { method: 'DELETE' }); ADM = { checked: false, configured: false, verified: false }; if (lo.user) { adoptSession(lo.user); ALT = null; save(); location.href = '/'; break; } adoptSession(null); AUTH = { step: 'start' }; save(); $('#modal-root').innerHTML = ''; go('/kirish'); toast('Akkauntdan chiqdingiz 👋'); break;
-    case 'reset': { const keep = DB; DB = Object.assign(fresh(keep), { me: keep.me, sess: keep.sess, users: keep.users.filter(x => x.id === keep.me) }); SYNC.sig = ''; save(); toast('Yangilanmoqda…'); await sync(true); render(); break; }
+    case 'reset': { const keep = DB; DB = Object.assign(fresh(keep), { me: keep.me, sess: keep.sess, users: keep.users.filter(x => x.id === keep.me) }); SYNC.sig = ''; SYNC.fs = ''; save(); toast('Yangilanmoqda…'); await sync(true); render(); break; }
     case 'newgroup': sheet(`<h2>Yangi guruh</h2><form class="stack" data-form="group">
       <div class="field"><label for="gn">Nomi</label><input class="inp" id="gn" required maxlength="40" placeholder="Masalan: SAT tayyorgarlik"></div>
       <div class="field"><label for="gd">Tavsif</label><input class="inp" id="gd" maxlength="160" placeholder="Guruh nima haqida?"></div>
@@ -1971,7 +1976,7 @@ document.addEventListener('click', async e => {
         return `<div class="ctx${m.id === el.dataset.m ? ' hit' : ''}"><b>${esc(a.name)}</b> <span class="muted">${uzDate(m.t)} ${clock(m.t)}</span><div>${m.img ? '📷 ' : ''}${st ? '🎨 Stiker' : linkify(m.text || '')}</div></div>`; }).join('')}</div>`);
       setTimeout(() => { const h = document.querySelector('.ctx.hit'); h && h.scrollIntoView({ block: 'center' }); }, 30); break;
     }
-    case 'gfake': { if (window.google && google.accounts && GCFG) { try { google.accounts.id.prompt(); } catch (err) {} } else { toast('Google ulanmoqda, bir soniya…'); initGoogle(); } break; }
+    case 'gfake': { if (!AUTH.agree) { toast('Avval rozilik belgisini qo‘ying ☝️', true); const ag = $('#agree'); ag && ag.focus(); break; } toast('Google ulanmoqda, bir soniya…'); initGoogle(); break; }
     case 'gban': {
       const c = DB.chats.find(x => x.id === id), t2 = +el.dataset.u, w = user(t2); if (!c || !w) break;
       if (!confirmInline(el, 'Rostdan? Yana bosing')) break;
