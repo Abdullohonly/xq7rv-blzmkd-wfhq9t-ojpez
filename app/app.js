@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.19.3'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.19.4'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -502,6 +502,7 @@ function render() {
   after[name] && after[name](arg);
   if (SESSION && SESSION.termsOk === false && name !== 'doc') consentGate();
   if (me() && name === 'home') tourMaybe();
+  try { instFab(); } catch (e) {}
   save();
 }
 /* Kompyuter ko'rinishi: chapda menyu, o'rtada asosiy qism, o'ngda reyting va yangiliklar */
@@ -2381,7 +2382,7 @@ addEventListener('appinstalled', () => { instDone(); DEFER = null; instFab(); if
 let FAB_OFF = false;
 function instFab() {
   let b = document.getElementById('inst-fab');
-  if (!DEFER || standalone() || FAB_OFF) { if (b) b.remove(); return; }
+  if (!DEFER || standalone() || FAB_OFF || route()[0] === 'auth') { if (b) b.remove(); return; }
   if (b) return;
   b = document.createElement('div'); b.id = 'inst-fab';
   b.innerHTML = `<button class="inst-fab-go" data-act="inst-go">📲 Lahzam’ni o‘rnatish</button><button class="inst-fab-x" data-act="inst-fab-x" aria-label="Yopish">✕</button>`;
@@ -2426,7 +2427,7 @@ function instMaybe() {
   if (standalone() || instSeen()) return;
   let later = 0; try { later = +localStorage.getItem(INST_LATER) || 0; } catch (e) {}
   if (Date.now() < later) { INST_T = setTimeout(instMaybe, later - Date.now() + 300); return; }
-  if (TR.wait || $('#modal-root').innerHTML || document.querySelector('#lz-tour, #lz-splash, #lz-view, #maint, #vpnblock, #upd-ov') || (SESSION && SESSION.termsOk === false)) { INST_T = setTimeout(instMaybe, 3000); return; }
+  if (route()[0] === 'auth' || TR.wait || $('#modal-root').innerHTML || document.querySelector('#lz-tour, #lz-splash, #lz-view, #maint, #vpnblock, #upd-ov') || (SESSION && SESSION.termsOk === false)) { INST_T = setTimeout(instMaybe, 3000); return; }
   showInstall(false);
 }
 /* ---------- Push bildirishnomalar ---------- */
