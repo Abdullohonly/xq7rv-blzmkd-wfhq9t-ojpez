@@ -1,6 +1,6 @@
 /* Lahzam service worker: avval internetdan oladi (har doim yangi versiya), internet yo'q bo'lsa keshdan */
-const CACHE = 'lahzam-1.22.0';
-const SHELL = ['/', '/index.html', '/app.js?v=100', '/boot.js?v=100', '/flappy.js?v=100', '/tetris.js?v=100', '/game2048.js?v=100', '/mines.js?v=100', '/xo.js?v=100', '/stickers.js?v=100', '/docs.js?v=100', '/icon-192.png', '/styles.css?v=100', '/icon.svg'];
+const CACHE = 'lahzam-1.22.1';
+const SHELL = ['/', '/index.html', '/app.js?v=101', '/boot.js?v=101', '/flappy.js?v=101', '/tetris.js?v=101', '/game2048.js?v=101', '/mines.js?v=101', '/xo.js?v=101', '/stickers.js?v=101', '/docs.js?v=101', '/icon-192.png', '/styles.css?v=101', '/icon.svg'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
