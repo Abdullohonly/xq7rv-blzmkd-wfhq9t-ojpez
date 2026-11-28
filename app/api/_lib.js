@@ -29,6 +29,10 @@ const MONTH = 30 * 24 * 3600;
 
 export const sql = () => neon(process.env.DATABASE_URL);
 export const isOwnerEmail = e => String(e || '').toLowerCase() === OWNER_EMAIL;
+// 🛡 Adminlar: ega + qo'shimcha adminlar. Har biri admin panelga o'z sirli frazasi bilan kiradi (birinchi kirishda o'rnatadi)
+export const ADMIN_EMAILS = [OWNER_EMAIL, 'abdulloh05.01.2009@gmail.com'];
+export const isAdminEmail = e => ADMIN_EMAILS.includes(String(e || '').toLowerCase());
+export const phraseKey = u => isOwnerEmail(u.email) ? 'phrase' : 'phrase:' + Number(u.id);
 
 const b64u = b => Buffer.from(b).toString('base64url');
 function secret() {
@@ -95,7 +99,7 @@ export function hasAdminPass(req, user) {
 // Ega + sirli fraza tasdiqlangan bo'lsa, foydalanuvchini qaytaradi
 export async function requireAdmin(req) {
   const me = await currentUser(req);
-  if (!me || !isOwnerEmail(me.email)) return { error: 403 };
+  if (!me || !isAdminEmail(me.email)) return { error: 403 };
   if (!hasAdminPass(req, me)) return { error: 401, me };
   return { me };
 }
@@ -149,7 +153,7 @@ export const STAR_COLORS = ['tilla', 'olov', 'platina', 'yoqut', 'zumrad'];
 export const COVER_RE = /^g(10|[1-9])(\.p(10|[1-9]))?$/;
 export const publicUser = u => u && ({
   id: Number(u.id), username: u.username, name: u.name, bio: u.bio, color: u.color, photo: u.photo || null,
-  email: u.email, isOwner: isOwnerEmail(u.email), hasPassword: !!u.password_hash, createdAt: u.created_at,
+  email: u.email, isOwner: isOwnerEmail(u.email), isAdmin: isAdminEmail(u.email), hasPassword: !!u.password_hash, createdAt: u.created_at,
   dmFrom: u.dm_from || 'all', notifOff: !!u.notif_off, rrOff: !!u.rr_off, termsOk: Number(u.terms_ver || 0) >= TERMS_VER,
   star: isStar(u), starUntil: u.star_until || null, starColor: u.star_color || 'tilla', cover: u.cover || null, hideOnline: !!u.hide_online, hideRead: !!u.hide_read, tags: u.tags || [],
   pinned: u.pinned_post ? 'p' + u.pinned_post : null, unChangedAt: u.un_changed_at || null, appIcon: u.app_icon || null, bday: u.bday || null

@@ -1,11 +1,11 @@
-import { sql, currentUser, isOwnerEmail, hashPhrase, checkPhrase, setAdminPass, hasAdminPass, rateLimit, clearLimit, clientIp, tooMany, send, sameOrigin } from '../_lib.js';
+import { sql, currentUser, isAdminEmail, phraseKey, hashPhrase, checkPhrase, setAdminPass, hasAdminPass, rateLimit, clearLimit, clientIp, tooMany, send, sameOrigin } from '../_lib.js';
 // Admin 2-bosqich. GET — holat; POST { phrase, confirm? } — birinchi marta o'rnatish yoki tekshirish
 export default async function handler(req, res) {
   try {
     const me = await currentUser(req);
-    if (!me || !isOwnerEmail(me.email)) return send(res, 403, { error: 'forbidden' });
+    if (!me || !isAdminEmail(me.email)) return send(res, 403, { error: 'forbidden' });
     const db = sql();
-    const [row] = await db`select hash from admin_secrets where id = 'phrase'`;
+    const [row] = await db`select hash from admin_secrets where id = ${phraseKey(me)}`;
     if (req.method === 'GET') return send(res, 200, { configured: !!row, verified: hasAdminPass(req, me) });
     if (req.method !== 'POST') return send(res, 405, { error: 'method' });
     if (!sameOrigin(req)) return send(res, 403, { error: 'origin' });
@@ -16,7 +16,7 @@ export default async function handler(req, res) {
       if (phrase.trim().length < 12) return send(res, 400, { error: 'short', message: 'Kamida 12 belgi: bir nechta so‘zdan iborat ibora tanlang' });
       if (phrase !== confirm) return send(res, 400, { error: 'confirm', message: 'Ikkala fraza bir xil emas' });
       const h = await hashPhrase(phrase);
-      const [ins] = await db`insert into admin_secrets (id, hash) values ('phrase', ${h}) on conflict (id) do nothing returning id`;
+      const [ins] = await db`insert into admin_secrets (id, hash) values (${phraseKey(me)}, ${h}) on conflict (id) do nothing returning id`;
       if (!ins) return send(res, 409, { error: 'exists', message: 'Fraza allaqachon o‘rnatilgan' });
       setAdminPass(res, me);
       return send(res, 200, { ok: true, configured: true, verified: true });

@@ -1,4 +1,4 @@
-import { sql, currentUser, isOwnerEmail, hasAdminPass, send } from './_lib.js';
+import { sql, currentUser, isOwnerEmail, isAdminEmail, hasAdminPass, send } from './_lib.js';
 // GET /api/img?u=ID — profil rasmi (hamma ko'radi, uzoq keshlanadi: v= o'zgarsa yangisi olinadi)
 // GET /api/img?m=ID — chatdagi rasm (faqat shu chat a'zolari ko'radi)
 const TYPES = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
@@ -72,7 +72,7 @@ export default async function handler(req, res) {
     }
     if (Number.isSafeInteger(m) && m > 0) {
       const me = await currentUser(req); if (!me) return send(res, 401, { error: 'auth' });
-      const admin = isOwnerEmail(me.email) && hasAdminPass(req, me);
+      const admin = isAdminEmail(me.email) && hasAdminPass(req, me);
       const [r] = await db`select msg.img from messages msg join chats c on c.id = msg.chat_id
         where msg.id = ${m} and (exists(select 1 from chat_members a where a.chat_id = c.id and a.user_id = ${me.id} and a.status = 'member')
           or (${admin} and c.kind = 'group' and c.access = 'open'))`;

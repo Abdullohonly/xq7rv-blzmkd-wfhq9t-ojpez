@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { sql, currentUser, isOwnerEmail, hasAdminPass, send, OWNER_EMAIL, vpnBlocked, vpnRes, lvDay, lvAt, LV_WIN } from './_lib.js';
+import { sql, currentUser, isOwnerEmail, isAdminEmail, hasAdminPass, send, OWNER_EMAIL, vpnBlocked, vpnRes, lvDay, lvAt, LV_WIN } from './_lib.js';
 import { pushTo } from './_push.js';
 // 🔔 Aqlli bildirishnomalar: cron kerak emas — vaqti kelgach birinchi sync bajaradi (kuniga bir marta, bazadagi qulf bilan)
 const JOBS_DONE = new Set();
@@ -54,7 +54,7 @@ export default async function handler(req, res) {
     if (!me) return send(res, 401, { error: 'auth' });
     if (!isOwnerEmail(me.email) && vpnBlocked(req)) return vpnRes(res);
     const db = sql(), uid = Number(me.id);
-    const admin = isOwnerEmail(me.email) && hasAdminPass(req, me);
+    const admin = isAdminEmail(me.email) && hasAdminPass(req, me);
 
     // onlayn holat: har sync'da "oxirgi marta ko'rildi" yangilanadi (10 soniyada bir martadan ko'p emas)
     const seenQ = db`update users set last_seen = now() where id = ${uid} and (last_seen is null or last_seen < now() - interval '10 seconds')`;
@@ -78,7 +78,7 @@ export default async function handler(req, res) {
       (select count(*) || '.' || coalesce(max(id), 0) from lv_posts where day = ${lvDay()}::date)) as f,
       (select max(value) from app_flags where key = 'maint') as maint`;
     // 🛠 Texnik ishlar: egasidan boshqa hamma uchun sayt yopiq
-    if (fpRow.maint && !isOwnerEmail(me.email)) { res.setHeader('Cache-Control', 'no-store'); return send(res, 503, { error: 'maint', maint: fpRow.maint }); }
+    if (fpRow.maint && !isAdminEmail(me.email)) { res.setHeader('Cache-Control', 'no-store'); return send(res, 503, { error: 'maint', maint: fpRow.maint }); }
     // 📸 Lahza vaqti: vaqti kelganda birinchi sync hammaga bildirishnoma yuboradi (bir kunda bir marta)
     const lvD = lvDay(), lvT = lvAt(lvD), lvNow = Date.now(), lvState = lvNow < lvT ? 0 : lvNow < lvT + LV_WIN ? 1 : 2;
     if (lvState === 1) {

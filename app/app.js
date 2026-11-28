@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.19.4'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.20.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -37,10 +37,12 @@ const me = () => (DB.me == null ? null : user(DB.me));
 let SESSION = null; // serverda tasdiqlangan foydalanuvchi (Google yoki parol bilan kirgan)
 const isOwnerUser = u => !!u && u.email === OWNER_EMAIL;
 const isOwnerSession = () => { const u = me(); return !!u && !!SESSION && SESSION.isOwner === true && u.id === SESSION.id; };
+// 🛡 Admin (ega yoki qo'shimcha admin): admin panelga o'z frazasi bilan kiradi
+const isAdminSession = () => { const u = me(); return !!u && !!SESSION && (SESSION.isAdmin === true || SESSION.isOwner === true) && u.id === SESSION.id; };
 let ADM = { checked: false, configured: false, verified: false }; // admin 2-bosqich holati (serverdan)
-const isAdmin = () => isOwnerSession() && ADM.verified;
+const isAdmin = () => isAdminSession() && ADM.verified;
 async function refreshAdm() {
-  if (!isOwnerSession()) { ADM = { checked: true, configured: false, verified: false }; return; }
+  if (!isAdminSession()) { ADM = { checked: true, configured: false, verified: false }; return; }
   const r = await api('admin/2fa');
   ADM = { checked: true, configured: !!r.configured, verified: !!r.verified };
 }
@@ -88,7 +90,7 @@ async function sync(force) {
   if (sig === SYNC.sig && !force) return;
   SYNC.sig = sig;
   Object.assign(DB, { me: r.me, users: r.users, follows: r.follows, stars: r.stars || {}, posts: r.posts, daily: r.daily || [], dq: r.dq || null, lv: r.lv || null, chats: r.chats, notifs: r.notifs.map(n => ({ ...n, to: r.me })) });
-  if (isOwnerSession() && ADM.checked && r.admin !== ADM.verified) ADM.verified = r.admin;
+  if (isAdminSession() && ADM.checked && r.admin !== ADM.verified) ADM.verified = r.admin;
   save(); softRender();
 }
 // 🌐 VPN: server soat mintaqasi va IP davlatini solishtiradi; mos kelmasa "VPN ni o'chiring" ekrani
@@ -109,7 +111,7 @@ let MAINT = null, MAINT_AUTH = false;
 const LANDING = 'https://lahzam.uz';
 function setMaint(v) {
   const was = MAINT; MAINT = v || null;
-  const owner = !!(SESSION && SESSION.isOwner);
+  const owner = !!(SESSION && (SESSION.isOwner || SESSION.isAdmin));
   let ov = document.getElementById('maint');
   const r0 = route()[0], adminDoor = r0 === 'admin' || r0 === 'auth'; // admin eshigi: har qanday holatda ochiq
   if (MAINT && !owner && !MAINT_AUTH && !adminDoor) {
@@ -1064,7 +1066,7 @@ async function initGoogle() {
 const noAuto = () => { try { return localStorage.getItem('lahzam_noauto') === '1'; } catch (e) { return false; } };
 async function onGoogle(resp) {
   const r = await api('auth/google', { method: 'POST', body: { credential: resp.credential } });
-  if (r.user) { try { localStorage.removeItem('lahzam_noauto'); } catch (e) {} adoptSession(r.user); AUTH = { step: 'start' }; save(); go(afterLogin()); toast(`Xush kelibsiz, ${r.user.name.split(' ')[0]} 👋`); if (isOwnerSession()) refreshAdm(); sync(true); return; }
+  if (r.user) { try { localStorage.removeItem('lahzam_noauto'); } catch (e) {} adoptSession(r.user); AUTH = { step: 'start' }; save(); go(afterLogin()); toast(`Xush kelibsiz, ${r.user.name.split(' ')[0]} 👋`); if (isAdminSession()) refreshAdm(); sync(true); return; }
   if (r.needsSignup) { AUTH = { step: 'username', ticket: r.ticket, email: r.email, name: r.name, owner: r.owner, agree: !!AUTH.agree }; render(); return; }
   toast(r.message || 'Kirib bo‘lmadi', true);
 }
@@ -1517,7 +1519,7 @@ function settings() {
       <button class="li set-row" style="width:100%;text-align:left" data-act="sharelahzam"><span style="flex:1"><b>💌 Do‘stlarni taklif qilish</b><span class="muted" style="display:block">Birinchi 50 kishi “Asoschi” bo‘ladi</span></span>›</button>
     </div>
 
-    ${isOwnerSession() ? '<a href="/musoojon" data-link class="btn ink full">Admin panel 🔐</a>' : ''}
+    ${isAdminSession() ? '<a href="/musoojon" data-link class="btn ink full">Admin panel 🔐</a>' : ''}
     <button class="btn ghost full" data-act="logout">Chiqish</button>
     <button class="btn ghost full" data-act="reset">🔄 Qayta yuklash (keshni tozalash)</button>
     <p class="muted" style="text-align:center;margin:0">Lahzam v${VERSION} · Har lahza yoningizda!</p>
@@ -1540,7 +1542,7 @@ function updates() {
       <label><span class="sr">Sarlavha</span><input class="inp" id="up-t" maxlength="80" required placeholder="Masalan: Endi rasm yuborsa bo‘ladi 📸"></label>
       <label><span class="sr">Matn</span><textarea class="inp" id="up-b" maxlength="2000" style="height:120px;padding:12px 16px" placeholder="Nima yangilandi? Har bir o‘zgarishni yangi qatordan yozing"></textarea></label>
       <button class="btn acc full">E‘lon qilish</button></form>`
-    : isOwnerSession() ? `<a href="/musoojon" data-link class="card" style="display:block;text-decoration:none;background:#121212;color:#fff"><b>Yangilik yozish uchun admin frazani kiriting 🔐</b><span style="display:block;color:#bbb;font-size:13px;margin-top:4px">Admin panelga o‘tish →</span></a>` : '';
+    : isAdminSession() ? `<a href="/musoojon" data-link class="card" style="display:block;text-decoration:none;background:#121212;color:#fff"><b>Yangilik yozish uchun admin frazani kiriting 🔐</b><span style="display:block;color:#bbb;font-size:13px;margin-top:4px">Admin panelga o‘tish →</span></a>` : '';
   const items = list === null ? `<div class="card muted">${UPD.failed ? 'Yuklab bo‘lmadi. Internetni tekshiring.' : 'Yuklanmoqda…'}</div>`
     : list.map(x => `<article class="card stack upd" style="gap:6px"><div class="row" style="justify-content:space-between"><span class="tag">${fmtD(x.createdAt)}</span>${isAdmin() ? `<button class="link-btn" style="font-size:13px;color:var(--danger)" data-act="delupdate" data-id="${x.id}">O‘chirish</button>` : ''}</div>
         <h2 style="font-family:var(--head);font-size:18px;margin:0">${esc(x.title)}</h2>${x.body ? `<p class="txt" style="font-size:15px">${linkify(x.body)}</p>` : ''}</article>`).join('') || '<div class="card muted">Hozircha yangilik yo‘q. Tez orada shu yerda Lahzamdagi o‘zgarishlar chiqadi ✨</div>';
@@ -1571,7 +1573,7 @@ function leaders() {
 
 /* admin /musoojon */
 function admin() {
-  if (isOwnerSession() && !ADM.verified) {
+  if (isAdminSession() && !ADM.verified) {
     const setup = ADM.checked && !ADM.configured;
     return `<div class="shell">${backBar('Admin', '2-bosqichli himoya')}<div class="pad"><form class="card stack" data-form="phrase" style="gap:12px">
       <b style="font-family:var(--head);font-size:18px">${!ADM.checked ? 'Tekshirilmoqda…' : setup ? 'Sirli frazani o‘rnating 🔐' : 'Sirli frazani kiriting 🔐'}</b>
@@ -1630,7 +1632,7 @@ function admFilter() {
   document.querySelectorAll('[data-q]').forEach(el => { el.hidden = !!q && !el.dataset.q.includes(q); });
 }
 after.admin = async () => {
-  if (isOwnerSession() && !ADM.checked) { await refreshAdm(); if (route()[0] === 'admin') render(); return; }
+  if (isAdminSession() && !ADM.checked) { await refreshAdm(); if (route()[0] === 'admin') render(); return; }
   const aq = $('#adm-q'); if (aq) aq.addEventListener('input', admFilter);
   const stT = setTimeout(() => { const el = $('#srv-stats'); if (el && /Yuklanmoqda/.test(el.textContent)) el.innerHTML = '<div class="kpi"><span class="muted">Statistika kechikyapti… sahifani yangilang</span></div>'; }, 12000);
   const statsP = ADM.st && Date.now() - ADM.stAt < 60000 ? Promise.resolve(ADM.st) : api('admin/users?stats=1').then(st => { if (st.ok) { ADM.st = st; ADM.stAt = Date.now(); } return st; });
@@ -2473,7 +2475,7 @@ render();
 api('auth/me').then(async r => {
   if (r.status === 0) return; // internet yo'q: keshdagi holat qoladi
   const before = DB.me; adoptSession(r.user || null); save();
-  if (isOwnerSession()) await refreshAdm();
+  if (isAdminSession()) await refreshAdm();
   if (DB.me !== before) render();
   if (SESSION) await sync(true); else render();
   if (SESSION) { applyIcon(); setTimeout(() => { if (standalone() || instSeen()) maybeAskPush(); }, 3000); }

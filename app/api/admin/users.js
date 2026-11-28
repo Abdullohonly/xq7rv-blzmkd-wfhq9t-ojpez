@@ -1,4 +1,4 @@
-import { sql, requireAdmin, isOwnerEmail, send, sameOrigin, clientIp } from '../_lib.js';
+import { sql, requireAdmin, isOwnerEmail, isAdminEmail, send, sameOrigin, clientIp } from '../_lib.js';
 import { r2Usage } from '../_r2.js';
 // Faqat ega (musoxonshovkatov@gmail.com) uchun: GET — ro'yxat; POST { action, id } — block | unblock | delete
 export default async function handler(req, res) {
@@ -29,7 +29,7 @@ export default async function handler(req, res) {
     if (action === 'unban') { await db`insert into admin_log (admin_id, action, ip, note) values (${a.me.id}, 'unban', ${clientIp(req)}, ${String(email || '').toLowerCase().slice(0, 120)})`; await db`delete from banned_emails where email = ${String(email || '').toLowerCase()}`; await db`update users set is_blocked = false where email = ${String(email || '').toLowerCase()}`; return send(res, 200, { ok: true }); }
     const [t] = await db`select * from users where id = ${Number(id)} and not is_system`;
     if (!t) return send(res, 404, { error: 'not_found' });
-    if (isOwnerEmail(t.email)) return send(res, 400, { error: 'owner' });
+    if (isAdminEmail(t.email)) return send(res, 400, { error: 'owner' });
     // admin harakatlari jurnali
     await db`insert into admin_log (admin_id, action, target_id, ip) values (${a.me.id}, ${action}, ${t.id}, ${clientIp(req)})`;
     if (action === 'block') {
