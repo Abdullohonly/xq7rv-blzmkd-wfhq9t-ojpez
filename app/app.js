@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.25.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.26.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -950,7 +950,7 @@ function lvCard() {
     <label class="btn ${open ? 'acc' : 'dark'} full" for="lv-file" role="button" data-lvcam="${open ? 1 : ''}">📷 ${open ? 'Suratga olish' : 'Kechikib bo‘lsa ham joylash'}</label></section>`;
   const P = L.posts || [];
   return `<section class="lv-card" aria-label="Bugungi lahzalar"><div class="lv-head"><b>📸 Bugungi lahzalar</b><span class="lv-time">${hm} · ${P.length} kishi</span></div>
-    <div class="lv-grid">${P.map(p => { const w = user(p.uid); return `<button class="lv-item" data-act="lvview" data-id="${p.id}"><img src="${esc(p.img)}" alt="${esc(w.name)} lahzasi" loading="lazy"><span class="lv-who">${esc(String(w.name).split(' ')[0])} ${p.late ? `· ⏰ ${p.late} daq` : '· ⚡'}</span></button>`; }).join('')}</div></section>`;
+    <div class="lv-grid">${P.map(p => { const w = user(p.uid); return `<button class="lv-item" data-act="lvview" data-id="${p.id}"><img src="${esc(p.img)}" alt="${esc(w.name)} lahzasi" loading="lazy">${(p.likes || []).length ? `<span class="lv-lk">❤️ ${p.likes.length}</span>` : ''}<span class="lv-who">${esc(String(w.name).split(' ')[0])} ${p.late ? `· ⏰ ${p.late} daq` : '· ⚡'}</span></button>`; }).join('')}</div></section>`;
 }
 setInterval(() => {
   const L = DB.lv; if (!L || L.mine) return; const el = document.getElementById('lv-left'), left = L.at + L.win - now();
@@ -2205,7 +2205,14 @@ document.addEventListener('click', async e => {
     case 'lvview': { const p = ((DB.lv && DB.lv.posts) || []).find(x => x.id === el.dataset.id); if (!p) return; const w = user(p.uid), own = p.uid === me().id;
       sheet(`<div class="row" style="gap:10px;margin-bottom:10px">${avatar(w, 40)}<span style="flex:1;min-width:0"><b>${NM(w)}</b><span class="muted" style="display:block">${clock(p.t)} · ${p.late ? `⏰ ${p.late} daqiqa kechikdi` : '⚡ O‘z vaqtida'}</span></span></div>
         <img src="${esc(p.img)}" alt="${esc(w.name)} lahzasi" style="width:100%;border-radius:18px;display:block">${p.cap ? `<p style="margin:10px 2px 0">${esc(p.cap)}</p>` : ''}
+        ${(() => { const L = p.likes || [], on = L.includes(me().id); return `<button class="lv-like${on ? ' on' : ''}" data-act="lvlike" data-id="${p.id}" aria-pressed="${on}" aria-label="Yoqtirish">${I.heart(on)}<b>${L.length}</b>${own ? '<span class="muted">yoqtirdi</span>' : ''}</button>`; })()}
         ${own || isAdmin() ? `<button class="btn ghost full" style="margin-top:12px;color:var(--danger)" data-act="lvdel" data-id="${p.id}">O‘chirish</button>` : ''}<button class="btn ghost full" style="margin-top:8px" data-act="close-sheet-btn">Yopish</button>`); break; }
+    case 'lvlike': {
+      const p = ((DB.lv && DB.lv.posts) || []).find(x => x.id === el.dataset.id); if (!p) break; p.likes = p.likes || [];
+      const i = p.likes.indexOf(u.id); if (i >= 0) p.likes.splice(i, 1); else { p.likes.push(u.id); navigator.vibrate && navigator.vibrate(10); }
+      const on = i < 0; el.classList.toggle('on', on); el.setAttribute('aria-pressed', on); el.querySelector('b').textContent = p.likes.length; el.querySelector('svg') && (el.querySelector('svg').outerHTML = I.heart(on));
+      const r = await server({ t: 'lvlike', id: p.id }); if (r.ok && r.n != null) el.querySelector('b').textContent = r.n; break;
+    }
     case 'lvdel': { const r = await server({ t: 'lvdel', id: el.dataset.id }, 'O‘chirildi'); if (r.ok) closeSheet(); break; }
     case 'maint': { const on = !!el.dataset.on; el.disabled = true; const r = await server({ t: 'maint', on, text: ($('#mt-t') || {}).value || '' }, on ? '🛠 Texnik rejim yoqildi' : '✅ Sayt hamma uchun ochildi'); el.disabled = false; if (r.ok) { setMaint(r.maint); render(); } break; }
     case 'maintlogin': go('/musoojon'); break;

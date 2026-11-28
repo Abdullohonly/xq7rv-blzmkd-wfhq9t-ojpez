@@ -81,7 +81,7 @@ export default async function handler(req, res) {
         (select count(*) || '.' || coalesce(sum(score), 0) from tourney_scores), (select count(*) || '.' || count(*) filter (where done) from tournaments)) as c,
       (select count(*) || '.' || count(*) filter (where is_read) from notifications where user_id = ${uid}) as n,
       concat_ws(':', (select count(*) from daily_answers), (select count(*) from daily_likes), (select coalesce(max(body), '') from daily_q where day = (now() at time zone 'Asia/Tashkent')::date)) as d,
-      (select count(*) || '.' || coalesce(max(id), 0) from lv_posts where day = ${lvDay()}::date) as l,
+      (select count(*) || '.' || coalesce(max(id), 0) || '.' || (select count(*) from lv_likes k join lv_posts q on q.id = k.post_id where q.day = ${lvDay()}::date) from lv_posts where day = ${lvDay()}::date) as l,
       (select count(*) from reactions where emoji = '⭐') as s,
       (select max(value) from app_flags where key = 'maint') as maint`;
     // 🛠 Texnik ishlar: egasidan boshqa hamma uchun sayt yopiq
@@ -202,8 +202,9 @@ export default async function handler(req, res) {
     if (lvState && need('l')) {
       const lvRows = await db`select id, user_id, img, caption, late_min, created_at from lv_posts where day = ${lvD}::date order by late_min, created_at`;
       const mine = lvRows.some(r => Number(r.user_id) === uid);
+      const lk = {}; if ((mine || admin) && lvRows.length) (await db`select post_id, user_id from lv_likes where post_id = any(${lvRows.map(r => Number(r.id))}::bigint[])`).forEach(x => (lk[x.post_id] = lk[x.post_id] || []).push(Number(x.user_id)));
       lv = { at: lvT, win: LV_WIN, mine, n: lvRows.length,
-        posts: mine || admin ? lvRows.map(r => ({ id: 'v' + r.id, uid: Number(r.user_id), img: r.img, cap: r.caption || undefined, late: r.late_min || undefined, t: ms(r.created_at) })) : undefined };
+        posts: mine || admin ? lvRows.map(r => ({ id: 'v' + r.id, uid: Number(r.user_id), img: r.img, cap: r.caption || undefined, late: r.late_min || undefined, t: ms(r.created_at), likes: lk[r.id] || [] })) : undefined };
     }
     const payload = {
       lv: need('l') ? (lv || null) : undefined,

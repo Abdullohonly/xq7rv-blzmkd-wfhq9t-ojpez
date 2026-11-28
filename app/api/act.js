@@ -443,6 +443,18 @@ export default async function handler(req, res) {
         if (!ins) { if (img !== b.img) await r2DeleteUrl(img).catch(() => {}); return send(res, 409, { error: 'dup', message: 'Bugun allaqachon joyladingiz' }); }
         return send(res, 200, { ok: true, late });
       }
+      case 'lvlike': { // ❤️ kundalik lahzaga layk: faqat bugun o'zi ham joylagan odam (hammanikini ko'ra oladigan) bosadi
+        const id = idOf(b.id, 'v'); if (!id) return bad(res, 'id');
+        if (!(await rateLimit('lvl:' + uid, 60, 300))) return tooMany(res);
+        const [p] = await db`select id, user_id, day from lv_posts where id = ${id}`; if (!p) return send(res, 404, { error: 'nf', message: 'Lahza topilmadi' });
+        const [can] = await db`select 1 from lv_posts where day = ${p.day} and user_id = ${uid}`;
+        if (!can && !admin) return send(res, 403, { error: 'lv', message: 'Avval o‘z lahzangizni joylang 📸' });
+        const [del] = await db`delete from lv_likes where post_id = ${id} and user_id = ${uid} returning post_id`;
+        if (!del) { await db`insert into lv_likes (post_id, user_id) values (${id}, ${uid}) on conflict do nothing`;
+          if (Number(p.user_id) !== uid) await notify(db, Number(p.user_id), `@${me.username} lahzangizni yoqtirdi ❤️`, '/', uid).catch(() => {}); }
+        const [{ n }] = await db`select count(*)::int as n from lv_likes where post_id = ${id}`;
+        return send(res, 200, { ok: true, liked: !del, n });
+      }
       case 'lvdel': {
         const id = idOf(b.id, 'v'); if (!id) return bad(res, 'id');
         const [r] = await db`delete from lv_posts where id = ${id} and (user_id = ${uid} or ${admin}) returning img`;

@@ -902,3 +902,11 @@ body:not(.is-desk) .top [data-act="topmenu"]{display:none}
 .acc-plus{width:42px;height:42px;border-radius:50%;border:2px dashed var(--line);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;color:var(--acc);flex:none}
 .acc-adding{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--soft);border-radius:16px;padding:10px 14px;font-size:14px}
 .acc-adding span{flex:1;min-width:180px}
+
+/* ❤️ Kundalik lahzaga layk */
+.lv-lk{position:absolute;top:6px;right:6px;padding:3px 7px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font-size:11.5px;font-weight:700}
+.lv-like{margin-top:12px;display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 18px;border-radius:999px;border:0;background:var(--soft);color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
+.lv-like svg{width:22px;height:22px}
+.lv-like.on{color:#E8423A}
+.lv-like.on b{color:var(--ink)}
+.lv-like:active svg{transform:scale(1.25)}
