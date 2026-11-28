@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.19.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.19.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -898,6 +898,15 @@ const CMP = { poll: null, quote: null, at: null }; // post yozish maydoni holati
 /* ---------------- views ---------------- */
 // 📸 Lahza vaqti: har kuni tasodifiy paytda hamma bir vaqtda suratga oladi. O'zingiznikini joylamaguncha boshqalarnikini ko'rmaysiz
 let LV_IMG = null;
+// 📷 Fayl tanlash: input sahifada doim turadi (yashirin emas, faqat ko'rinmas), tugma esa <label> — iPhone/Android'da ishonchli ochiladi
+function lvInput() {
+  let f = document.getElementById('lv-file'); if (f) return f;
+  f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.id = 'lv-file'; f.className = 'sr'; f.tabIndex = -1; f.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(f); return f;
+}
+lvInput();
+// O'z vaqtida: to'g'ridan-to'g'ri kamera. Kechikkanda: galereyadan ham tanlash mumkin
+document.addEventListener('click', e => { const l = e.target.closest('label[for="lv-file"]'); if (!l) return; const f = lvInput(); if (l.dataset.lvcam) f.setAttribute('capture', 'environment'); else f.removeAttribute('capture'); }, true);
 const lvLeft = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 function lvCard() {
   const L = DB.lv; if (!L) return '';
@@ -906,7 +915,7 @@ function lvCard() {
     <div class="lv-head">${open ? '<span class="lv-dot" aria-hidden="true"></span>' : ''}<b>📸 Lahza vaqti</b><span class="lv-time">${open ? `<span id="lv-left">${lvLeft(left)}</span> qoldi` : hm + ' da edi'}</span></div>
     <p>${open ? 'Hozir! Atrofingizda nima bo‘layotgan bo‘lsa, shuni suratga oling. Hamma bir vaqtda 🔥' : L.n ? `Bugun ${L.n} kishi lahzasini joyladi. Ko‘rish uchun o‘zingiznikini joylang (“kechikkan” deb belgilanadi).` : 'Bugun hali hech kim joylamadi. Birinchi bo‘ling!'}</p>
     ${!open && L.n ? `<div class="lv-blur" aria-hidden="true">${Array.from({ length: Math.min(L.n, 4) }, (_, i) => `<i style="--h:${i * 47}"></i>`).join('')}</div>` : ''}
-    <button class="btn ${open ? 'acc' : 'dark'} full" data-act="lvshoot">📷 ${open ? 'Suratga olish' : 'Kechikib bo‘lsa ham joylash'}</button></section>`;
+    <label class="btn ${open ? 'acc' : 'dark'} full" for="lv-file" role="button" data-lvcam="${open ? 1 : ''}">📷 ${open ? 'Suratga olish' : 'Kechikib bo‘lsa ham joylash'}</label></section>`;
   const P = L.posts || [];
   return `<section class="lv-card" aria-label="Bugungi lahzalar"><div class="lv-head"><b>📸 Bugungi lahzalar</b><span class="lv-time">${hm} · ${P.length} kishi</span></div>
     <div class="lv-grid">${P.map(p => { const w = user(p.uid); return `<button class="lv-item" data-act="lvview" data-id="${p.id}"><img src="${esc(p.img)}" alt="${esc(w.name)} lahzasi" loading="lazy"><span class="lv-who">${esc(String(w.name).split(' ')[0])} ${p.late ? `· ⏰ ${p.late} daq` : '· ⚡'}</span></button>`; }).join('')}</div></section>`;
@@ -918,11 +927,11 @@ setInterval(() => {
 }, 1000);
 document.addEventListener('change', async e => {
   if (e.target.id !== 'lv-file' || !e.target.files[0]) return;
-  try { LV_IMG = await compressImage(e.target.files[0]); } catch (err) { toast('Rasmni o‘qib bo‘lmadi', true); return; }
-  e.target.remove();
+  const file = e.target.files[0]; e.target.value = '';
+  try { LV_IMG = await compressImage(file); } catch (err) { toast('Rasmni o‘qib bo‘lmadi', true); return; }
   sheet(`<h2>📸 Lahzangiz</h2><img src="${LV_IMG}" alt="Tanlangan surat" style="width:100%;max-height:60vh;object-fit:cover;border-radius:18px;display:block">
     <input class="inp" id="lv-cap" maxlength="140" placeholder="Izoh (ixtiyoriy): hozir nima qilyapsiz?" style="margin-top:10px">
-    <button class="btn acc full" style="margin-top:10px" data-act="lvsend">Joylash</button><button class="btn ghost full" style="margin-top:8px" data-act="lvshoot">Boshqa surat</button>`);
+    <button class="btn acc full" style="margin-top:10px" data-act="lvsend">Joylash</button><label class="btn ghost full" style="margin-top:8px" for="lv-file" role="button" data-lvcam="${DB.lv && DB.lv.at + DB.lv.win > now() ? 1 : ''}">Boshqa surat</label>`);
 });
 function home() {
   const u = me();
@@ -2094,7 +2103,7 @@ document.addEventListener('click', async e => {
     }
     case 'qtop': sheet(qTopSheet()); break;
     case 'shareg': { const url = el.dataset.text, t = `👥 “${el.dataset.n}” guruhiga qo‘shiling — Lahzam`; if (navigator.share) { try { await navigator.share({ title: t, text: t, url }); } catch (e) {} } else { try { await navigator.clipboard.writeText(url); toast('Havola nusxalandi 📋'); } catch (e) { toast(url); } } break; }
-    case 'lvshoot': { const old = document.getElementById('lv-file'); if (old) old.remove(); const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.setAttribute('capture', 'environment'); f.id = 'lv-file'; f.hidden = true; document.body.appendChild(f); f.click(); break; }
+    case 'lvshoot': { const f = lvInput(); f.removeAttribute('capture'); f.click(); break; }
     case 'lvsend': { if (!LV_IMG) return; el.disabled = true; el.textContent = 'Yuklanmoqda…'; const r = await server({ t: 'lvpost', img: LV_IMG, cap: ($('#lv-cap') || {}).value || '' });
       if (r.ok) { LV_IMG = null; closeSheet(); toast(r.late ? `⏰ ${r.late} daqiqa kechikib joylandi. Endi hammanikini ko‘ra olasiz!` : '⚡ O‘z vaqtida! Endi hammanikini ko‘ra olasiz'); } else { el.disabled = false; el.textContent = 'Joylash'; } break; }
     case 'lvview': { const p = ((DB.lv && DB.lv.posts) || []).find(x => x.id === el.dataset.id); if (!p) return; const w = user(p.uid), own = p.uid === me().id;

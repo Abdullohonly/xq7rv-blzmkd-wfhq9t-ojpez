@@ -818,3 +818,4 @@ a.q-ans{text-decoration:none;cursor:pointer}a.q-ans:hover b{text-decoration:unde
 #lz-tour .tr-b:disabled{opacity:.3;cursor:default}
 @media (max-width:360px){#lz-tour .tr-b{padding:0 10px;font-size:13px}}
 @media (prefers-reduced-motion:reduce){#lz-tour .tr-hole,#lz-tour .tr-card{transition:none}}
+label.btn{cursor:pointer;-webkit-user-select:none;user-select:none}
