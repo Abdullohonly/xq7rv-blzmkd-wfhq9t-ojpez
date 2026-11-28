@@ -28,11 +28,13 @@ const COOKIE = 'lz_s';
 const MONTH = 30 * 24 * 3600;
 
 export const sql = () => neon(process.env.DATABASE_URL);
-export const isOwnerEmail = e => String(e || '').toLowerCase() === OWNER_EMAIL;
+// 👑 Egalar: birinchisi asosiy ega (eski frazasi shu), ikkinchisi — hammuassis. Ikkalasi ham to'liq Owner
+export const OWNER_EMAILS = [OWNER_EMAIL, 'abdulloh05.01.2009@gmail.com'];
+export const isOwnerEmail = e => OWNER_EMAILS.includes(String(e || '').toLowerCase());
 // 🛡 Adminlar: ega + qo'shimcha adminlar. Har biri admin panelga o'z sirli frazasi bilan kiradi (birinchi kirishda o'rnatadi)
-export const ADMIN_EMAILS = [OWNER_EMAIL, 'abdulloh05.01.2009@gmail.com'];
+export const ADMIN_EMAILS = OWNER_EMAILS;
 export const isAdminEmail = e => ADMIN_EMAILS.includes(String(e || '').toLowerCase());
-export const phraseKey = u => isOwnerEmail(u.email) ? 'phrase' : 'phrase:' + Number(u.id);
+export const phraseKey = u => String(u.email || '').toLowerCase() === OWNER_EMAIL ? 'phrase' : 'phrase:' + Number(u.id); // har egaga o'z frazasi
 
 const b64u = b => Buffer.from(b).toString('base64url');
 function secret() {
