@@ -892,3 +892,13 @@ body:not(.is-desk) .top [data-act="topmenu"]{display:none}
 #msgs .m .mav{position:absolute;left:-40px;bottom:0;text-decoration:none;line-height:0}
 #msgs .m.stkm .mav{bottom:4px}
 .m .who-u{font-weight:500;opacity:.6;font-size:11.5px}
+
+/* 👥 Akkauntlar */
+.dock .dk-me{gap:3px}
+.dock .dk-me .av{box-shadow:0 0 0 2px #121212,0 0 0 3.5px rgba(255,255,255,.5)}
+.dock .dk-me.on .av{box-shadow:0 0 0 2px #2E2E2E,0 0 0 3.5px #fff}
+.dock .num{pointer-events:none}
+.acc-ok{width:28px;height:28px;border-radius:50%;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800}
+.acc-plus{width:42px;height:42px;border-radius:50%;border:2px dashed var(--line);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;color:var(--acc);flex:none}
+.acc-adding{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--soft);border-radius:16px;padding:10px 14px;font-size:14px}
+.acc-adding span{flex:1;min-width:180px}

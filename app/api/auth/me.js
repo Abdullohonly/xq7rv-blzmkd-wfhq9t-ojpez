@@ -1,5 +1,5 @@
 import { clean } from '../_clean.js';
-import { isStar, STAR_COLORS, COVER_RE, checkUsername, sql, currentUser, publicUser, clearSession, send, sameOrigin, rateLimit, tooMany } from '../_lib.js';
+import { isStar, STAR_COLORS, COVER_RE, checkUsername, sql, currentUser, publicUser, clearSession, send, sameOrigin, rateLimit, tooMany, readCookie, ACC_COOKIE, sessCookie, userFromToken } from '../_lib.js';
 import { r2PutDataUrl } from '../_r2.js';
 // Bio cheklovlari: qisqa, havolasiz, telefon raqamsiz, spamsiz
 function bioProblem(v, max = 100) {
@@ -12,12 +12,40 @@ function bioProblem(v, max = 100) {
 }
 // GET /api/auth/me — kim kirgan; PATCH — profil (ism, bio, rang, rasm); DELETE — chiqish
 const PHOTO_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+const mini = u => u && { id: Number(u.id), username: u.username, name: u.name, color: u.color, photo: u.photo || null, star: isStar(u) || undefined };
 export default async function handler(req, res) {
+  // 👥 Akkauntlar: { op: 'stash' } — joriy akkauntni chetga qo'yib, ikkinchisiga kirish (faqat ⭐ Yulduz, ko'pi bilan 2 ta); { op: 'switch' } — almashtirish
+  if (req.method === 'POST') {
+    if (!sameOrigin(req)) return send(res, 403, { error: 'origin' });
+    try {
+      if (!(await rateLimit('acc:' + (readCookie(req) || '').slice(-16), 30, 600))) return tooMany(res);
+      const curTok = readCookie(req), altTok = readCookie(req, ACC_COOKIE);
+      const cur = curTok ? await userFromToken(curTok) : null, alt = altTok ? await userFromToken(altTok) : null;
+      const op = (req.body || {}).op;
+      if (op === 'stash') {
+        if (!cur) return send(res, 401, { error: 'auth' });
+        if (!isStar(cur)) return send(res, 403, { error: 'star', message: 'Siz ⭐ Yulduz obunasiga ega emassiz' });
+        if (alt && Number(alt.id) !== Number(cur.id)) return send(res, 409, { error: 'max', message: 'Ko‘pi bilan 2 ta akkaunt' });
+        res.setHeader('Set-Cookie', [sessCookie('lz_s', ''), sessCookie(ACC_COOKIE, curTok), 'lz_a=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0']);
+        return send(res, 200, { ok: true });
+      }
+      if (op === 'switch') {
+        if (!alt) { res.setHeader('Set-Cookie', sessCookie(ACC_COOKIE, '')); return send(res, 404, { error: 'none', message: 'Ikkinchi akkaunt topilmadi, qayta kiring' }); }
+        const keep = cur && Number(cur.id) !== Number(alt.id) ? curTok : '';
+        res.setHeader('Set-Cookie', [sessCookie('lz_s', altTok), sessCookie(ACC_COOKIE, keep), 'lz_a=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0']);
+        return send(res, 200, { user: publicUser(alt), alt: keep ? mini(cur) : null });
+      }
+      if (op === 'forget') { res.setHeader('Set-Cookie', sessCookie(ACC_COOKIE, '')); return send(res, 200, { ok: true }); }
+      return send(res, 400, { error: 'op' });
+    } catch { return send(res, 500, { error: 'server', message: 'Server xatosi' }); }
+  }
   if (req.method === 'DELETE') {
     if (!sameOrigin(req)) return send(res, 403, { error: 'origin' });
     // ?all=1 — barcha qurilmalardan chiqish: sessiya versiyasi oshadi, hamma eski cookie'lar bekor bo'ladi
     if ((req.query || {}).all === '1') { try { const u = await currentUser(req); if (u) await sql()`update users set session_ver = session_ver + 1 where id = ${u.id}`; } catch (e) {} }
-    clearSession(res); return send(res, 200, { ok: true });
+    const altTok = readCookie(req, ACC_COOKIE), alt = altTok ? await userFromToken(altTok).catch(() => null) : null;
+    if (alt && (req.query || {}).all !== '1') { res.setHeader('Set-Cookie', [sessCookie('lz_s', altTok), sessCookie(ACC_COOKIE, ''), 'lz_a=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0']); return send(res, 200, { ok: true, user: publicUser(alt) }); }
+    clearSession(res); if (altTok) res.setHeader('Set-Cookie', [...[].concat(res.getHeader('Set-Cookie') || []), sessCookie(ACC_COOKIE, '')]); return send(res, 200, { ok: true });
   }
   if (req.method === 'PATCH') {
     if (!sameOrigin(req)) return send(res, 403, { error: 'origin' });
@@ -60,6 +88,11 @@ export default async function handler(req, res) {
       return send(res, 200, { user: publicUser(r) });
     } catch { return send(res, 500, { error: 'server' }); }
   }
-  try { send(res, 200, { user: publicUser(await currentUser(req)) }); }
+  try {
+    const u = await currentUser(req), altTok = readCookie(req, ACC_COOKIE);
+    let alt = altTok ? await userFromToken(altTok) : null;
+    if (altTok && (!alt || (u && Number(alt.id) === Number(u.id)))) { res.setHeader('Set-Cookie', sessCookie(ACC_COOKIE, '')); alt = null; }
+    send(res, 200, { user: publicUser(u), alt: mini(alt) || undefined });
+  }
   catch { send(res, 200, { user: null }); }
 }

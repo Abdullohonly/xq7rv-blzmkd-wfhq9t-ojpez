@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.22.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.23.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -56,7 +56,7 @@ async function api(path, opts = {}) {
 }
 // Server sessiyasi: kim kirgan. Boshqa hamma narsa sync() orqali serverdan keladi
 // 🔗 Taklif havolasidan kelgan odam kirgach, o'sha guruh/post/profilga qaytadi
-const afterLogin = () => { let p = '/'; try { p = sessionStorage.getItem('lahzam_after') || '/'; sessionStorage.removeItem('lahzam_after'); } catch (e) {} return /^\/(g|p|@)[\w\-\/.]*$/.test(p) ? p : '/'; };
+const afterLogin = () => { let p = '/'; try { sessionStorage.removeItem('lz_adding'); p = sessionStorage.getItem('lahzam_after') || '/'; sessionStorage.removeItem('lahzam_after'); } catch (e) {} return /^\/(g|p|@)[\w\-\/.]*$/.test(p) ? p : '/'; };
 function adoptSession(su) {
   const prev = DB.me;
   SESSION = su || null; DB.sess = SESSION;
@@ -417,8 +417,8 @@ const TOUR = [
   { m: '.top a[href="/qidiruv"]', k: '.side a.snav[href="/qidiruv"]', t: '🔍 Qidiruv', d: 'Odamlar, postlar va #teglarni toping.' },
   { m: '.top a[href="/bildirishnomalar"]', k: '.side a.snav[href="/bildirishnomalar"]', t: '🔔 Bildirishnomalar', d: 'Kim yoqtirdi, javob yozdi yoki sizni belgiladi — hammasi shu yerda.' },
   { m: '.dock [data-act="topmenu"]', k: '.side a.snav[href="/oyinlar"]', t: '☰ Boshqa', d: 'O‘yinlar, reyting, Faol obunachilar, Yulduz va sozlamalar shu yerda.' },
-  { m: '.dock a[href="/yangiliklar"]', k: '.side a.snav[href="/yangiliklar"]', t: '✨ Lahzam Updates', d: 'Ilovaga nima yangi qo‘shilganini shu yerdan bilib turasiz.' },
-  { m: '.top-av', k: '.side-me', t: '🙂 Profilingiz', d: 'Rasm, bio va postlaringiz. Sozlamalar ham profil orqali ochiladi.' },
+  { m: '', k: '.side a.snav[href="/yangiliklar"]', t: '✨ Lahzam Updates', d: 'Ilovaga nima yangi qo‘shilganini “Boshqa” ichidagi Updates’dan bilib turasiz.' },
+  { m: '.dock .dk-me', k: '.side-me', t: '🙂 Profilingiz', d: 'Rasm, bio va postlaringiz. Bosib tursangiz — akkauntlar: ⭐ Yulduz bilan ikkinchi akkaunt qo‘shasiz.' },
 ];
 const TR = { i: 0, el: null, raf: 0 };
 function tourVisible(sel) { if (!sel) return null; for (const e of document.querySelectorAll(sel)) { const r = e.getBoundingClientRect(); if (r.width && r.height && getComputedStyle(e).visibility !== 'hidden') return e; } return null; }
@@ -550,6 +550,29 @@ function deskShell(name, html) {
 const TITLES = { stats: 'Statistika', star: 'Yulduz', games: 'O‘yinlar', doc: 'Hujjatlar', auth: 'Kirish', groups: 'Guruhlar', dms: 'Shaxsiy', search: 'Qidiruv', notifs: 'Bildirishnomalar', settings: 'Sozlamalar', admin: 'Admin', updates: 'Lahzam Updates', leaders: 'Reyting', profile: 'Profil', post: 'Post', chat: 'Suhbat', group: 'Guruh', tag: 'Heshteg' };
 const after = {};
 
+
+/* 👥 Akkauntlar (Telegram kabi): profil tugmasini bosib turing. 2-akkaunt faqat ⭐ Yulduz uchun */
+let ALT = null, DK_LP = 0;
+async function accSheet() {
+  const u = me(); if (!u) return;
+  sheet(`<h2>Akkauntlar</h2><div class="card" style="padding:4px 16px"><div class="li">${avatar(u, 42)}<span style="flex:1;min-width:0"><b>${esc(u.name)}</b><span class="muted" style="display:block">@${esc(u.u)}</span></span><span class="acc-ok" aria-label="Hozirgi akkaunt">✓</span></div><div id="acc-alt"><p class="muted" style="margin:8px 0 12px">Yuklanmoqda…</p></div></div>`);
+  const r = await api('auth/me'); if (r.ok) ALT = r.alt || null;
+  const box = $('#acc-alt'); if (!box) return;
+  box.innerHTML = ALT ? `<button class="li" style="width:100%;text-align:left" data-act="accswitch">${avatar({ ...ALT, u: ALT.username, _in: 1 }, 42)}<span style="flex:1;min-width:0"><b>${esc(ALT.name)}</b><span class="muted" style="display:block">@${esc(ALT.username)} · o‘tish</span></span>›</button>`
+    : `<button class="li" style="width:100%;text-align:left" data-act="accadd"><span class="acc-plus" aria-hidden="true">+</span><span style="flex:1"><b>Akkaunt qo‘shish</b><span class="muted" style="display:block">${u.star ? 'Ikkinchi akkauntga kiring' : '⭐ Faqat Yulduz a’zolari uchun'}</span></span>›</button>`;
+}
+document.addEventListener('contextmenu', e => { if (e.target.closest('.dock .dk-me')) { e.preventDefault(); DK_LP = Date.now(); accSheet(); } });
+(() => { let t = null;
+  document.addEventListener('touchstart', e => { const b = e.target.closest('.dock .dk-me'); clearTimeout(t); if (!b) return; t = setTimeout(() => { t = null; DK_LP = Date.now(); navigator.vibrate && navigator.vibrate(15); accSheet(); }, 450); }, { passive: true });
+  ['touchend', 'touchmove', 'touchcancel'].forEach(ev => document.addEventListener(ev, () => { clearTimeout(t); t = null; }, { passive: true }));
+})();
+async function accSwitch() {
+  closeSheet(); toast('Akkaunt almashtirilmoqda…');
+  const r = await api('auth/me', { method: 'POST', body: { op: 'switch' } });
+  if (!r.ok || !r.user) { toast(r.message || 'Almashtirib bo‘lmadi', true); ALT = null; return; }
+  ADM = { checked: false, configured: false, verified: false }; adoptSession(r.user); ALT = r.alt || null; save();
+  location.href = '/';
+}
 /* ---------------- shared pieces ---------------- */
 function unread(kind) {
   const u = me(); if (!u) return 0;
@@ -562,8 +585,8 @@ function dock(active) {
     <a href="/" data-link class="tab ${active === 'home' ? 'on' : ''}" aria-label="Ochiq maydon">${NI('home', active === 'home', 20)}Ochiq</a>
     <a href="/guruhlar" data-link class="ico ${active === 'groups' ? 'on' : ''}" aria-label="Guruhlar${g ? ', ' + g + ' ta yangi' : ''}">${NI('groups', active === 'groups', 22)}<span>Guruhlar</span>${g ? `<span class="num">${g > 99 ? '99+' : g}</span>` : ''}</a>
     <a href="/shaxsiy" data-link class="ico ${active === 'dms' ? 'on' : ''}" aria-label="Shaxsiy${d ? ', ' + d + ' ta yangi' : ''}">${NI('dms', active === 'dms', 22)}<span>Shaxsiy</span>${d ? `<span class="num">${d > 99 ? '99+' : d}</span>` : ''}</a>
-    <a href="/yangiliklar" data-link class="ico ${active === 'updates' ? 'on' : ''}" aria-label="Lahzam Updates${nu ? ', ' + nu + ' ta yangi' : ''}">${NI('updates', active === 'updates', 22)}<span>Updates</span>${nu ? `<span class="num">${nu}</span>` : ''}</a>
-    <button class="ico" data-act="topmenu" aria-label="Boshqa: reyting, o‘yinlar, sozlamalar"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg><span>Boshqa</span></button>
+    <button class="ico" data-act="topmenu" aria-label="Boshqa: Updates, reyting, o‘yinlar, sozlamalar${nu ? ', ' + nu + ' ta yangilik' : ''}"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg><span>Boshqa</span>${nu ? `<span class="num">${nu}</span>` : ''}</button>
+    ${me() ? `<a href="/@${esc(me().u)}" data-link class="ico dk-me ${active === 'profile' ? 'on' : ''}" aria-label="Profilim. Bosib turing: akkauntlar">${avatar({ ...me(), _in: 1 }, 30)}<span>Profil</span></a>` : ''}
   </nav>`;
 }
 function header(extra = '', deskTitle = '') {
@@ -1009,6 +1032,7 @@ function bindCounter(ta, ct, max) {
 let AUTH = { step: 'start', email: '' };
 function auth() {
   const s = AUTH.step;
+  let adding = null; try { adding = sessionStorage.getItem('lz_adding'); } catch (e) {}
   const shell = inner => `<div class="shell" style="padding:0 0 40px">
     <div style="background:var(--acc);color:#fff;padding:40px 22px 60px;border-radius:0 0 36px 36px">
       <div class="row" style="gap:10px">${I.logo('#fff', '#121212', 40)}<b style="font-family:var(--brand);font-size:30px;letter-spacing:-.045em">lahzam</b></div>
@@ -1016,7 +1040,7 @@ function auth() {
       <p style="margin:8px 0 0;font-weight:600">Fikrlar, guruhlar va shaxsiy suhbatlar bir joyda.</p>
       <p style="margin:10px 0 0;font-weight:500">Birinchi 50 kishi profilida umrbod “Asoschi” belgisi bo‘ladi.</p>
     </div>
-    <div class="card stack" style="margin:-30px 12px 0;gap:14px;padding:20px">${inner}</div>
+    <div class="card stack" style="margin:-30px 12px 0;gap:14px;padding:20px">${adding ? `<div class="acc-adding"><span>👤 Ikkinchi akkaunt qo‘shilmoqda. <b>@${esc(adding)}</b> saqlanib turibdi.</span><button type="button" class="link-btn" data-act="accback">Bekor qilish</button></div>` : ''}${inner}</div>
     <a class="about-btn" href="https://lahzam.uz" target="_blank" rel="noopener">✦ Loyiha bilan tanishish <span aria-hidden="true">→</span></a></div>`;
   if (s === 'start') return shell(`
     <label class="agree"><input type="checkbox" id="agree" ${AUTH.agree ? 'checked' : ''}><span>Men <b>13 yoshdan kattaman</b> va Lahzamning <a href="/shartlar" data-link>Foydalanish shartlari</a>, <a href="/maxfiylik" data-link>Maxfiylik siyosati</a> hamda <a href="/qoidalar" data-link>Jamiyat qoidalari</a>ga roziman</span></label>
@@ -1757,6 +1781,7 @@ document.addEventListener('dblclick', e => {
 document.addEventListener('click', async e => {
   if (document.getElementById('mctx')) { if (Date.now() - LP_FIRED < 600 && !e.target.closest('#mctx')) return; if (e.target.closest('#mctx, #mctx-dim')) setTimeout(ctxClose); }
   const a = e.target.closest('a[data-link]');
+  if (a && a.classList.contains('dk-me') && Date.now() - DK_LP < 800) { e.preventDefault(); return; }
   if (a && !e.metaKey && !e.ctrlKey) { e.preventDefault(); closeSheet(); go(a.getAttribute('href')); return; }
   const el = e.target.closest('[data-act]'); if (!el) { document.querySelectorAll('.rx-bar').forEach(b => b.remove()); return; }
   const act = el.dataset.act, id = el.dataset.id, u = me();
@@ -1846,7 +1871,7 @@ document.addEventListener('click', async e => {
     }
     case 'tour': { try { localStorage.removeItem(tourKey()); } catch (e) {} go('/'); setTimeout(() => tourOpen(0), 500); break; }
     case 'theme': { DB.theme = DB.theme === 'dark' ? 'light' : 'dark'; save(); closeSheet(); const y = scrollY; render(); scrollTo(0, y); break; }
-    case 'logout': $('#modal-root').innerHTML = ''; el.disabled = true; try { localStorage.setItem('lahzam_noauto', '1'); window.google && google.accounts && google.accounts.id.disableAutoSelect(); } catch (e) {} await api(el.dataset.all ? 'auth/me?all=1' : 'auth/me', { method: 'DELETE' }); ADM = { checked: false, configured: false, verified: false }; adoptSession(null); AUTH = { step: 'start' }; save(); $('#modal-root').innerHTML = ''; go('/kirish'); toast('Akkauntdan chiqdingiz 👋'); break;
+    case 'logout': $('#modal-root').innerHTML = ''; el.disabled = true; try { localStorage.setItem('lahzam_noauto', '1'); window.google && google.accounts && google.accounts.id.disableAutoSelect(); } catch (e) {} const lo = await api(el.dataset.all ? 'auth/me?all=1' : 'auth/me', { method: 'DELETE' }); ADM = { checked: false, configured: false, verified: false }; if (lo.user) { adoptSession(lo.user); ALT = null; save(); location.href = '/'; break; } adoptSession(null); AUTH = { step: 'start' }; save(); $('#modal-root').innerHTML = ''; go('/kirish'); toast('Akkauntdan chiqdingiz 👋'); break;
     case 'reset': { const keep = DB; DB = Object.assign(fresh(keep), { me: keep.me, sess: keep.sess, users: keep.users.filter(x => x.id === keep.me) }); SYNC.sig = ''; save(); toast('Yangilanmoqda…'); await sync(true); render(); break; }
     case 'newgroup': sheet(`<h2>Yangi guruh</h2><form class="stack" data-form="group">
       <div class="field"><label for="gn">Nomi</label><input class="inp" id="gn" required maxlength="40" placeholder="Masalan: SAT tayyorgarlik"></div>
@@ -2227,6 +2252,15 @@ document.addEventListener('click', async e => {
     case 'replyto-x': RTO = null; render(); break;
     case 'jumpr': { const t = document.getElementById('r-' + el.dataset.r); if (t) { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); t.classList.add('flash'); setTimeout(() => t.classList.remove('flash'), 1400); } return; }
     case 'close-sheet-btn': closeSheet(); break;
+    case 'accswitch': accSwitch(); break;
+    case 'accadd': {
+      if (!u.star) { sheet(`<div style="text-align:center"><div style="font-size:46px">⭐</div><h2 style="padding:0">Siz Yulduz obunasiga ega emassiz</h2><p class="muted" style="margin:0 0 16px">Ikkinchi akkaunt qo‘shish va ular orasida bir bosishda o‘tish — ⭐ Yulduz a’zolari uchun.</p><a href="/yulduz" data-link class="btn acc full">⭐ Yulduz haqida</a></div>`); break; }
+      const r = await api('auth/me', { method: 'POST', body: { op: 'stash' } });
+      if (!r.ok) { toast(r.message || 'Bo‘lmadi', true); break; }
+      closeSheet(); try { sessionStorage.setItem('lz_adding', u.u); localStorage.setItem('lahzam_noauto', '1'); window.google && google.accounts && google.accounts.id.disableAutoSelect(); } catch (err) {}
+      ADM = { checked: false, configured: false, verified: false }; adoptSession(null); AUTH = { step: 'start' }; save(); go('/kirish'); toast('Ikkinchi akkauntga kiring 👤'); break;
+    }
+    case 'accback': { try { sessionStorage.removeItem('lz_adding'); } catch (err) {} accSwitch(); break; }
   }
   save();
 });
@@ -2537,7 +2571,7 @@ if (WAIT_BIP) setTimeout(() => { if (!DEFER) instMaybe(); }, 15000);
 render();
 api('auth/me').then(async r => {
   if (r.status === 0) return; // internet yo'q: keshdagi holat qoladi
-  const before = DB.me; adoptSession(r.user || null); save();
+  const before = DB.me; adoptSession(r.user || null); ALT = r.alt || null; save();
   if (isAdminSession()) await refreshAdm();
   if (DB.me !== before) render();
   if (SESSION) await sync(true); else render();

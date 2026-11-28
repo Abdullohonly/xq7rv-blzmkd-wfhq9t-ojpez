@@ -139,6 +139,16 @@ export function lvAt(day) {
 export const LV_WIN = 2 * 60e3; // "o'z vaqtida" deb hisoblanadigan oyna
 export const tooMany = res => send(res, 429, { error: 'rate', message: 'Juda ko‘p urinish. Birozdan keyin qayta urinib ko‘ring' });
 
+// 👥 Ikkinchi akkaunt (⭐ Yulduz): uning sessiya tokeni alohida HttpOnly cookie'da turadi, almashtirilganda joylari almashadi
+export const ACC_COOKIE = 'lz_acc';
+export const sessCookie = (name, token, age = MONTH) => `${name}=${token || ''}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${token ? age : 0}`;
+export async function userFromToken(token) {
+  const p = unsign(token);
+  if (!p || p.k !== 's') return null;
+  const [u] = await sql()`select * from users where id = ${p.uid} and not is_system`;
+  if (!u || u.is_blocked || Number(p.v || 0) !== Number(u.session_ver || 0)) return null;
+  return u;
+}
 export async function currentUser(req) {
   const p = unsign(readCookie(req));
   if (!p || p.k !== 's') return null;
