@@ -256,3 +256,4 @@ create table if not exists lv_sent (day date primary key, sent_at timestamptz no
 create table if not exists daily_jobs (job text not null, day date not null, done_at timestamptz not null default now(), primary key (job, day));
 create table if not exists lv_likes (post_id bigint not null references lv_posts(id) on delete cascade, user_id bigint not null references users(id) on delete cascade, created_at timestamptz not null default now(), primary key (post_id, user_id));
 alter table chats add column if not exists photo text;
+alter table chat_members add column if not exists cleared_at timestamptz;

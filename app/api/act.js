@@ -275,6 +275,20 @@ export default async function handler(req, res) {
         else await db`delete from chat_members where chat_id = ${cid} and user_id = ${uid}`;
         return send(res, 200, { ok: true });
       }
+      case 'chatclear': { // 🧹 tarixni faqat o'zimdan tozalash (boshqalarda qoladi)
+        const cid = idOf(b.chat, 'c'); if (!cid) return bad(res, 'chat');
+        const up = await db`update chat_members set cleared_at = now() where chat_id = ${cid} and user_id = ${uid} returning chat_id`;
+        return up.length ? send(res, 200, { ok: true }) : bad(res, 'chat');
+      }
+      case 'chatdel': { // 🗑 shaxsiy chatni ikkala tomondan o'chirish
+        const cid = idOf(b.chat, 'c'); if (!cid) return bad(res, 'chat');
+        const [c] = await db`select c.id from chats c join chat_members m on m.chat_id = c.id and m.user_id = ${uid} where c.id = ${cid} and c.kind = 'dm'`;
+        if (!c) return send(res, 403, { error: 'forbidden' });
+        const imgs = await db`select img from messages where chat_id = ${cid} and img like 'https://%'`;
+        await db`delete from chats where id = ${cid}`;
+        for (const r of imgs) await r2DeleteUrl(r.img).catch(() => {});
+        return send(res, 200, { ok: true });
+      }
       case 'delgroup': {
         const cid = idOf(b.chat, 'c'); const c = cid && await chatOf(db, cid, uid);
         if (!c || c.kind !== 'group' || (!admin && Number(c.admin_id) !== uid)) return send(res, 403, { error: 'forbidden' });

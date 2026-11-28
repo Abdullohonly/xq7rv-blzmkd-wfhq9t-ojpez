@@ -77,7 +77,7 @@ export default async function handler(req, res) {
         (select count(*) || '.' || coalesce(sum(hashtext(r.emoji || r.user_id)), 0) from reactions r join messages m on m.id = r.message_id where m.chat_id in (select chat_id from rd)),
         (select count(*) || '.' || coalesce(sum(v.opt), 0) from poll_votes v join messages m on m.id = v.message_id where m.chat_id in (select chat_id from rd)),
         (select count(*) || '.' || coalesce(sum(hashtext(concat_ws('|', chat_id, user_id, status))), 0) from chat_members where chat_id in (select id from vis)),
-        (select coalesce(sum(hashtext(concat_ws('|', chat_id, user_id, last_read, muted))), 0) || '.' || count(*) filter (where typing_at > now() - interval '6 seconds' and user_id <> ${uid}) from chat_members where chat_id in (select chat_id from my)),
+        (select coalesce(sum(hashtext(concat_ws('|', chat_id, user_id, last_read, muted, cleared_at))), 0) || '.' || count(*) filter (where typing_at > now() - interval '6 seconds' and user_id <> ${uid}) from chat_members where chat_id in (select chat_id from my)),
         (select count(*) || '.' || coalesce(sum(score), 0) from tourney_scores), (select count(*) || '.' || count(*) filter (where done) from tournaments)) as c,
       (select count(*) || '.' || count(*) filter (where is_read) from notifications where user_id = ${uid}) as n,
       concat_ws(':', (select count(*) from daily_answers), (select count(*) from daily_likes), (select coalesce(max(body), '') from daily_q where day = (now() at time zone 'Asia/Tashkent')::date)) as d,
@@ -162,7 +162,8 @@ export default async function handler(req, res) {
     let msgs = [], reacts = [], votes = [];
     if (need('c') && readable.length) {
       msgs = await db`select * from (select id, chat_id, user_id, body, is_game, is_sys, reply_to, edited, case when img like 'https://%' then img when img is not null then '' end as img_url, poll, fwd_user, xo, created_at,
-          row_number() over (partition by chat_id order by created_at desc) rn from messages where chat_id = any(${readable}::bigint[]) and (created_at <= now() or user_id = ${uid})) x where rn <= 300 order by created_at`;
+          row_number() over (partition by chat_id order by created_at desc) rn from messages where chat_id = any(${readable}::bigint[]) and (created_at <= now() or user_id = ${uid})
+          and created_at > coalesce((select cm.cleared_at from chat_members cm where cm.chat_id = messages.chat_id and cm.user_id = ${uid}), '-infinity'::timestamptz)) x where rn <= 300 order by created_at`;
       if (msgs.length) {
         const mids = msgs.map(m => Number(m.id));
         [reacts, votes] = await Promise.all([
