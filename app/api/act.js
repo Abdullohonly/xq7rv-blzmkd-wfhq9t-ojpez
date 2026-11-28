@@ -444,6 +444,20 @@ export default async function handler(req, res) {
         if (!ins) { if (img !== b.img) await r2DeleteUrl(img).catch(() => {}); return send(res, 409, { error: 'dup', message: 'Bugun allaqachon joyladingiz' }); }
         return send(res, 200, { ok: true, late });
       }
+      case 'gphoto': { // 🖼 guruh rasmi: faqat guruh admini (yoki sayt admini)
+        const cid = idOf(b.chat, 'c'); if (!cid) return bad(res, 'chat');
+        if (!(await rateLimit('gph:' + uid, 10, 600))) return tooMany(res);
+        const [c] = await db`select id, admin_id, photo from chats where id = ${cid} and kind = 'group'`; if (!c) return send(res, 404, { error: 'nf' });
+        if (Number(c.admin_id) !== uid && !admin) return send(res, 403, { error: 'admin', message: 'Guruh rasmini faqat admin o‘zgartiradi' });
+        let photo = null;
+        if (b.photo != null) {
+          if (typeof b.photo !== 'string' || b.photo.length > 150000 || !IMG_RE.test(b.photo)) return bad(res, 'Rasm juda katta yoki noto‘g‘ri formatda');
+          photo = (await r2PutDataUrl(b.photo, 'g').catch(() => null)) || b.photo;
+        }
+        await db`update chats set photo = ${photo} where id = ${cid}`;
+        if (c.photo && /^https:/.test(c.photo)) await r2DeleteUrl(c.photo).catch(() => {});
+        return send(res, 200, { ok: true });
+      }
       case 'lvlike': { // ❤️ kundalik lahzaga layk: faqat bugun o'zi ham joylagan odam (hammanikini ko'ra oladigan) bosadi
         const id = idOf(b.id, 'v'); if (!id) return bad(res, 'id');
         if (!(await rateLimit('lvl:' + uid, 60, 300))) return tooMany(res);

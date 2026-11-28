@@ -72,7 +72,7 @@ export default async function handler(req, res) {
       concat_ws(':', (select count(*) || '.' || coalesce(max(id), 0) || '.' || coalesce(sum(length(body)), 0) || '.' || count(*) filter (where is_hidden) || '.' || count(*) filter (where created_at > now()) || '.' || coalesce(sum(hashtext(coalesce(poll::text, ''))), 0) from posts),
         (select count(*) || '.' || coalesce(sum(hashtext(post_id || '>' || user_id)), 0) from post_likes), (select count(*) || '.' || coalesce(sum(opt), 0) from post_votes),
         (select count(*) || '.' || coalesce(max(id), 0) || '.' || coalesce(sum(length(body)), 0) from replies), (select count(*) from reports)) as p,
-      concat_ws(':', (select count(*) || '.' || coalesce(sum(hashtext(concat_ws('|', id, name, description, access, color, pin_id, flappy_score, tetris_score, g2048_score, mines_score, admin_id))), 0) from chats where id in (select id from vis)),
+      concat_ws(':', (select count(*) || '.' || coalesce(sum(hashtext(concat_ws('|', id, name, description, access, color, pin_id, flappy_score, tetris_score, g2048_score, mines_score, admin_id, length(photo), right(photo, 24)))), 0) from chats where id in (select id from vis)),
         (select count(*) || '.' || coalesce(max(id), 0) || '.' || count(*) filter (where edited) || '.' || coalesce(sum(length(coalesce(xo::text, ''))), 0) || '.' || count(*) filter (where created_at > now()) || '.' || coalesce(sum(length(coalesce(body, ''))), 0) from messages where chat_id in (select chat_id from rd)),
         (select count(*) || '.' || coalesce(sum(hashtext(r.emoji || r.user_id)), 0) from reactions r join messages m on m.id = r.message_id where m.chat_id in (select chat_id from rd)),
         (select count(*) || '.' || coalesce(sum(v.opt), 0) from poll_votes v join messages m on m.id = v.message_id where m.chat_id in (select chat_id from rd)),
@@ -119,7 +119,8 @@ export default async function handler(req, res) {
       need('p') ? db`select l.post_id, l.user_id from post_likes l join (select id from posts order by created_at desc limit 200) p on p.id = l.post_id` : [],
       need('p') ? db`select r.id, r.post_id, r.user_id, r.body, r.created_at, r.parent_id from replies r join (select id from posts order by created_at desc limit 200) p on p.id = r.post_id order by r.created_at` : [],
       need('p') ? db`select post_id from reports where reporter_id = ${uid}` : [],
-      need('c') ? db`select c.* from chats c
+      need('c') ? db`select c.id, c.kind, c.name, c.description, c.category, c.access, c.color, c.admin_id, c.flappy_score, c.flappy_user, c.created_at, c.pin_id, c.tetris_score, c.tetris_user, c.g2048_score, c.g2048_user, c.mines_score, c.mines_user,
+           case when c.photo is null then null else substr(md5(c.photo), 1, 10) end as ph from chats c
          where exists(select 1 from chat_members m where m.chat_id = c.id and m.user_id = ${uid})
             or (c.kind = 'group' and c.access in ('open', 'ask'))
          order by c.id limit 500` : [],
@@ -234,7 +235,7 @@ export default async function handler(req, res) {
         const read = {};
         if (isMember) ms2.filter(m => m.status === 'member' && (Number(m.user_id) === uid || !hideRead.has(Number(m.user_id)))).forEach(m => { read[m.user_id] = ms(m.last_read); });
         return {
-          id: 'c' + c.id, type: c.kind, name: c.name, desc: c.description, cat: c.category, access: c.access, color: c.color,
+          id: 'c' + c.id, type: c.kind, name: c.name, desc: c.description, photo: c.ph ? `/api/img?gp=${c.id}&v=${c.ph}` : undefined, cat: c.category, access: c.access, color: c.color,
           admin: c.admin_id == null ? null : Number(c.admin_id),
           members: ms2.filter(m => m.status === 'member').map(m => Number(m.user_id)),
           banned: isMember && Number(c.admin_id) === uid ? ms2.filter(m => m.status === 'banned').map(m => Number(m.user_id)) : undefined,

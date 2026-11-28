@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.27.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.28.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -958,6 +958,12 @@ setInterval(() => {
   if (left <= 0 && el && !busy() && !L.over) { L.over = 1; render(); }
 }, 1000);
 document.addEventListener('change', async e => {
+  if (e.target.id !== 'gph-file' || !e.target.files[0]) return;
+  const cid = e.target.dataset.c, f = e.target.files[0]; e.target.value = '';
+  let img; try { img = await compressImage(f, 512); } catch (err) { return toast('Rasmni o‘qib bo‘lmadi', true); }
+  toast('Yuklanmoqda…'); const r = await server({ t: 'gphoto', chat: cid, photo: img }, 'Guruh rasmi qo‘yildi ✅'); if (r.ok) sync(true);
+});
+document.addEventListener('change', async e => {
   if (e.target.id !== 'lv-file' || !e.target.files[0]) return;
   const file = e.target.files[0]; e.target.value = '';
   try { LV_IMG = await compressImage(file); } catch (err) { toast('Rasmni o‘qib bo‘lmadi', true); return; }
@@ -1172,14 +1178,16 @@ const isSaved = c => c && c.type === 'dm' && c.members.length === 1;
 const peer = (c, u) => user(c.members.find(x => x !== u.id)) || { name: 'O‘chirilgan', u: 'deleted', color: '#ccc' };
 const savedAv = (s = 50) => `<span class="gav saved-av" style="width:${s}px;height:${s}px;border-radius:${Math.round(s * .3)}px">${NI('saved', true, Math.round(s * .55))}</span>`;
 const chatName = (c, u) => c.type === 'group' ? c.name : isSaved(c) ? 'Saqlangan xabarlar' : peer(c, u).name;
-const chatAv = (c, u, s) => c.type === 'group' ? `<span class="gav" style="background:${c.color};width:${s}px;height:${s}px;border-radius:${Math.round(s * .3)}px">${esc(c.name[0])}</span>` : isSaved(c) ? savedAv(s) : avatar(peer(c, u), s);
+// 👥 Guruh avatari: admin rasm qo'ygan bo'lsa rasm, aks holda birinchi harf
+const gAvIn = (c, st) => `<span class="gav${c.photo ? ' gph' : ''}" style="${st}">${c.photo ? `<img src="${esc(c.photo)}" alt="" loading="lazy">` : esc(c.name[0])}</span>`;
+const chatAv = (c, u, s) => c.type === 'group' ? `${gAvIn(c, `background:${c.color};width:${s}px;height:${s}px;border-radius:${Math.round(s * .3)}px`)}` : isSaved(c) ? savedAv(s) : avatar(peer(c, u), s);
 const typingText = c => { const t = (c.typing || []).map(user).filter(Boolean); return !t.length ? '' : c.type === 'group' ? esc(t[0].name.split(' ')[0]) + (t.length > 1 ? ` va yana ${t.length - 1}` : '') + ' yozmoqda…' : 'yozmoqda…'; };
 function seenText(o) { if (!o) return ''; if (o.on) return 'onlayn'; if (!o.ls) return '@' + esc(o.u); const a = ago(o.ls); return a === 'hozir' ? 'hozirgina shu yerda edi' : `${a} oldin shu yerda edi`; }
 function chatRow(c) {
   const u = me(), last = c.msgs[c.msgs.length - 1];
   const n = c.msgs.filter(m => m.uid !== u.id && m.t > (c.read[u.id] || 0)).length;
   let title, av;
-  if (c.type === 'group') { title = esc(c.name); av = `<span class="gav" style="background:${c.color}">${esc(c.name[0])}</span>`; }
+  if (c.type === 'group') { title = esc(c.name); av = `${gAvIn(c, `background:${c.color}`)}`; }
   else if (isSaved(c)) { title = 'Saqlangan xabarlar'; av = savedAv(50); }
   else { const o = peer(c, u); title = NM(o); av = `<span class="avw${o.on ? ' online' : ''}">${avatar(o, 50)}</span>`; }
   const ty = typingText(c);
@@ -1195,7 +1203,7 @@ function groups() {
   return `<div class="shell">${header(`<div class="row" style="justify-content:space-between;margin-top:12px"><div><div class="title-h" style="margin:0">Guruhlar</div><div class="sub-h">${unread('group')} ta yangi xabar · ${mine.length} guruh</div></div><button class="btn" style="height:44px;background:#fff;color:#111;border-radius:999px" data-act="newgroup">Yangi guruh</button></div>`)}
   <div class="pad stack"><div class="card" style="padding:4px 16px">${mine.map(chatRow).join('') || '<p class="muted">Hali guruhingiz yo‘q. Pastdagi katalogdan qo‘shiling yoki yangisini oching.</p>'}</div>
   <div class="card"><b style="font-family:var(--head);font-size:16px">Guruhlar katalogi</b>
-    ${cat.map(c => `<div class="li"><span class="gav" style="background:${c.color}">${esc(c.name[0])}</span><span style="flex:1"><b>${esc(c.name)}</b><span class="muted" style="display:block">${esc(c.cat)} · ${c.members.length} a‘zo · ${ACCESS[c.access]}</span></span>
+    ${cat.map(c => `<div class="li">${gAvIn(c, `background:${c.color}`)}<span style="flex:1"><b>${esc(c.name)}</b><span class="muted" style="display:block">${esc(c.cat)} · ${c.members.length} a‘zo · ${ACCESS[c.access]}</span></span>
       <button class="btn ${c.pending.includes(u.id) ? 'ghost' : 'ink'}" style="height:38px;font-size:13px;border-radius:999px" data-act="join" data-id="${c.id}" ${c.pending.includes(u.id) ? 'disabled' : ''}>${c.pending.includes(u.id) ? 'So‘rov yuborildi' : c.access === 'ask' ? 'So‘rov yuborish' : 'Qo‘shilish'}</button></div>`).join('') || '<p class="muted">Hozircha boshqa ochiq guruh yo‘q.</p>'}
   </div></div>${dock('groups')}</div>`;
 }
@@ -1434,7 +1442,8 @@ function group(id) {
   const inG = c.members.includes(u.id), gAdmin = c.admin === u.id;
   return `<div class="shell">
     <div class="top" style="text-align:center"><div class="top-row"><button class="ibtn" data-act="back" aria-label="Orqaga">${I.back}</button>${inG ? `<button class="btn" style="height:40px;color:#fff;background:rgba(255,255,255,.22);border-radius:999px" data-act="leave" data-id="${c.id}">Chiqish</button>` : ''}</div>
-      <span class="gav" style="background:${c.color};width:96px;height:96px;border-radius:50%;font-size:36px;margin:0 auto;border:4px solid #fff">${esc(c.name[0])}</span>
+      <span class="av-edit" style="margin:0 auto">${c.photo ? `<button class="av-open" data-act="avview" data-src="${esc(c.photo)}" data-n="${esc(c.name)}" aria-label="Guruh rasmini ochish">${gAvIn(c, `background:${c.color};width:96px;height:96px;border-radius:50%;font-size:36px;border:4px solid #fff`)}</button>` : gAvIn(c, `background:${c.color};width:96px;height:96px;border-radius:50%;font-size:36px;border:4px solid #fff`)}${gAdmin || isAdmin() ? `<label class="cam" aria-label="Guruh rasmini qo‘yish">📷<input type="file" accept="image/*" class="sr" id="gph-file" data-c="${c.id}"></label>` : ''}</span>
+      ${(gAdmin || isAdmin()) && c.photo ? `<button class="link-btn" style="color:#fff;opacity:.85;margin-top:6px" data-act="gphotodel" data-id="${c.id}">Rasmni olib tashlash</button>` : ''}
       <div class="title-h" style="font-size:22px">${esc(c.name)}</div><div class="sub-h">${c.members.length} a‘zo · ${ACCESS[c.access]} · ${esc(c.cat)}</div></div>
     <div class="pad stack">
       <div class="card"><p class="txt" style="font-size:15px">${linkify(c.desc || 'Tavsif yo‘q.')}</p><div class="muted" style="margin-top:4px">Tavsif</div>
@@ -1469,7 +1478,8 @@ function profile(name) {
   return `<div class="shell">
     <div class="phead" style="${p.star && p.cover ? coverCss(p.cover) : ''}"><button class="ibtn" data-act="back" aria-label="Orqaga">${I.back}</button>
       ${own ? `<div class="row" style="gap:6px"><button class="ibtn" data-act="proflink" aria-label="Profil havolasi">🔗</button><button class="ibtn" data-act="qr" aria-label="QR kod"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></button><button class="ibtn" data-act="logoutask" aria-label="Akkauntdan chiqish"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l5-5-5-5M15 12H4"/></svg></button><a href="/sozlamalar" data-link class="ibtn" aria-label="Sozlamalar">${I.gear}</a></div>` : ''}</div>
-    <div class="pmain">${own ? `<button class="av-edit" data-act="editprofile" aria-label="Profil rasmini almashtirish">${avatar(p, 112)}<span class="cam" aria-hidden="true">📷</span></button>` : avatar(p, 112)}
+    <div class="pmain">${own ? `<span class="av-edit">${p.photo ? `<button class="av-open" data-act="avview" data-src="${esc(p.photo)}" data-n="${esc(p.name)}" aria-label="Profil rasmini ochish">${avatar(p, 112)}</button>` : `<button class="av-open" data-act="editprofile" aria-label="Profil rasmini qo‘yish">${avatar(p, 112)}</button>`}<button class="cam" data-act="editprofile" aria-label="Profil rasmini almashtirish">📷</button></span>`
+      : p.photo ? `<button class="av-open" data-act="avview" data-src="${esc(p.photo)}" data-n="${esc(p.name)}" aria-label="Profil rasmini ochish">${avatar(p, 112)}</button>` : avatar(p, 112)}
       <div style="font-family:var(--head);font-weight:700;font-size:22px;margin-top:10px">${NM(p, true)}</div>
       <div class="row" style="justify-content:center;gap:8px;margin-top:2px"><span class="muted" style="font-size:14px">@${esc(p.u)}</span>${p.owner ? OWNER_PILL : isFounder(p) ? '<span class="founder" title="Lahzamning birinchi 50 a’zosidan biri">OG</span>' : ''}${p.star && !p.owner ? '<a href="/yulduz" data-link class="founder star-pill">⭐ Yulduz</a>' : ''}</div>
       ${medalsOf(p.id).length ? `<a href="/oyinlar" data-link class="medals">${medalsOf(p.id).map(x => `<span>${x.m} ${esc(x.g)}</span>`).join('')}</a>` : ''}
@@ -1531,7 +1541,7 @@ after.search = () => {
     const v = q.value.trim().toLowerCase().replace(/^@/, ''); SEARCH_Q = q.value;
     if (SEARCH_TAB === 'groups') {
       const gl = DB.chats.filter(c => c.type === 'group' && (c.access !== 'closed' || c.members.includes(u.id)) && (!v || [c.name, c.desc, c.cat].join(' ').toLowerCase().includes(v))).slice(0, 30);
-      r.innerHTML = gl.map(c => `<a href="/g/${c.id}" data-link class="li"><span class="gav" style="background:${c.color}">${esc(c.name[0])}</span><span style="flex:1"><b>${esc(c.name)}</b><span class="muted" style="display:block">${esc(c.cat)} · ${c.members.length} a‘zo · ${ACCESS[c.access]}${c.members.includes(u.id) ? ' · siz a‘zosiz' : ''}</span></span></a>`).join('') || '<p class="muted" style="padding:10px 0">Bunday guruh topilmadi.</p>';
+      r.innerHTML = gl.map(c => `<a href="/g/${c.id}" data-link class="li">${gAvIn(c, `background:${c.color}`)}<span style="flex:1"><b>${esc(c.name)}</b><span class="muted" style="display:block">${esc(c.cat)} · ${c.members.length} a‘zo · ${ACCESS[c.access]}${c.members.includes(u.id) ? ' · siz a‘zosiz' : ''}</span></span></a>`).join('') || '<p class="muted" style="padding:10px 0">Bunday guruh topilmadi.</p>';
       return;
     }
     // Bo'sh qidiruvda hamma ko'rsatilmaydi: faqat yozilganda yoki "Random" bosilganda
@@ -1711,7 +1721,7 @@ function admin() {
     <h2 style="font-family:var(--head);font-size:18px;margin:24px 0 10px">Foydalanuvchilar</h2>
     <div class="card scroll" id="srv-users"><p class="muted">Yuklanmoqda…</p></div>
     <h2 style="font-family:var(--head);font-size:18px;margin:24px 0 10px">Guruhlar (7 kunlik faollik)</h2>
-    <div class="card">${topGroups.map(({ c, n }) => `<div class="li" data-q="${esc([c.name, c.cat, c.desc].join(' ').toLowerCase())}"><span class="gav" style="background:${c.color};width:40px;height:40px;border-radius:12px">${esc(c.name[0])}</span><span style="flex:1"><a href="/g/${c.id}" data-link style="text-decoration:none"><b>${esc(c.name)}</b></a><span class="muted" style="display:block">${esc(c.cat)} · ${c.members.length} a‘zo · ${ACCESS[c.access]} · ${n} xabar</span></span>
+    <div class="card">${topGroups.map(({ c, n }) => `<div class="li" data-q="${esc([c.name, c.cat, c.desc].join(' ').toLowerCase())}">${gAvIn(c, `background:${c.color};width:40px;height:40px;border-radius:12px`)}<span style="flex:1"><a href="/g/${c.id}" data-link style="text-decoration:none"><b>${esc(c.name)}</b></a><span class="muted" style="display:block">${esc(c.cat)} · ${c.members.length} a‘zo · ${ACCESS[c.access]} · ${n} xabar</span></span>
       <div class="row" style="gap:6px">${c.access === 'open' && c.full ? `<a class="pill" href="/c/${c.id}" data-link>Kirish</a>` : '<span class="tag" title="Shaxsiy guruh yozishmalari admin uchun ham yopiq">🔒 Shaxsiy</span>'}<button class="pill" style="color:var(--danger)" data-act="delgroup" data-id="${c.id}">O‘chirish</button></div></div>`).join('') || '<p class="muted">Guruh yo‘q.</p>'}</div>
   </div>`;
 }
@@ -2207,6 +2217,8 @@ document.addEventListener('click', async e => {
         <img src="${esc(p.img)}" alt="${esc(w.name)} lahzasi" style="width:100%;border-radius:18px;display:block">${p.cap ? `<p style="margin:10px 2px 0">${esc(p.cap)}</p>` : ''}
         ${(() => { const L = p.likes || [], on = L.includes(me().id); return `<button class="lv-like${on ? ' on' : ''}" data-act="lvlike" data-id="${p.id}" aria-pressed="${on}" aria-label="Yoqtirish">${I.heart(on)}<b>${L.length}</b>${own ? '<span class="muted">yoqtirdi</span>' : ''}</button>`; })()}
         ${own || isAdmin() ? `<button class="btn ghost full" style="margin-top:12px;color:var(--danger)" data-act="lvdel" data-id="${p.id}">O‘chirish</button>` : ''}<button class="btn ghost full" style="margin-top:8px" data-act="close-sheet-btn">Yopish</button>`); break; }
+    case 'avview': sheet(`<div class="av-view"><img src="${esc(el.dataset.src)}" alt="${esc(el.dataset.n || 'Rasm')}"><b>${esc(el.dataset.n || '')}</b></div>`); break;
+    case 'gphotodel': { if (!confirm('Guruh rasmini olib tashlaysizmi?')) break; const r = await server({ t: 'gphoto', chat: id, photo: null }, 'Olib tashlandi'); if (r.ok) sync(true); break; }
     case 'lvlike': {
       const p = ((DB.lv && DB.lv.posts) || []).find(x => x.id === el.dataset.id); if (!p) break; p.likes = p.likes || [];
       const i = p.likes.indexOf(u.id); if (i >= 0) p.likes.splice(i, 1); else { p.likes.push(u.id); navigator.vibrate && navigator.vibrate(10); }

@@ -61,7 +61,11 @@ export default async function handler(req, res) {
   if (req.method !== 'GET') return send(res, 405, { error: 'method' });
   try {
     const q = req.query || {}, db = sql();
-    const u = Number(q.u), m = Number(q.m), p = Number(q.p);
+    const u = Number(q.u), m = Number(q.m), p = Number(q.p), gp = Number(q.gp);
+    if (Number.isSafeInteger(gp) && gp > 0) { // guruh rasmi: ommaviy (v= o'zgarsa yangisi olinadi)
+      const [r] = await db`select photo from chats where id = ${gp} and kind = 'group'`;
+      return await out(res, r && r.photo, 'public, max-age=31536000, s-maxage=31536000, immutable');
+    }
     if (Number.isSafeInteger(p) && p > 0) { // post rasmi: ommaviy
       const [r] = await db`select img from posts where id = ${p} and not is_hidden`;
       return await out(res, r && r.img, 'public, max-age=31536000, s-maxage=31536000, immutable');

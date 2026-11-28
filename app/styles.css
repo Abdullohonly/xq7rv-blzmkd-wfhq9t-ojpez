@@ -910,3 +910,13 @@ body:not(.is-desk) .top [data-act="topmenu"]{display:none}
 .lv-like.on{color:#E8423A}
 .lv-like.on b{color:var(--ink)}
 .lv-like:active svg{transform:scale(1.25)}
+
+/* 🖼 Guruh rasmi va rasmni katta ochish */
+.gav.gph{overflow:hidden;padding:0}
+.gav.gph img{width:100%;height:100%;object-fit:cover;display:block}
+.av-open{padding:0;border:0;background:none;border-radius:50%;cursor:zoom-in;display:inline-flex}
+.av-open:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+label.cam{cursor:pointer}
+.av-view{display:flex;flex-direction:column;align-items:center;gap:12px;padding-top:30px}
+.av-view img{width:min(100%,420px);aspect-ratio:1;object-fit:cover;border-radius:24px;display:block}
+.av-view b{font-family:var(--head);font-size:18px}
