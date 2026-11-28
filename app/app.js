@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.23.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.24.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -2588,8 +2588,8 @@ setInterval(() => {
   if (Date.now() - LAST_ACT > 60e3) return; // 💤 harakatsiz
   // ⚡ CPU tejash: texnik rejim yoki VPN ekranida faqat daqiqada bir tekshiramiz
   const blocked = document.getElementById('maint') || document.getElementById('vpnblock');
-  // chat ko'z oldida bo'lsa 3 s, oyna fonda bo'lsa 30 s, boshqa sahifalarda 20 s (yangiliklar push orqali darhol keladi)
-  const gap = blocked ? 60000 : route()[0] === 'chat' ? (document.hasFocus() ? 3000 : 30000) : 20000;
+    // ⚡ CPU tejash: chatda 5 s, boshqa sahifalarda 45 s; oyna fokusda bo'lmasa 2–6 baravar siyrak (yangiliklar baribir push orqali darhol keladi)
+  const inChat = route()[0] === 'chat', gap = blocked ? 60000 : inChat ? (document.hasFocus() ? 5000 : 30000) : (document.hasFocus() ? 45000 : 90000);
   if (now() - SYNC.last >= gap - 200) sync();
 }, 1000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { LAST_ACT = Date.now(); if (SESSION) sync(); } });
@@ -2598,11 +2598,13 @@ addEventListener('focus', () => { LAST_ACT = Date.now(); if (SESSION && now() - 
 loadUpdates().then(() => { if (!busy() && route()[0] !== 'chat') render(); });
 // Har push'dan keyin: server build raqami o'zgarsa, ilova o'zini yangilaydi (yozayotgan bo'lsangiz, tugatishingizni kutadi)
 let BUILD = null, buildReload = false;
+// ⚡ Yangi versiyani tekshirish: statik /version.json (server funksiyasi ishlamaydi → Fluid CPU sarflanmaydi)
+const verGt = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+let CFG_AT = 0;
 async function checkBuild() {
   if (buildReload) return;
-  const r = await api('auth/config' + (SESSION ? '' : '?m=1')); if (r.ok && !SESSION) setMaint(r.maint); if (!r.ok || !r.build) return;
-  if (!BUILD) { BUILD = r.build; return; }
-  if (r.build !== BUILD) buildReload = true; // jimgina: keyingi sahifa almashishida yoki ilovaga qaytganda yangilanadi
+  if (!SESSION && Date.now() - CFG_AT > 180e3) { CFG_AT = Date.now(); const r = await api('auth/config?m=1'); if (r.ok) setMaint(r.maint); } // mehmonlar uchun texnik rejim: 3 daqiqada bir
+  try { const r = await fetch('/version.json?t=' + Date.now(), { cache: 'no-store' }); const j = await r.json(); if (j && j.v && verGt(j.v, VERSION)) buildReload = true; } catch (e) {} // jimgina: keyingi sahifa almashishida yangilanadi
 }
 // Yangi versiya tayyor bo'lsa: chatda emas, yozmayotgan paytda, sezdirmasdan yuklaymiz
 function quietUpdate(path) {
