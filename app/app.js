@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.19.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.19.3'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -2506,17 +2506,19 @@ async function checkBuild() {
 }
 // Yangi versiya tayyor bo'lsa: chatda emas, yozmayotgan paytda, sezdirmasdan yuklaymiz
 function quietUpdate(path) {
-  if (!buildReload || busy() || (route()[0] === 'chat' && !path)) return false;
+  // kirish sahifasida (Google oynasi ochiq bo'lishi mumkin) fon yangilanishi qilinmaydi — aks holda kirish uzilib, qora ekran qolardi
+  if (!buildReload || busy() || (['chat', 'auth'].includes(route()[0]) && !path)) return false;
   buildReload = false; updScreen(path); return true;
 }
 // Yangilanish ekrani: "vX.Y.Z yuklanmoqda…" (yangi versiya raqami app.js'dan olinadi)
 async function updScreen(path) {
   let v = '';
   showUpd('');
-  try { const t = await (await fetch('/app.js?u=' + Date.now(), { cache: 'no-store' })).text(); v = (/VERSION = '([\d.]+)'/.exec(t) || [])[1] || ''; } catch (e) {}
+  try { const ac = new AbortController(); setTimeout(() => ac.abort(), 2500); const t = await (await fetch('/app.js?u=' + Date.now(), { cache: 'no-store', signal: ac.signal })).text(); v = (/VERSION = '([\d.]+)'/.exec(t) || [])[1] || ''; } catch (e) {}
   try { sessionStorage.setItem('lahzam_upd', v || '1'); } catch (e) {}
   showUpd(v);
   setTimeout(() => { if (path) location.href = path; else location.reload(); }, 700);
+  setTimeout(() => { const o = document.getElementById('upd-ov'); if (o) o.remove(); }, 9000); // ehtiyot: ekran hech qachon qotib qolmasin
 }
 function showUpd(v) {
   let o = document.getElementById('upd-ov');
