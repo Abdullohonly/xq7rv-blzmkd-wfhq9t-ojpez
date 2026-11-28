@@ -868,3 +868,26 @@ body.cmp-open{overflow:hidden}
 #mctx .mc-i:hover,#mctx .mc-i:focus-visible{background:var(--soft);outline:none}
 #mctx .mc-i.red{color:#D93A2B}
 #cmp-layer .cd-go{background:var(--acc);color:#fff}
+
+/* ✕ har bir oynachada */
+.sheet{position:relative}
+.sheet-x{position:absolute;top:14px;right:14px;z-index:2;width:36px;height:36px;border-radius:50%;border:0;background:var(--soft);color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.sheet-x:hover{filter:brightness(.95)}
+.sheet > h2{padding-right:44px}
+
+/* 📱 Ochiq maydon: postlar ustida ko'zga tashlanadigan "+ Post" */
+.home-new{display:flex;align-items:center;gap:12px;width:100%;padding:10px 10px 10px 12px;border:0;border-radius:24px;background:var(--card);color:var(--mute);font:inherit;font-size:15px;text-align:left;cursor:pointer;box-shadow:0 1px 0 var(--line)}
+.home-new span:not(.av){flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home-new b{flex:none;height:40px;padding:0 18px;border-radius:999px;background:var(--acc);color:#fff;display:flex;align-items:center;font-size:14.5px}
+.home-new:active{transform:scale(.99)}
+.is-desk .home-new{display:none}
+
+/* Pastki panel: "Boshqa" tugmasi; tepadagi ⋯ telefonda yashirin */
+.dock button.ico{background:none;border:0;color:#fff;cursor:pointer;font:inherit;font-size:10px;font-weight:600}
+body:not(.is-desk) .top [data-act="topmenu"]{display:none}
+
+/* 👥 Guruhda: xabar yonida profil rasmi va ism (Telegram kabi) */
+#msgs .m.m-av{margin-left:40px}
+#msgs .m .mav{position:absolute;left:-40px;bottom:0;text-decoration:none;line-height:0}
+#msgs .m.stkm .mav{bottom:4px}
+.m .who-u{font-weight:500;opacity:.6;font-size:11.5px}
