@@ -9,6 +9,6 @@ for(var i=0;i<L.length;i++)w+='<span style="animation-delay:'+(1.32+i*.07).toFix
 function go(){var o=document.createElement('div');o.id='lz-splash';o.setAttribute('aria-hidden','true');
 o.innerHTML='<div class="lzs-row"><svg viewBox="0 0 100 100" class="lzs-mark"><path class="lzs-L" d="'+P+'"/><circle class="lzs-halo" cx="72" cy="30" r="13"/>'+
 '<g class="lzs-fx"><g class="lzs-fy"><g class="lzs-cA"><circle class="lzs-d lzs-wA" cx="72" cy="30" r="5"/></g><g class="lzs-cC"><circle class="lzs-d lzs-wC" cx="72" cy="30" r="5"/></g>'+
-'<g class="lzs-gr"><g class="lzs-wB"><circle class="lzs-d lzs-main" cx="72" cy="30" r="5"/></g></g></g></g></svg><div class="lzs-word">'+w+'</div></div><p class="lzs-tag">Har lahza yoningizda!</p>';
+'<g class="lzs-gr"><g class="lzs-wB"><circle class="lzs-d lzs-main" cx="72" cy="30" r="5"/></g></g></g></g></svg><div class="lzs-word">'+w+'</div></div><p class="lzs-tag">Lahza hammamizni birlashtiradi</p>';
 document.body.appendChild(o);try{var wd=o.querySelector('.lzs-word');o.querySelector('.lzs-row').style.setProperty('--sh',(wd.getBoundingClientRect().width+16)/2+'px');}catch(e){}setTimeout(function(){o.classList.add('done');setTimeout(function(){o.remove();},500);},2750);}
 if(document.body)go();else document.addEventListener('DOMContentLoaded',go);})();}catch(e){}

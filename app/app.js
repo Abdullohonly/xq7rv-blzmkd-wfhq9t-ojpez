@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.20.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.21.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -154,7 +154,7 @@ function softRender() {
   if (busy()) { SYNC.pending = true; return; }
   const y = scrollY; render(true); if (name !== 'chat') scrollTo(0, y);
 }
-const busy = () => { const a = document.activeElement; return !!(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.value) || !!$('#modal-root').innerHTML || !!document.querySelector('.rx-bar'); };
+const busy = () => { const a = document.activeElement; return !!(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.value) || !!$('#modal-root').innerHTML || !!document.querySelector('.rx-bar, #cmp-layer, #mctx'); };
 document.addEventListener('focusout', () => setTimeout(() => { if (SYNC.pending && !busy()) { SYNC.pending = false; softRender(); } }, 300));
 // Amal serverga yuboriladi; xato bo'lsa aytiladi va haqiqiy holat qayta olinadi
 async function server(body, okMsg) {
@@ -479,6 +479,7 @@ function tourEnd() {
   setTimeout(instMaybe, 1200);
 }
 function render() {
+  ctxClose();
   document.documentElement.dataset.theme = DB.theme;
   document.documentElement.dataset.fs = DB.fs || 'md';
   const [name, arg] = route();
@@ -499,7 +500,7 @@ function render() {
     PG.last = name;
     if (dir) { app.classList.remove('pg-r', 'pg-l', 'pg-u'); void app.offsetWidth; app.classList.add(dir); clearTimeout(PG.tm); PG.tm = setTimeout(() => app.classList.remove(dir), 400); }
   }
-  document.title = name === 'home' ? 'Lahzam — Har lahza yoningizda!' : (TITLES[name] || '') + ' · Lahzam';
+  document.title = name === 'home' ? 'Lahzam — Lahza hammamizni birlashtiradi' : (TITLES[name] || '') + ' · Lahzam';
   slideNav();
   after[name] && after[name](arg);
   if (SESSION && SESSION.termsOk === false && name !== 'doc') consentGate();
@@ -543,7 +544,7 @@ function deskShell(name, html) {
         ${(() => { const sk = realUsers().filter(x => !x.blocked && x.sk > 0).sort((a, b) => b.sk - a.sk || a.id - b.id).slice(0, 5); return sk.map((x, i) => `<a href="/@${esc(x.u)}" data-link class="li" style="padding:9px 0">${['🥇', '🥈', '🥉'][i] || `<b class="rank" style="width:22px;text-align:center">${i + 1}</b>`}${avatar(x, 34)}<span style="flex:1;min-width:0"><b style="font-size:14px">${esc(x.name)}</b></span><b style="font-size:13px">🔥 ${x.sk}</b></a>`).join('') || '<p class="muted">Hali seriya yo‘q. Kun savoliga har kuni javob bering!</p>'; })()}</div>
       ${upd ? `<a href="/yangiliklar" data-link class="card" style="display:block;text-decoration:none;background:#121212;color:#fff"><span class="muted" style="color:#aaa">✨ So‘nggi yangilanish</span><b style="display:block;font-family:var(--head);margin-top:4px">${esc(upd.title)}</b></a>` : ''}
       ${sug.length ? `<div class="card"><b style="font-family:var(--head)">Kimni kuzatish</b>${sug.map(x => `<div class="li" style="padding:9px 0"><a href="/@${esc(x.u)}" data-link class="row" style="flex:1;text-decoration:none;gap:10px;min-width:0">${avatar(x, 34)}<span style="min-width:0"><b style="font-size:14px">${esc(x.name)}</b><span class="muted" style="display:block">@${esc(x.u)}</span></span></a><button class="pill" data-act="follow" data-id="${x.id}">Kuzatish</button></div>`).join('')}</div>` : ''}
-      <p class="muted" style="text-align:center">Lahzam v${VERSION} · Har lahza yoningizda!</p>
+      <p class="muted" style="text-align:center">Lahzam v${VERSION} · Lahza hammamizni birlashtiradi</p>
     </aside></div>`;
 }
 const TITLES = { stats: 'Statistika', star: 'Yulduz', games: 'O‘yinlar', doc: 'Hujjatlar', auth: 'Kirish', groups: 'Guruhlar', dms: 'Shaxsiy', search: 'Qidiruv', notifs: 'Bildirishnomalar', settings: 'Sozlamalar', admin: 'Admin', updates: 'Lahzam Updates', leaders: 'Reyting', profile: 'Profil', post: 'Post', chat: 'Suhbat', group: 'Guruh', tag: 'Heshteg' };
@@ -936,6 +937,49 @@ document.addEventListener('change', async e => {
     <input class="inp" id="lv-cap" maxlength="140" placeholder="Izoh (ixtiyoriy): hozir nima qilyapsiz?" style="margin-top:10px">
     <button class="btn acc full" style="margin-top:10px" data-act="lvsend">Joylash</button><label class="btn ghost full" style="margin-top:8px" for="lv-file" role="button" data-lvcam="${DB.lv && DB.lv.at + DB.lv.win > now() ? 1 : ''}">Boshqa surat</label>`);
 });
+// ✍️ Post yozish: lentada emas, alohida oynada (chetida ✕). Holati (matn, rasm, Lahza) qayta chizilganda saqlanadi
+function composeForm() {
+  const u = me(); if (!u) return '';
+  return `    <form class="comp comp-d cmp-form" data-form="post">
+  <div class="cd-rail" aria-hidden="true">${avatar(u, 42)}<span class="cd-line"></span><span class="cd-dot"></span></div>
+  <div class="cd-main">
+    <div class="cd-who">${NM(u)}<span class="muted">@${esc(u.u)}</span></div>
+    <label><span class="sr">Post matni</span><textarea id="post-text" rows="2" maxlength="${LIMIT.post + 100}" placeholder="Nima gap, ${esc(u.name.split(' ')[0])}?"></textarea></label>
+    <div id="post-prev"></div>
+    ${CMP.poll ? `<div class="cmp-poll"><input id="pp-q" maxlength="140" placeholder="So‘rovnoma savoli" value="${esc(CMP.poll.q)}">${CMP.poll.opts.map((o, i) => `<input class="pp-o" data-i="${i}" maxlength="60" placeholder="${i + 1}-variant" value="${esc(o)}">`).join('')}
+      <div class="row" style="gap:6px">${CMP.poll.opts.length < 4 ? '<button type="button" class="cd-chip" data-act="ppadd">+ Variant</button>' : ''}<button type="button" class="cd-chip" data-act="cmppoll">✕ Olib tashlash</button></div></div>` : ''}
+    ${CMP.quote ? `<div class="cmp-quote"><button type="button" class="cmp-x" data-act="cmpunquote" aria-label="Iqtibosni olib tashlash">✕</button>${quoteCard(CMP.quote)}</div>` : ''}
+    <div class="cd-chips">
+      <label class="cd-chip cd-img" aria-label="Rasm qo‘shish"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>Rasm<input type="file" accept="image/*" id="post-img" class="sr"></label>
+      <label class="cd-chip" title="24 soatdan keyin yo‘qoladi"><input type="checkbox" id="post-lahza" class="sr"><span>⏳ Lahza</span></label>
+      <button type="button" class="cd-chip${CMP.poll ? ' on' : ''}" data-act="cmppoll">📊 So‘rovnoma</button>
+      ${u.star ? `<button type="button" class="cd-chip${CMP.at ? ' on' : ''}" data-act="cmpsched">⏰ ${CMP.at ? new Date(CMP.at).toLocaleString('uz-UZ', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Keyinroq'}</button>` : ''}
+      <button type="button" class="cd-chip" data-act="cd-ins" data-v="#"># Teg</button>
+      <button type="button" class="cd-chip" data-act="cd-ins" data-v="@">@ Belgilash</button>
+    </div>
+    <div class="cd-foot"><span class="counter" id="post-count">0 / ${LIMIT.post}</span><button class="btn cd-go">Joylash</button></div>
+  </div>
+</form>`;
+}
+function renderCompose() {
+  let L = document.getElementById('cmp-layer'); if (!L) return;
+  const ta = $('#post-text'), keep = ta ? ta.value : null, lz = $('#post-lahza'), lzOn = !!(lz && lz.checked);
+  L.innerHTML = `<div class="cmp-dim" data-act="cmpclose"></div><div class="cmp-box" role="dialog" aria-modal="true" aria-labelledby="cmp-h">
+    <div class="cmp-head"><b id="cmp-h">Yangi post</b><button type="button" class="cmp-x" data-act="cmpclose" aria-label="Yopish"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>${composeForm()}</div>`;
+  const t2 = $('#post-text');
+  if (keep != null) { t2.value = keep; } else draftRestore();
+  if (lzOn) $('#post-lahza').checked = true;
+  if (POSTIMG) { const pv = $('#post-prev'); if (pv) pv.innerHTML = `<div class="pprev"><img src="${POSTIMG}" alt="Tanlangan rasm"><button type="button" data-act="postimg-x" aria-label="Rasmni olib tashlash">✕</button></div>`; }
+  bindCounter('#post-text', '#post-count', LIMIT.post); t2.dispatchEvent(new Event('input', { bubbles: true }));
+}
+function openCompose(then) {
+  if (!me()) return go('/kirish');
+  let L = document.getElementById('cmp-layer');
+  if (!L) { L = document.createElement('div'); L.id = 'cmp-layer'; document.body.appendChild(L); document.body.classList.add('cmp-open'); renderCompose(); }
+  const t = $('#post-text'); if (t) setTimeout(() => { t.focus(); then && then(t); }, 60);
+}
+function closeCompose() { const L = document.getElementById('cmp-layer'); if (L) L.remove(); document.body.classList.remove('cmp-open'); }
+const cmpRefresh = () => document.getElementById('cmp-layer') ? renderCompose() : render();
 function home() {
   const u = me();
   const tags = (SESSION && SESSION.tags) || [], tagRe = tags.length ? new RegExp('#(' + tags.map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?![\\p{L}0-9_])', 'iu') : null;
@@ -943,35 +987,15 @@ function home() {
   const posts = DB.posts.filter(alive).filter(p => HOMETAB !== 'tags' || tagRe.test(p.text)).sort((a, b) => b.t - a.t);
   return `<div class="shell">${header('', 'Ochiq maydon 🌍')}
   <div class="pad stack">
+    <p class="slogan">Lahza hammamizni birlashtiradi</p>
     ${lzRing()}
     ${lvCard()}
     ${qCard()}
-    <form class="card comp comp-d" data-form="post">
-      <div class="cd-rail" aria-hidden="true">${avatar(u, 42)}<span class="cd-line"></span><span class="cd-dot"></span></div>
-      <div class="cd-main">
-        <div class="cd-who">${NM(u)}<span class="muted">@${esc(u.u)}</span></div>
-        <label><span class="sr">Post matni</span><textarea id="post-text" rows="2" maxlength="${LIMIT.post + 100}" placeholder="Nima gap, ${esc(u.name.split(' ')[0])}?"></textarea></label>
-        <div id="post-prev"></div>
-        ${CMP.poll ? `<div class="cmp-poll"><input id="pp-q" maxlength="140" placeholder="So‘rovnoma savoli" value="${esc(CMP.poll.q)}">${CMP.poll.opts.map((o, i) => `<input class="pp-o" data-i="${i}" maxlength="60" placeholder="${i + 1}-variant" value="${esc(o)}">`).join('')}
-          <div class="row" style="gap:6px">${CMP.poll.opts.length < 4 ? '<button type="button" class="cd-chip" data-act="ppadd">+ Variant</button>' : ''}<button type="button" class="cd-chip" data-act="cmppoll">✕ Olib tashlash</button></div></div>` : ''}
-        ${CMP.quote ? `<div class="cmp-quote"><button type="button" class="cmp-x" data-act="cmpunquote" aria-label="Iqtibosni olib tashlash">✕</button>${quoteCard(CMP.quote)}</div>` : ''}
-        <div class="cd-chips">
-          <label class="cd-chip cd-img" aria-label="Rasm qo‘shish"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>Rasm<input type="file" accept="image/*" id="post-img" class="sr"></label>
-          <label class="cd-chip" title="24 soatdan keyin yo‘qoladi"><input type="checkbox" id="post-lahza" class="sr"><span>⏳ Lahza</span></label>
-          <button type="button" class="cd-chip${CMP.poll ? ' on' : ''}" data-act="cmppoll">📊 So‘rovnoma</button>
-          ${u.star ? `<button type="button" class="cd-chip${CMP.at ? ' on' : ''}" data-act="cmpsched">⏰ ${CMP.at ? new Date(CMP.at).toLocaleString('uz-UZ', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Keyinroq'}</button>` : ''}
-          <button type="button" class="cd-chip" data-act="cd-ins" data-v="#"># Teg</button>
-          <button type="button" class="cd-chip" data-act="cd-ins" data-v="@">@ Belgilash</button>
-        </div>
-        <div class="cd-foot"><span class="counter" id="post-count">0 / ${LIMIT.post}</span><button class="btn cd-go">Joylash</button></div>
-      </div>
-    </form>
     ${tags.length ? `<div class="home-tabs" role="tablist"><button role="tab" class="${HOMETAB === 'all' ? 'on' : ''}" data-act="hometab" data-id="all" aria-selected="${HOMETAB === 'all'}">🌍 Hammasi</button><button role="tab" class="${HOMETAB === 'tags' ? 'on' : ''}" data-act="hometab" data-id="tags" aria-selected="${HOMETAB === 'tags'}">🏷 Teglarim</button></div>${HOMETAB === 'tags' ? `<div class="tagrow">${tags.map(x => `<a href="/t/${encodeURIComponent(x)}" data-link>#${esc(x)}</a>`).join('')}</div>` : ''}` : ''}
     ${posts.map(p => postCard(p)).join('') || `<div class="card muted">${HOMETAB === 'tags' ? 'Kuzatayotgan teglaringiz bilan hali post yo‘q.' : 'Hali post yo‘q.'}</div>`}
     <p class="muted ver">Lahzam v${VERSION} · <a href="/yangiliklar" data-link>nimalar yangi?</a></p>
   </div>${dock('home')}</div>`;
 }
-after.home = () => bindCounter('#post-text', '#post-count', LIMIT.post);
 after.games = () => loadGLB();
 after.profile = () => { if (SESSION && !GLB.rows) loadGLB(); };
 function bindCounter(ta, ct, max) {
@@ -987,7 +1011,7 @@ function auth() {
   const shell = inner => `<div class="shell" style="padding:0 0 40px">
     <div style="background:var(--acc);color:#fff;padding:40px 22px 60px;border-radius:0 0 36px 36px">
       <div class="row" style="gap:10px">${I.logo('#fff', '#121212', 40)}<b style="font-family:var(--brand);font-size:30px;letter-spacing:-.045em">lahzam</b></div>
-      <h1 class="title-h" style="font-size:30px;margin-top:26px">Har lahza<br>yoningizda!</h1>
+      <h1 class="title-h" style="font-size:30px;margin-top:26px">Lahza hammamizni<br>birlashtiradi</h1>
       <p style="margin:8px 0 0;font-weight:600">Fikrlar, guruhlar va shaxsiy suhbatlar bir joyda.</p>
       <p style="margin:10px 0 0;font-weight:500">Birinchi 50 kishi profilida umrbod “Asoschi” belgisi bo‘ladi.</p>
     </div>
@@ -1238,8 +1262,39 @@ function msgHtml(c, m) {
   MSEEN.ids.add(m.id); if (m.tmp) MSEEN.ids.add('tmp-of-' + m.text);
   return `<div class="m ${mine ? 'out' : 'in'}${hit}${stk ? ' stkm' : ''}${m.sched ? ' schedm' : ''}${fresh}" data-msg="${m.id}" id="m-${m.id}">${c.type === 'group' && !mine ? `<a class="who" href="/@${esc(a.u)}" data-link style="text-decoration:none">${NM(a)}</a>` : ''}${fwd}${quote}${body}
     <div class="reacts">${rx.map(([e, v]) => `<button class="rx ${v.includes(u.id) ? 'mine' : ''}" data-act="react" data-c="${c.id}" data-m="${m.id}" data-e="${e}" aria-label="${e} reaksiya, ${v.length}">${e} ${v.length}</button>`).join('')}
-      <button class="rx-add rx-btn" data-act="rxbar" data-c="${c.id}" data-m="${m.id}" aria-label="Reaksiya bildirish">😊<b>+</b></button>${m.tmp || m.sched ? '' : `<button class="rx-add" data-act="m-reply" data-c="${c.id}" data-m="${m.id}" aria-label="Javob berish">↩</button>`}<button class="rx-add" data-act="msgmenu" data-c="${c.id}" data-m="${m.id}" aria-label="Xabar amallari">⋯</button>${meta}</div></div>`;
+${meta}</div></div>`;
 }
+
+/* 💬 Xabar menyusi: kompyuterda o'ng tugma, telefonda bosib turish. Tepada reaksiyalar, pastda amallar */
+const CTXI = { rep: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', fwd: '<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0-6 6v3"/>', save: '<path d="M6 4h12v17l-6-4-6 4z"/>', pin: '<path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/>', del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>' };
+function ctxClose() { ['mctx', 'mctx-dim'].forEach(i => { const e = document.getElementById(i); if (e) e.remove(); }); document.querySelectorAll('.m.ctx-on').forEach(x => x.classList.remove('ctx-on')); }
+function msgCtx(mEl, px, py) {
+  const u = me(); if (!u || !CH.cid) return; const c = DB.chats.find(x => x.id === CH.cid), m = c && c.msgs.find(x => x.id === mEl.dataset.msg); if (!m || m.sys) return;
+  ctxClose(); navigator.vibrate && navigator.vibrate(12);
+  const mine = m.uid === u.id, plain = !m.game && !m.poll, my = Object.keys(m.reacts || {}).find(k => (m.reacts[k] || []).includes(u.id));
+  const B = (act2, ic, label, red) => `<button role="menuitem" class="mc-i${red ? ' red' : ''}" data-act="${act2}" data-c="${c.id}" data-m="${m.id}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CTXI[ic]}</svg>${label}</button>`;
+  const items = (m.tmp || m.sched ? '' : B('m-reply', 'rep', 'Javob berish')) + (m.text ? B('m-copy', 'copy', 'Nusxa olish') : '') + (mine && plain && m.text && !m.tmp ? B('m-edit', 'edit', 'Tahrirlash') : '')
+    + (!m.game && !m.tmp ? B('m-fwd', 'fwd', 'Uzatish') : '') + (!m.game && !m.tmp && !isSaved(c) ? B('m-save', 'save', 'Saqlash') : '') + (canPin(c) && !m.tmp ? B('m-pin', 'pin', c.pin === m.id ? 'Qadashni olib tashlash' : 'Qadash') : '')
+    + (canDelMsg(c, m) ? B('delmsg', 'del', 'O‘chirish', true) : '');
+  const dim = document.createElement('div'); dim.id = 'mctx-dim'; document.body.appendChild(dim);
+  const box = document.createElement('div'); box.id = 'mctx';
+  box.innerHTML = `${m.tmp || m.sched ? '' : `<div class="mc-rx" role="group" aria-label="Reaksiya">${REACTS.map(r => `<button data-act="react" data-c="${c.id}" data-m="${m.id}" data-e="${r}" class="${my === r ? 'on' : ''}" aria-label="${r} reaksiya">${r}</button>`).join('')}</div>`}<div class="mc-list" role="menu" aria-label="Xabar amallari">${items}</div>`;
+  document.body.appendChild(box); mEl.classList.add('ctx-on');
+  const r = mEl.getBoundingClientRect(), W = innerWidth, H = innerHeight, bw = box.offsetWidth, bh = box.offsetHeight;
+  let x = px != null ? px : (mine ? r.right - bw : r.left), y = py != null ? py : r.bottom + 8;
+  if (y + bh > H - 10) y = (py != null ? py : r.top - 8) - bh; if (y < 10) y = Math.max(10, H - bh - 10);
+  x = Math.min(Math.max(10, x), W - bw - 10);
+  box.style.left = x + 'px'; box.style.top = y + 'px';
+  const f = box.querySelector('button'); f && f.focus({ preventScroll: true });
+}
+document.addEventListener('contextmenu', e => { const mEl = e.target.closest('#msgs .m[data-msg]'); if (!mEl || e.target.closest('a[href^="http"], img') && e.shiftKey) return; e.preventDefault(); msgCtx(mEl, e.clientX, e.clientY); });
+(() => { // telefonda: bosib turish (0,45 s)
+  let t = null, sx = 0, sy = 0;
+  document.addEventListener('touchstart', e => { const mEl = e.target.closest('#msgs .m[data-msg]'); clearTimeout(t); if (!mEl || e.touches.length > 1) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; t = setTimeout(() => { t = null; LP_FIRED = Date.now(); msgCtx(mEl); }, 450); }, { passive: true });
+  document.addEventListener('touchmove', e => { if (t && Math.hypot(e.touches[0].clientX - sx, e.touches[0].clientY - sy) > 8) { clearTimeout(t); t = null; } }, { passive: true });
+  ['touchend', 'touchcancel', 'scroll'].forEach(ev => document.addEventListener(ev, () => { clearTimeout(t); t = null; }, { passive: true, capture: true }));
+})();
+let LP_FIRED = 0;
 // Chatda qidiruv: yuklangan xabarlar + serverdagi eski xabarlar (qancha eski bo'lsa ham topiladi)
 let SRV_T = 0;
 function srvSearch(c) {
@@ -1522,7 +1577,7 @@ function settings() {
     ${isAdminSession() ? '<a href="/musoojon" data-link class="btn ink full">Admin panel 🔐</a>' : ''}
     <button class="btn ghost full" data-act="logout">Chiqish</button>
     <button class="btn ghost full" data-act="reset">🔄 Qayta yuklash (keshni tozalash)</button>
-    <p class="muted" style="text-align:center;margin:0">Lahzam v${VERSION} · Har lahza yoningizda!</p>
+    <p class="muted" style="text-align:center;margin:0">Lahzam v${VERSION} · Lahza hammamizni birlashtiradi</p>
   </div></div>`;
 }
 function notFound() { return `<div class="shell">${backBar('Topilmadi')}<div class="pad"><div class="card"><p>Bu sahifa mavjud emas yoki o‘chirilgan.</p><a href="/" data-link class="btn acc">Bosh sahifaga</a></div></div></div>`; }
@@ -1669,7 +1724,7 @@ function sheet(html) {
   const f = root.querySelector('input,textarea,button'); f && f.focus();
 }
 const closeSheet = () => { $('#modal-root').innerHTML = ''; };
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('.consent')) closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape' || document.querySelector('.consent')) return; if ($('#modal-root').innerHTML) closeSheet(); else if (document.getElementById('mctx')) ctxClose(); else closeCompose(); });
 document.addEventListener('input', e => { if (e.target.id === 'pb') { const v = e.target.value, bp = bioProblem(v.trim()); $('#pb-n').textContent = v.length + '/' + (me().star ? 200 : 100); $('#pb-h').textContent = bp ? '❌ ' + bp : ''; } if (e.target.id === 'lp' || e.target.id === 'lu') { $('#lp') && $('#lp').classList.remove('inp-bad'); } });
 // Xabarni chapga sursangiz javob berish (Telegram'dagidek)
 (() => {
@@ -1694,6 +1749,7 @@ document.addEventListener('dblclick', e => {
 
 /* ---------------- actions ---------------- */
 document.addEventListener('click', async e => {
+  if (document.getElementById('mctx')) { if (Date.now() - LP_FIRED < 600 && !e.target.closest('#mctx')) return; if (e.target.closest('#mctx, #mctx-dim')) setTimeout(ctxClose); }
   const a = e.target.closest('a[data-link]');
   if (a && !e.metaKey && !e.ctrlKey) { e.preventDefault(); closeSheet(); go(a.getAttribute('href')); return; }
   const el = e.target.closest('[data-act]'); if (!el) { document.querySelectorAll('.rx-bar').forEach(b => b.remove()); return; }
@@ -1705,8 +1761,9 @@ document.addEventListener('click', async e => {
     case 'back': if (history.length > 1) history.back(); else go('/'); break;
     case 'auth-login': AUTH.step = 'login'; render(); break;
     case 'auth-start': AUTH.step = 'start'; render(); break;
-    case 'compose': if (location.pathname !== '/') go('/'); setTimeout(() => { const t = $('#post-text'); t && (t.focus(), t.scrollIntoView({ block: 'center' })); }, 30); break;
-    case 'intro': { const t = $('#post-text'); t.value = `Salom! Men ${u.name}. `; t.dispatchEvent(new Event('input')); t.focus(); break; }
+    case 'compose': openCompose(); break;
+    case 'cmpclose': closeCompose(); break;
+    case 'intro': openCompose(t => { t.value = `Salom! Men ${u.name}. `; t.dispatchEvent(new Event('input', { bubbles: true })); }); break;
     case 'like': { if (!u) return go('/kirish'); const p = P(); if (!p) break; const i = p.likes.indexOf(u.id); if (i >= 0) p.likes.splice(i, 1); else p.likes.push(u.id); render(); server({ t: 'like', post: id }); break; }
     case 'sharepost': { const url = location.origin + '/p/' + id; try { await navigator.clipboard.writeText(url); toast('Havola nusxalandi'); } catch (err) { sheet(`<h2>Havola</h2><input class="inp" readonly value="${esc(url)}"><button class="btn ghost full" style="margin-top:10px" data-act="close-sheet-btn">Yopish</button>`); } break; }
     case 'copy': try { await navigator.clipboard.writeText(el.dataset.text); toast('Nusxalandi'); } catch (err) { toast(el.dataset.text); } break;
@@ -2095,7 +2152,7 @@ document.addEventListener('click', async e => {
     case 'dmfrom': { const r = await api('auth/me', { method: 'PATCH', body: { dmFrom: el.dataset.v } }); if (r.user) { SESSION = r.user; DB.sess = SESSION; toast('Saqlandi'); } else toast('Saqlab bo‘lmadi', true); render(); break; }
     case 'notif': { const r = await api('auth/me', { method: 'PATCH', body: { notifOff: !(SESSION && SESSION.notifOff) } }); if (r.user) { SESSION = r.user; DB.sess = SESSION; } else toast('Saqlab bo‘lmadi', true); render(); break; }
     case 'rr': { const r = await api('auth/me', { method: 'PATCH', body: { rrOff: !(SESSION && SESSION.rrOff) } }); if (r.user) { SESSION = r.user; DB.sess = SESSION; } else toast('Saqlab bo‘lmadi', true); render(); break; }
-    case 'sharelahzam': { const url = location.origin; try { if (navigator.share) await navigator.share({ title: 'Lahzam', text: 'Lahzam — Har lahza yoningizda! Qo‘shil:', url }); else { await navigator.clipboard.writeText(url); toast('Havola nusxalandi 💌'); } } catch (err) {} break; }
+    case 'sharelahzam': { const url = location.origin; try { if (navigator.share) await navigator.share({ title: 'Lahzam', text: 'Lahzam — Lahza hammamizni birlashtiradi! Qo‘shil:', url }); else { await navigator.clipboard.writeText(url); toast('Havola nusxalandi 💌'); } } catch (err) {} break; }
     case 'lbtab': LB_TAB = el.dataset.v; render(); break;
     case 'delupdate': {
       if (!isAdmin() || !confirmInline(el, 'O‘chirilsinmi? Yana bosing')) break;
@@ -2125,11 +2182,11 @@ document.addEventListener('click', async e => {
     case 'pvote': { if (!u) return go('/kirish'); const p = P(); if (!p || !p.poll) break; const i = +el.dataset.i, had = p.poll.opts[i].v.includes(u.id);
       p.poll.opts.forEach(o => { const j = o.v.indexOf(u.id); if (j > -1) o.v.splice(j, 1); }); if (!had) p.poll.opts[i].v.push(u.id);
       navigator.vibrate && navigator.vibrate(10); render(); server({ t: 'pvote', post: id, opt: i }); break; }
-    case 'cmppoll': { const ta = $('#post-text'); if (ta) DRAFT_KEEP = ta.value; CMP.poll = CMP.poll ? null : { q: '', opts: ['', ''] }; render(); break; }
-    case 'ppadd': { CMP.poll.q = $('#pp-q').value; CMP.poll.opts = [...document.querySelectorAll('.pp-o')].map(x => x.value); CMP.poll.opts.push(''); const ta = $('#post-text'); if (ta) DRAFT_KEEP = ta.value; render(); break; }
-    case 'cmpunquote': CMP.quote = null; render(); break;
-    case 'quotepost': { closeSheet(); CMP.quote = id; if (route()[0] !== 'home') go('/'); else render(); setTimeout(() => { const ta = $('#post-text'); if (ta) { ta.scrollIntoView({ block: 'center', behavior: 'smooth' }); ta.focus(); } }, 80); break; }
-    case 'cmpsched': { if (CMP.at) { CMP.at = null; render(); break; } const d = new Date(Date.now() + 3600e3); const v = new Date(d.getTime() - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16);
+    case 'cmppoll': { CMP.poll = CMP.poll ? null : { q: '', opts: ['', ''] }; cmpRefresh(); break; }
+    case 'ppadd': { CMP.poll.q = $('#pp-q').value; CMP.poll.opts = [...document.querySelectorAll('.pp-o')].map(x => x.value); CMP.poll.opts.push(''); cmpRefresh(); break; }
+    case 'cmpunquote': CMP.quote = null; cmpRefresh(); break;
+    case 'quotepost': { closeSheet(); CMP.quote = id; closeCompose(); openCompose(); break; }
+    case 'cmpsched': { if (CMP.at) { CMP.at = null; cmpRefresh(); break; } const d = new Date(Date.now() + 3600e3); const v = new Date(d.getTime() - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16);
       sheet(`<h2>⏰ Postni rejalashtirish</h2><form class="stack" data-form="psched"><input class="inp" type="datetime-local" id="ps-at" value="${v}" required><p class="muted" style="margin:0;font-size:13px">Post shu vaqtda hammaga ko‘rinadi. Ungacha faqat siz ko‘rasiz.</p><button class="btn acc full">Tanlash</button></form>`); break; }
     case 'proflink': { const url = location.origin + '/@' + u.u;
       sheet(`<h2>🔗 Profil havolangiz</h2><div class="plink" style="--pc:${u.color || '#FF5A1F'}">${avatar(u, 64)}<b>${esc(u.name)}</b><span>@${esc(u.u)}</span><code>${esc(url.replace(/^https?:\/\//, ''))}</code></div>
@@ -2145,7 +2202,7 @@ document.addEventListener('click', async e => {
     case 'lzlike': { const p = DB.posts.find(x => x.id === id); if (!p) break; const i = p.likes.indexOf(u.id); if (i >= 0) p.likes.splice(i, 1); else { p.likes.push(u.id); navigator.vibrate && navigator.vibrate(15); } el.className = 'lz-like' + (i < 0 ? ' on' : ''); el.textContent = `${i < 0 ? '❤️' : '🤍'} ${p.likes.length || ''}`; server({ t: 'like', post: id }); break; }
     case 'lzadd': {
       { const lim = u.star ? 8 : 1, n = DB.posts.filter(p => p.uid === u.id && p.lahza && now() - p.t < DAY).length;
-        if (n >= lim) { if (u.star) toast('Bugun 8 ta Lahza joyladingiz — ertaga yana ✨', true); else sheet(`<h2>⏳ Bugungi Lahza joylandi</h2><p class="muted" style="margin:0 0 14px">Oddiy akkauntda kuniga <b>1 ta</b> Lahza joylash mumkin. ⭐ Yulduz a’zolari kuniga <b>8 tagacha</b> Lahza joylaydi.</p><a href="/yulduz" data-link class="btn acc full">⭐ Yulduz haqida</a><button class="btn ghost full" style="margin-top:8px" data-act="close-sheet-btn">Keyinroq</button>`); break; } } const lz = $('#post-lahza'), ta = $('#post-text'); if (lz && !lz.checked) { lz.checked = true; lz.dispatchEvent(new Event('change', { bubbles: true })); } if (ta) { ta.scrollIntoView({ block: 'center', behavior: 'smooth' }); ta.focus(); ta.placeholder = '⏳ 24 soatlik lahzangizni yozing yoki rasm qo‘shing…'; } break; }
+        if (n >= lim) { if (u.star) toast('Bugun 8 ta Lahza joyladingiz — ertaga yana ✨', true); else sheet(`<h2>⏳ Bugungi Lahza joylandi</h2><p class="muted" style="margin:0 0 14px">Oddiy akkauntda kuniga <b>1 ta</b> Lahza joylash mumkin. ⭐ Yulduz a’zolari kuniga <b>8 tagacha</b> Lahza joylaydi.</p><a href="/yulduz" data-link class="btn acc full">⭐ Yulduz haqida</a><button class="btn ghost full" style="margin-top:8px" data-act="close-sheet-btn">Keyinroq</button>`); break; } } openCompose(ta => { const lz = $('#post-lahza'); if (lz && !lz.checked) { lz.checked = true; lz.dispatchEvent(new Event('change', { bubbles: true })); } ta.placeholder = '⏳ 24 soatlik lahzangizni yozing yoki rasm qo‘shing…'; }); break; }
     case 'glbtab': GLB.tab = id; render(); break;
     case 'glbgame': GLB.g = id; render(); break;
     case 'qedit': sheet(`<h2>Kun savolini o‘zgartirish ✏️</h2><form class="stack" data-form="qset"><textarea class="inp" id="qs-t" maxlength="160" style="height:110px;padding:12px 16px" placeholder="Bugungi savol…">${esc(qText())}</textarea><p class="muted" style="margin:0;font-size:13px">Faqat bugungi savol o‘zgaradi. Bo‘sh qoldirsangiz, avtomatik savol qaytadi.</p><button class="btn full">Saqlash</button></form>`); break;
@@ -2211,7 +2268,7 @@ document.addEventListener('submit', async e => {
     const r = await api('auth/signup', { method: 'POST', body: { ticket: AUTH.ticket, username: un, name: nm, password: pw, agree: true } });
     if (!r.user) { btn.disabled = false; $('#su-hint').textContent = r.message || 'Ro‘yxatdan o‘tib bo‘lmadi'; if (r.error === 'ticket') { AUTH = { step: 'start' }; render(); } return; }
     adoptSession(r.user); AUTH = { step: 'start' };
-    save(); go(afterLogin()); toast('Xush kelibsiz 👋 Har lahza yoningizda!'); sync(true); return;
+    save(); go(afterLogin()); toast('Xush kelibsiz 👋 Lahza hammamizni birlashtiradi'); sync(true); return;
   }
   if (kind === 'editpost') {
     const p = DB.posts.find(x => x.id === f.dataset.id || x.id === 'p' + f.dataset.id), t = $('#ep-t').value.trim(); if (!p || !t) return;
@@ -2232,7 +2289,7 @@ document.addEventListener('submit', async e => {
   }
   if (kind === 'psched') {
     const t = new Date($('#ps-at').value).getTime(); if (!(t > now() + 60e3)) return toast('Kamida 1 daqiqa keyingi vaqtni tanlang', true);
-    const ta = $('#post-text'); if (ta) DRAFT_KEEP = ta.value; CMP.at = t; closeSheet(); render(); return;
+    CMP.at = t; closeSheet(); cmpRefresh(); return;
   }
   if (kind === 'sched') {
     const c = DB.chats.find(x => x.id === f.dataset.id), text = $('#sc-t').value.trim(), ts = new Date($('#sc-d').value).getTime(), h = $('#sc-h');
@@ -2275,7 +2332,7 @@ document.addEventListener('submit', async e => {
     if (/(^|[^\w])@everyone(?![\w])/i.test(text) && !(u.star || isOwnerSession())) return toast('📣 @everyone faqat ⭐ Yulduz a’zolari uchun', true);
     if (!guard('post', text.trim() || (img ? 'rasm' : '') || (poll ? poll.q : '') || (quote ? 'iqtibos' : ''))) return save();
     const lahza = $('#post-lahza').checked, tmp = { id: 'tmp' + uid(), uid: u.id, text: text.trim(), img, t: at || now(), lahza, likes: [], views: 1, seen: true, replies: [], quote: quote || undefined, sched: at || undefined, poll: poll ? { q: poll.q, opts: poll.opts.map(t => ({ t, v: [] })) } : undefined };
-    DB.posts.unshift(tmp); ta.value = ''; POSTIMG = null; CMP.poll = null; CMP.quote = null; CMP.at = null; render(); toast(at ? '⏰ Rejalashtirildi' : img ? 'Rasm yuklanmoqda…' : 'Joylandi ✅');
+    DB.posts.unshift(tmp); ta.value = ''; try { localStorage.removeItem('lz_d:p'); } catch (e) {} POSTIMG = null; CMP.poll = null; CMP.quote = null; CMP.at = null; closeCompose(); if (route()[0] !== 'home') go('/'); else render(); toast(at ? '⏰ Rejalashtirildi' : img ? 'Rasm yuklanmoqda…' : 'Joylandi ✅');
     const r = await server({ t: 'post', body: tmp.text, lahza, img, poll, quote, at }, img ? 'Joylandi ✅' : '');
     if (!r.ok) { DB.posts = DB.posts.filter(x => x !== tmp); render(); }
     return;
