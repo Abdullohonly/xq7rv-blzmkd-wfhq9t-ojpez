@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.26.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.27.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -817,7 +817,7 @@ function postCard(p, full) {
       <button class="pill ${liked ? 'on' : ''}" data-act="like" data-id="${p.id}" aria-label="Yoqtirish" aria-pressed="${!!liked}">${I.heart(liked)}${fmt(p.likes.length)}</button>
       <a class="pill" href="/p/${p.id}" data-link aria-label="Javoblar">${I.reply}${p.replies.length}</a>
       <button class="pill" data-act="sendpost" data-id="${p.id}" aria-label="Chatga yuborish">${I.send}</button>
-      <button class="pill" data-act="sharepost" data-id="${p.id}" aria-label="Havolani ulashish">${I.share}</button>
+      <button class="pill" data-act="sharepost" data-id="${p.id}" aria-label="Havolani ulashish">${I.share}</button>${u && p.uid === u.id && !String(p.id).startsWith('tmp') ? `<button class="pill" data-act="editpost" data-id="${p.id}" aria-label="Postni tahrirlash" title="Tahrirlash"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button>` : ''}
       <span class="pill" style="background:none;color:var(--mute);margin-left:auto" title="Ko‘rishlar">${I.eye}${fmt(p.views || 0)}</span>
     </div>
   </article>`;
@@ -1760,7 +1760,7 @@ function sheet(html) {
 }
 const closeSheet = () => { $('#modal-root').innerHTML = ''; };
 document.addEventListener('keydown', e => { if (e.key !== 'Escape' || document.querySelector('.consent')) return; if ($('#modal-root').innerHTML) closeSheet(); else if (document.getElementById('mctx')) ctxClose(); else closeCompose(); });
-document.addEventListener('input', e => { if (e.target.id === 'pb') { const v = e.target.value, bp = bioProblem(v.trim()); $('#pb-n').textContent = v.length + '/' + (me().star ? 200 : 100); $('#pb-h').textContent = bp ? '❌ ' + bp : ''; } if (e.target.id === 'lp' || e.target.id === 'lu') { $('#lp') && $('#lp').classList.remove('inp-bad'); } });
+document.addEventListener('input', e => { if (e.target.id === 'ep-t') { const n = $('#ep-n'); if (n) n.textContent = e.target.value.length + ' / ' + LIMIT.post; } if (e.target.id === 'pb') { const v = e.target.value, bp = bioProblem(v.trim()); $('#pb-n').textContent = v.length + '/' + (me().star ? 200 : 100); $('#pb-h').textContent = bp ? '❌ ' + bp : ''; } if (e.target.id === 'lp' || e.target.id === 'lu') { $('#lp') && $('#lp').classList.remove('inp-bad'); } });
 // Xabarni chapga sursangiz javob berish (Telegram'dagidek)
 (() => {
   let el = null, sx = 0, sy = 0, dx = 0, lock = null;
@@ -1818,7 +1818,7 @@ document.addEventListener('click', async e => {
     }
     case 'editpost': {
       const p = P(); if (!p || p.uid !== u.id) break;
-      sheet(`<h2>Postni tahrirlash ✏️</h2><form class="stack" data-form="editpost" data-id="${id}"><textarea class="inp" id="ep-t" maxlength="500" style="height:140px;padding:12px 16px">${esc(p.text)}</textarea>
+      sheet(`<h2>Postni tahrirlash ✏️</h2><form class="stack" data-form="editpost" data-id="${id}"><label><span class="sr">Post matni</span><textarea class="inp" id="ep-t" maxlength="${LIMIT.post}" style="height:160px;padding:12px 16px">${esc(p.text)}</textarea></label><span class="hint" id="ep-n" style="text-align:right">${p.text.length} / ${LIMIT.post}</span>
         <button class="btn acc full">Saqlash</button><button type="button" class="btn ghost full" data-act="close-sheet-btn">Bekor qilish</button></form>`); break;
     }
     case 'postmenu': {
@@ -2323,7 +2323,8 @@ document.addEventListener('submit', async e => {
     save(); go(afterLogin()); toast('Xush kelibsiz 👋 Lahza hammamizni birlashtiradi'); sync(true); return;
   }
   if (kind === 'editpost') {
-    const p = DB.posts.find(x => x.id === f.dataset.id || x.id === 'p' + f.dataset.id), t = $('#ep-t').value.trim(); if (!p || !t) return;
+    const p = DB.posts.find(x => x.id === f.dataset.id || x.id === 'p' + f.dataset.id), t = $('#ep-t').value.trim(); if (!p || (!t && !p.img && !p.poll)) return toast('Matn bo‘sh bo‘lmasin', true);
+    if (t.length > LIMIT.post) return toast(`Ko‘pi bilan ${LIMIT.post} belgi`, true);
     const r = await server({ t: 'editpost', post: p.id, body: t }, 'Saqlandi ✅'); if (r.ok) { p.text = t; p.edited = true; closeSheet(); render(); } return;
   }
   if (kind === 'tnew') {

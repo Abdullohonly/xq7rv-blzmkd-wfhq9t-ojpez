@@ -144,7 +144,8 @@ export default async function handler(req, res) {
         return send(res, 200, { ok: true });
       }
       case 'editpost': {
-        const pid = idOf(b.post, 'p'), body = clean(str(b.body, isStar(me) ? 1500 : 500)); if (!pid || !body) return bad(res, 'Matn bo‘sh bo‘lmasin');
+        const pid = idOf(b.post, 'p'), body = clean(str(b.body, isStar(me) ? 1500 : 500)).trim(); if (!pid) return bad(res, 'post');
+        if (!body) { const [hp] = await db`select 1 from posts where id = ${pid} and user_id = ${uid} and (img is not null or poll is not null)`; if (!hp) return bad(res, 'Matn bo‘sh bo‘lmasin'); }
         const up = await db`update posts set body = ${body}, edited = true where id = ${pid} and user_id = ${uid} and body <> ${body} returning id`;
         return send(res, 200, { ok: true, changed: up.length > 0 });
       }
