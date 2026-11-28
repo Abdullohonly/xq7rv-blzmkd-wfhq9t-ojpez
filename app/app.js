@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.28.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.28.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -1442,8 +1442,8 @@ function group(id) {
   const inG = c.members.includes(u.id), gAdmin = c.admin === u.id;
   return `<div class="shell">
     <div class="top" style="text-align:center"><div class="top-row"><button class="ibtn" data-act="back" aria-label="Orqaga">${I.back}</button>${inG ? `<button class="btn" style="height:40px;color:#fff;background:rgba(255,255,255,.22);border-radius:999px" data-act="leave" data-id="${c.id}">Chiqish</button>` : ''}</div>
-      <span class="av-edit" style="margin:0 auto">${c.photo ? `<button class="av-open" data-act="avview" data-src="${esc(c.photo)}" data-n="${esc(c.name)}" aria-label="Guruh rasmini ochish">${gAvIn(c, `background:${c.color};width:96px;height:96px;border-radius:50%;font-size:36px;border:4px solid #fff`)}</button>` : gAvIn(c, `background:${c.color};width:96px;height:96px;border-radius:50%;font-size:36px;border:4px solid #fff`)}${gAdmin || isAdmin() ? `<label class="cam" aria-label="Guruh rasmini qo‘yish">📷<input type="file" accept="image/*" class="sr" id="gph-file" data-c="${c.id}"></label>` : ''}</span>
-      ${(gAdmin || isAdmin()) && c.photo ? `<button class="link-btn" style="color:#fff;opacity:.85;margin-top:6px" data-act="gphotodel" data-id="${c.id}">Rasmni olib tashlash</button>` : ''}
+      <div style="display:flex;flex-direction:column;align-items:center;gap:2px"><span class="av-edit">${c.photo ? `<button class="av-open" data-act="avview" data-src="${esc(c.photo)}" data-n="${esc(c.name)}" aria-label="Guruh rasmini ochish">${gAvIn(c, `background:${c.color};width:96px;height:96px;border-radius:50%;font-size:36px;border:4px solid #fff`)}</button>` : gAvIn(c, `background:${c.color};width:96px;height:96px;border-radius:50%;font-size:36px;border:4px solid #fff`)}${gAdmin || isAdmin() ? `<label class="cam" aria-label="Guruh rasmini qo‘yish">📷<input type="file" accept="image/*" class="sr" id="gph-file" data-c="${c.id}"></label>` : ''}</span>
+      ${(gAdmin || isAdmin()) && c.photo ? `<button class="link-btn" style="color:#fff;opacity:.85;margin-top:6px" data-act="gphotodel" data-id="${c.id}">Rasmni olib tashlash</button>` : ''}</div>
       <div class="title-h" style="font-size:22px">${esc(c.name)}</div><div class="sub-h">${c.members.length} a‘zo · ${ACCESS[c.access]} · ${esc(c.cat)}</div></div>
     <div class="pad stack">
       <div class="card"><p class="txt" style="font-size:15px">${linkify(c.desc || 'Tavsif yo‘q.')}</p><div class="muted" style="margin-top:4px">Tavsif</div>
