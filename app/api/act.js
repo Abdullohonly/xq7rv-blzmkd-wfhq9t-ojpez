@@ -270,7 +270,9 @@ export default async function handler(req, res) {
         const cid = idOf(b.chat, 'c'); const c = cid && await chatOf(db, cid, uid);
         if (!c || c.kind !== 'group') return bad(res, 'chat');
         if (Number(c.admin_id) === uid) return bad(res, 'Admin guruhdan chiqa olmaydi');
-        await db`delete from chat_members where chat_id = ${cid} and user_id = ${uid}`;
+        const left = await db`delete from chat_members where chat_id = ${cid} and user_id = ${uid} and status = 'member' returning user_id`;
+        if (left.length) await db`insert into messages (chat_id, user_id, body, is_sys) values (${cid}, null, ${'👋 @' + me.username + ' guruhdan chiqdi'}, true)`;
+        else await db`delete from chat_members where chat_id = ${cid} and user_id = ${uid}`;
         return send(res, 200, { ok: true });
       }
       case 'delgroup': {
