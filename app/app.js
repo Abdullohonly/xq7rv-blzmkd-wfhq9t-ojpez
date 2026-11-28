@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.26.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.26.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -538,7 +538,7 @@ function deskShell(name, html) {
         <button class="snav" style="width:100%;border:0;background:none;cursor:pointer" data-act="theme">${THEME_ICO().replace('width="20" height="20"', 'width="22" height="22"')}<span>${DB.theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}</span></button>
       </nav>
       <button class="btn acc full" style="border-radius:999px;margin-top:14px" data-act="compose">+ Yangi post</button>
-      <a href="/@${esc(u.u)}" data-link class="side-me">${avatar(u, 42)}<span style="min-width:0"><b>${NM(u)}</b><span class="muted" style="display:block">@${esc(u.u)}</span></span></a>
+      <a href="/@${esc(u.u)}" data-link class="side-me" title="O‘ng tugma: akkauntlar">${avatar(u, 42)}<span style="min-width:0"><b>${NM(u)}</b><span class="muted" style="display:block">@${esc(u.u)}</span></span></a>
       <p class="muted side-ver">Lahzam v${VERSION}</p>
     </aside>
     <main class="center">${html}</main>
@@ -566,7 +566,7 @@ async function accSheet() {
   box.innerHTML = ALT ? `<button class="li" style="width:100%;text-align:left" data-act="accswitch">${avatar({ ...ALT, u: ALT.username, _in: 1 }, 42)}<span style="flex:1;min-width:0"><b>${esc(ALT.name)}</b><span class="muted" style="display:block">@${esc(ALT.username)} · o‘tish</span></span>›</button>`
     : `<button class="li" style="width:100%;text-align:left" data-act="accadd"><span class="acc-plus" aria-hidden="true">+</span><span style="flex:1"><b>Akkaunt qo‘shish</b><span class="muted" style="display:block">${u.star ? 'Ikkinchi akkauntga kiring' : '⭐ Faqat Yulduz a’zolari uchun'}</span></span>›</button>`;
 }
-document.addEventListener('contextmenu', e => { if (e.target.closest('.dock .dk-me')) { e.preventDefault(); DK_LP = Date.now(); accSheet(); } });
+document.addEventListener('contextmenu', e => { if (e.target.closest('.dock .dk-me, .side-me, .top-av')) { e.preventDefault(); DK_LP = Date.now(); accSheet(); } }); // kompyuterda: chap menyudagi yoki tepadagi profil ustida o'ng tugma
 (() => { let t = null;
   document.addEventListener('touchstart', e => { const b = e.target.closest('.dock .dk-me'); clearTimeout(t); if (!b) return; t = setTimeout(() => { t = null; DK_LP = Date.now(); navigator.vibrate && navigator.vibrate(15); accSheet(); }, 450); }, { passive: true });
   ['touchend', 'touchmove', 'touchcancel'].forEach(ev => document.addEventListener(ev, () => { clearTimeout(t); t = null; }, { passive: true }));
