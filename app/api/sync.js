@@ -95,7 +95,8 @@ export default async function handler(req, res) {
     }
     await dailyJobs(db, lvD, lvState).catch(() => {});
     const H = x => createHash('sha1').update(String(x)).digest('base64url').slice(0, 8);
-    const F = { u: H(fpRow.u + admin), p: H(fpRow.p + admin + fpRow.day), c: H(fpRow.c + fpRow.u + admin), n: H(fpRow.n), d: H(fpRow.d + fpRow.day), l: H(fpRow.l + ':' + lvState + fpRow.day), s: H(fpRow.s) };
+    const SALT = 'r2a'; // o'zgartirilsa — hamma telefon bo'limlarni qaytadan oladi
+    const F = { u: H(fpRow.u + admin + SALT), p: H(fpRow.p + admin + fpRow.day + SALT), c: H(fpRow.c + fpRow.u + admin + SALT), n: H(fpRow.n), d: H(fpRow.d + fpRow.day), l: H(fpRow.l + ':' + lvState + fpRow.day), s: H(fpRow.s) };
     const KEYS = Object.keys(F), fs = KEYS.map(k => F[k]).join('.'), fp = H(fs);
     const cs = String((req.query && req.query.s) || '').split('.'), cl = cs.length === KEYS.length ? Object.fromEntries(KEYS.map((k, i) => [k, cs[i]])) : null;
     const need = k => !cl || cl[k] !== F[k];
@@ -103,7 +104,7 @@ export default async function handler(req, res) {
     const [users, follows, posts, likes, replies, myReports, chats, members, notifs, stars, daily, dq, pvotes] = await Promise.all([
       need('u') ? db`select id, username, name, bio, color, is_system, is_blocked, created_at, dm_from, rr_off, warns, lower(email) = any(${OWNER_EMAILS}) as is_owner, coalesce(star_until > now(), false) or lower(email) = any(${OWNER_EMAILS}) as is_star, star_color, cover, pinned_post, hide_online, hide_read, bday,
            case when streak_day >= (now() at time zone 'Asia/Tashkent')::date - 1 then streak else 0 end as sk,
-           case when photo is null then null else substr(md5(photo), 1, 10) end as ph,
+           case when photo is null then null else substr(md5(photo), 1, 10) end as ph, case when photo like 'https://%' then photo end as purl,
            coalesce(last_seen > now() - interval '45 seconds', false) as online, (extract(epoch from date_trunc('minute', last_seen)) * 1000)::bigint as ls
          from users order by id limit 2000` : [],
       need('u') ? db`select follower_id, followee_id from follows limit 20000` : [],
@@ -120,7 +121,7 @@ export default async function handler(req, res) {
       need('p') ? db`select r.id, r.post_id, r.user_id, r.body, r.created_at, r.parent_id from replies r join (select id from posts order by created_at desc limit 200) p on p.id = r.post_id order by r.created_at` : [],
       need('p') ? db`select post_id from reports where reporter_id = ${uid}` : [],
       need('c') ? db`select c.id, c.kind, c.name, c.description, c.category, c.access, c.color, c.admin_id, c.flappy_score, c.flappy_user, c.created_at, c.pin_id, c.tetris_score, c.tetris_user, c.g2048_score, c.g2048_user, c.mines_score, c.mines_user,
-           case when c.photo is null then null else substr(md5(c.photo), 1, 10) end as ph from chats c
+           case when c.photo is null then null else substr(md5(c.photo), 1, 10) end as ph, case when c.photo like 'https://%' then c.photo end as purl from chats c
          where exists(select 1 from chat_members m where m.chat_id = c.id and m.user_id = ${uid})
             or (c.kind = 'group' and c.access in ('open', 'ask'))
          order by c.id limit 500` : [],
@@ -213,7 +214,7 @@ export default async function handler(req, res) {
       me: Number(me.id), admin, maint: fpRow.maint || undefined, fs,
       users: !need('u') ? undefined : users.filter(u => !u.is_blocked || admin || Number(u.id) === uid).map(u => ({
         id: Number(u.id), u: u.username, name: u.name, bio: u.bio, color: u.color, system: u.is_system || undefined,
-        blocked: u.is_blocked || undefined, joined: ms(u.created_at), photo: photoUrl(u.id, u.ph),
+        blocked: u.is_blocked || undefined, joined: ms(u.created_at), photo: u.purl || photoUrl(u.id, u.ph), // R2/Google rasmi — to'g'ridan-to'g'ri (server orqali emas: tezroq, CPU sarflanmaydi)
         owner: u.is_owner || undefined,
         star: u.is_star || undefined, starColor: u.is_star ? (u.star_color || 'tilla') : undefined, cover: u.is_star && u.cover ? u.cover : undefined, pin: u.is_star && u.pinned_post ? 'p' + u.pinned_post : undefined,
         // ⭐ Ko'rinmas rejim: onlayn holat va oxirgi ko'rilgan vaqt boshqalarga ko'rinmaydi
@@ -224,7 +225,7 @@ export default async function handler(req, res) {
       follows: !need('u') ? undefined : follows.map(f => [Number(f.follower_id), Number(f.followee_id)]),
       posts: !need('p') ? undefined : posts.map(p => { const P = p.poll ? (typeof p.poll === 'string' ? JSON.parse(p.poll) : p.poll) : null; return {
         id: 'p' + p.id, uid: Number(p.user_id), text: p.body, t: ms(p.created_at), edited: p.edited || undefined, lahza: p.is_lahza || undefined, hidden: p.is_hidden || undefined,
-        img: p.img_url == null ? undefined : `/api/img?p=${p.id}`,
+        img: p.img_url == null ? undefined : p.img_url || `/api/img?p=${p.id}`,
         likes: likeMap[p.id] || [], views: p.views, seen: p.seen, replies: repMap[p.id] || [],
         reports: admin ? p.reports : undefined, reported: reported.has(Number(p.id)) || undefined,
         poll: P ? { q: P.q, opts: P.opts.map((t, i) => ({ t, v: pvotes.filter(v => v.post_id == p.id && v.opt === i).map(v => Number(v.user_id)) })) } : undefined,
@@ -236,7 +237,7 @@ export default async function handler(req, res) {
         const read = {};
         if (isMember) ms2.filter(m => m.status === 'member' && (Number(m.user_id) === uid || !hideRead.has(Number(m.user_id)))).forEach(m => { read[m.user_id] = ms(m.last_read); });
         return {
-          id: 'c' + c.id, type: c.kind, name: c.name, desc: c.description, photo: c.ph ? `/api/img?gp=${c.id}&v=${c.ph}` : undefined, cat: c.category, access: c.access, color: c.color,
+          id: 'c' + c.id, type: c.kind, name: c.name, desc: c.description, photo: c.purl || (c.ph ? `/api/img?gp=${c.id}&v=${c.ph}` : undefined), cat: c.category, access: c.access, color: c.color,
           admin: c.admin_id == null ? null : Number(c.admin_id),
           members: ms2.filter(m => m.status === 'member').map(m => Number(m.user_id)),
           banned: isMember && Number(c.admin_id) === uid ? ms2.filter(m => m.status === 'banned').map(m => Number(m.user_id)) : undefined,
