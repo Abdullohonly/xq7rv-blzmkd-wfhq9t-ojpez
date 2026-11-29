@@ -40,7 +40,7 @@ export default async function handler(req, res) {
       if (t.email) await db`delete from banned_emails where email = ${t.email}`;
     } else if (action === 'star') {
       // ⭐ Yulduz: 1 yoki 3 oy. Faol obuna bo'lsa, muddat ustiga qo'shiladi
-      const months = Number((req.body || {}).months); if (![1, 3].includes(months)) return send(res, 400, { error: 'months' });
+      const months = Number((req.body || {}).months); if (![1, 3, 6, 12].includes(months)) return send(res, 400, { error: 'months' });
       await db`update users set star_until = greatest(coalesce(star_until, now()), now()) + make_interval(months => ${months}) where id = ${t.id}`;
     } else if (action === 'unstar') {
       await db`update users set star_until = null where id = ${t.id}`;

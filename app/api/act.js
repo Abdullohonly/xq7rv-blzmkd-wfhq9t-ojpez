@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { TERMS_VER, OWNER_EMAIL, isStar, clearSession, sql, currentUser, isOwnerEmail, isAdminEmail, hasAdminPass, rateLimit, tooMany, send, sameOrigin, vpnBlocked, vpnRes, lvDay, lvAt, LV_WIN } from './_lib.js';
+import { TERMS_VER, OWNER_EMAIL, isStar, clearSession, sql, currentUser, isOwnerEmail, isAdminEmail, hasAdminPass, rateLimit, tooMany, send, sameOrigin, vpnBlocked, vpnRes, lvDay, lvAt, LV_WIN, GIFTS, GIFT_SENDS, giftPrice } from './_lib.js';
 import { r2PutDataUrl, r2DeleteUrl } from './_r2.js';
 import { pushTo, pushHostOk } from './_push.js';
 import { clean } from './_clean.js';
@@ -46,7 +46,7 @@ export default async function handler(req, res) {
 
     if (t === 'stats') {
       // ⭐ Kengaytirilgan statistika: oxirgi 14 kun
-      if (!isStar(me)) return send(res, 403, { error: 'star', message: 'Statistika faqat ⭐ Yulduz a’zolari uchun' });
+      if (!isStar(me)) return send(res, 403, { error: 'star', message: 'Statistika faqat ✦ Lahzam+ a’zolari uchun' });
       const [tot, views, fols, top] = await Promise.all([
         db`select (select count(*)::int from posts where user_id = ${uid}) as posts,
              (select count(*)::int from post_views v join posts p on p.id = v.post_id where p.user_id = ${uid}) as views,
@@ -84,18 +84,18 @@ export default async function handler(req, res) {
         if (b.poll) { const q = clean(str(b.poll.q, 140)).trim(), opts = (Array.isArray(b.poll.opts) ? b.poll.opts : []).map(o => clean(str(o, 60)).trim()).filter(Boolean).slice(0, 4);
           if (!q || opts.length < 2) return bad(res, 'So‘rovnomaga savol va kamida 2 variant kerak'); poll = { q, opts }; }
         if (b.quote) { quote = idOf(b.quote, 'p'); const [qp] = quote ? await db`select id from posts where id = ${quote} and not is_hidden and not is_lahza` : []; if (!qp) return bad(res, 'Iqtibos qilinadigan post topilmadi'); }
-        if (b.at) { if (!isStar(me)) return send(res, 403, { error: 'star', message: 'Postni rejalashtirish faqat ⭐ Yulduz a’zolari uchun' });
+        if (b.at) { if (!isStar(me)) return send(res, 403, { error: 'star', message: 'Postni rejalashtirish faqat ✦ Lahzam+ a’zolari uchun' });
           const t = Number(b.at); if (!(t > Date.now() + 60e3 && t < Date.now() + 30 * 864e5)) return bad(res, 'Vaqt 1 daqiqadan 30 kungacha bo‘lishi kerak'); at = new Date(t).toISOString(); }
         if (!body && !img && !poll && !quote) return bad(res, 'Avval biror narsa yozing');
         // 📣 @everyone Ochiq maydonda: hamma foydalanuvchiga push — faqat ⭐ Yulduz a'zolari (va ega), har kimga soatiga bir marta
         const pubEvr = /(^|[^\w])@everyone(?![\w])/i.test(body) && !at;
         if (pubEvr) {
-          if (!isStar(me) && !isOwnerEmail(me.email)) return send(res, 403, { error: 'star', message: '📣 @everyone faqat ⭐ Yulduz a’zolari uchun' });
+          if (!isStar(me) && !isOwnerEmail(me.email)) return send(res, 403, { error: 'star', message: '📣 @everyone faqat ✦ Lahzam+ a’zolari uchun' });
           if (!(await rateLimit('evr:pub:' + uid, 1, 3600))) return send(res, 429, { error: 'rate', message: '@everyone ni soatiga bir marta ishlatish mumkin' });
         }
         // ⏳ Lahza cheklovi: 24 soatda oddiy userga 1 ta, ⭐ Yulduz a'zosiga 8 ta
         if (b.lahza) { const lim = isStar(me) ? 8 : 1, [{ n }] = await db`select count(*)::int as n from posts where user_id = ${uid} and is_lahza and created_at > now() - interval '1 day'`;
-          if (n >= lim) return send(res, 429, { error: 'lahza', message: isStar(me) ? 'Kuniga ko‘pi bilan 8 ta Lahza joylash mumkin' : 'Kuniga 1 ta Lahza joylash mumkin. ⭐ Yulduz bilan — kuniga 8 tagacha!' }); }
+          if (n >= lim) return send(res, 429, { error: 'lahza', message: isStar(me) ? 'Kuniga ko‘pi bilan 8 ta Lahza joylash mumkin' : 'Kuniga 1 ta Lahza joylash mumkin. ✦ Lahzam+ bilan — kuniga 8 tagacha!' }); }
         if (!(await rateLimit('post:' + uid, 10, 3600))) return send(res, 429, { error: 'rate', message: 'Soatiga ko‘pi bilan 10 ta post' });
         // Yangi akkaunt birinchi haftada ko'pi bilan 7 ta post saqlay oladi (eskisini o'chirsa, joy bo'shaydi)
         if (!isOwnerEmail(me.email) && Date.now() - new Date(me.created_at).getTime() < 7 * 864e5) {
@@ -222,7 +222,7 @@ export default async function handler(req, res) {
         if (!(await rateLimit('group:' + uid, 5, 86400))) return send(res, 429, { error: 'rate', message: 'Kuniga ko‘pi bilan 5 ta guruh' });
         if (!isOwnerEmail(me.email)) {
           const [{ n }] = await db`select count(*)::int as n from chats where kind = 'group' and admin_id = ${uid}`, max = isStar(me) ? 10 : 3;
-          if (n >= max) return send(res, 403, { error: 'glimit', message: isStar(me) ? 'Ko‘pi bilan 10 ta guruh yarata olasiz' : 'Bepul akkaunt ko‘pi bilan 3 ta guruh yarata oladi. ⭐ Yulduz bilan 10 tagacha', star: !isStar(me) });
+          if (n >= max) return send(res, 403, { error: 'glimit', message: isStar(me) ? 'Ko‘pi bilan 10 ta guruh yarata olasiz' : 'Bepul akkaunt ko‘pi bilan 3 ta guruh yarata oladi. ✦ Lahzam+ bilan 10 tagacha', star: !isStar(me) });
         }
         const color = COLORS[Math.floor(Math.random() * COLORS.length)];
         const [c] = await db`insert into chats (kind, name, description, category, access, color, admin_id) values ('group', ${name}, ${desc}, ${cat}, ${access}, ${color}, ${uid}) returning id`;
@@ -321,14 +321,14 @@ export default async function handler(req, res) {
         // ⭐ Keyinroq yuborish: xabar belgilangan vaqtgacha faqat yuboruvchiga ko'rinadi
         let at = null;
         if (b.at != null && t === 'msg') {
-          if (!isStar(me)) return send(res, 403, { error: 'star', message: 'Keyinroq yuborish faqat ⭐ Yulduz a’zolari uchun' });
+          if (!isStar(me)) return send(res, 403, { error: 'star', message: 'Keyinroq yuborish faqat ✦ Lahzam+ a’zolari uchun' });
           const ts = Number(b.at); if (!Number.isFinite(ts) || ts < Date.now() + 50e3 || ts > Date.now() + 30 * 864e5) return bad(res, 'Vaqt 1 daqiqadan 30 kungacha bo‘lsin');
           at = new Date(ts);
         }
         // 📣 @everyone: guruhdagi hammaga bildirishnoma — faqat ⭐ Yulduz a'zolari (va ega), guruhda 10 daqiqada bir marta
         const everyone = c.kind === 'group' && /(^|[^\w])@everyone(?![\w])/i.test(body);
         if (everyone) {
-          if (!isStar(me) && !isOwnerEmail(me.email)) return send(res, 403, { error: 'star', message: '📣 @everyone faqat ⭐ Yulduz a’zolari uchun' });
+          if (!isStar(me) && !isOwnerEmail(me.email)) return send(res, 403, { error: 'star', message: '📣 @everyone faqat ✦ Lahzam+ a’zolari uchun' });
           if (!(await rateLimit('evr:' + cid, 1, 600))) return send(res, 429, { error: 'rate', message: '@everyone ni 10 daqiqada bir marta ishlatish mumkin' });
         }
         const [m] = at ? await db`insert into messages (chat_id, user_id, body, is_game, reply_to, img, poll, fwd_user, created_at, scheduled)
@@ -674,6 +674,45 @@ export default async function handler(req, res) {
             if (a) await notify(db, Number(a.user_id), `❤️ ${me.name || '@' + me.username} Kun savolidagi javobingizni yoqtirdi: “${String(a.body).slice(0, 60)}”`, '/', uid).catch(() => {});
           }
         }
+        return send(res, 200, { ok: true });
+      }
+      case 'gifts': { // 🎁 do'kon (sotilganlar soni) yoki bir odamning sovg'alari — faqat bosilganda, sync'da emas
+        const who = idOf(b.uid);
+        const [sold, list] = await Promise.all([
+          db`select kind, count(*)::int as n from gifts group by kind`,
+          who ? db`select g.id, g.kind, g.model, g.serial, g.sends, g.created_at, g.updated_at, gu.username as giver from gifts g left join users gu on gu.id = g.giver_id where g.owner_id = ${who} order by g.updated_at desc limit 60` : []]);
+        return send(res, 200, { ok: true, sold: Object.fromEntries(sold.map(x => [x.kind, x.n])), list: list.map(x => ({ id: Number(x.id), k: x.kind, m: x.model || undefined, s: x.serial, sends: x.sends, giver: x.giver || undefined, t: new Date(x.updated_at).getTime() })) });
+      }
+      case 'giftsend': { // 🎁 do'stga jo'natish: jami 3 marta, keyin oxirgi egasida qoladi
+        const id = idOf(b.id), to = str(b.to, 30).replace(/^@/, '').toLowerCase();
+        if (!id || !to) return bad(res, 'Kimga?');
+        const [t] = await db`select id, username from users where username = ${to} and not is_blocked and not is_system`;
+        if (!t) return bad(res, 'Bunday foydalanuvchi topilmadi');
+        if (Number(t.id) === uid) return bad(res, 'O‘zingizga jo‘nata olmaysiz');
+        const up = await db`update gifts set owner_id = ${t.id}, giver_id = ${uid}, sends = sends + 1, updated_at = now() where id = ${id} and owner_id = ${uid} and sends < ${GIFT_SENDS} returning kind, serial, sends`;
+        if (!up.length) return bad(res, 'Bu sovg‘ani jo‘natib bo‘lmaydi');
+        const g = GIFTS[up[0].kind];
+        await notify(db, Number(t.id), `🎁 @${me.username} sizga ${g ? g.n : 'sovg‘a'} #${up[0].serial} sovg‘a qildi!`, '/@' + t.username, uid).catch(() => {});
+        return send(res, 200, { ok: true, sends: up[0].sends });
+      }
+      case 'giftgive': { // 🛠 admin: to'lovdan keyin sovg'ani beradi
+        if (!admin) return send(res, 403, { error: 'admin', message: 'Faqat admin' });
+        const k = str(b.kind, 20), g = GIFTS[k]; if (!g) return bad(res, 'Sovg‘a turi');
+        const model = g.models ? (g.models.includes(b.model) ? b.model : g.models[0]) : '';
+        const to = str(b.to, 30).replace(/^@/, '').toLowerCase();
+        const [t] = await db`select id, username, email, star_until from users where username = ${to} and not is_system`;
+        if (!t) return bad(res, 'Bunday foydalanuvchi topilmadi');
+        const [c] = await db`select count(*)::int as n, coalesce(max(serial), 0)::int as mx from gifts where kind = ${k}`;
+        if (c.n >= g.total) return bad(res, 'Bu sovg‘a tugagan');
+        const price = giftPrice(k, c.n, isStar(t));
+        const [ins] = await db`insert into gifts (kind, model, serial, owner_id, price) values (${k}, ${model}, ${c.mx + 1}, ${t.id}, ${price}) returning id, serial`;
+        await notify(db, Number(t.id), `🎁 ${g.n} #${ins.serial} profilingizga qo‘shildi!`, '/@' + t.username, uid).catch(() => {});
+        return send(res, 200, { ok: true, serial: ins.serial, price });
+      }
+      case 'giftrevoke': { // 🛠 admin: xato berilgan sovg'ani qaytarib olish
+        if (!admin) return send(res, 403, { error: 'admin', message: 'Faqat admin' });
+        const id = idOf(b.id); if (!id) return bad(res, 'id');
+        await db`delete from gifts where id = ${id}`;
         return send(res, 200, { ok: true });
       }
       default: return bad(res, 'Noma’lum amal');

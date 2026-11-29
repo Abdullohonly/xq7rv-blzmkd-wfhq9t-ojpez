@@ -257,3 +257,7 @@ create table if not exists daily_jobs (job text not null, day date not null, don
 create table if not exists lv_likes (post_id bigint not null references lv_posts(id) on delete cascade, user_id bigint not null references users(id) on delete cascade, created_at timestamptz not null default now(), primary key (post_id, user_id));
 alter table chats add column if not exists photo text;
 alter table chat_members add column if not exists cleared_at timestamptz;
+
+-- 🎁 Kolleksion sovg'alar (v1.31.0)
+create table if not exists gifts (id serial primary key, kind text not null, model text not null default '', serial int not null, owner_id bigint not null references users(id) on delete cascade, giver_id bigint references users(id) on delete set null, sends int not null default 0, price int not null default 0, created_at timestamptz not null default now(), updated_at timestamptz not null default now(), unique (kind, serial));
+create index if not exists gifts_owner on gifts(owner_id);

@@ -2,11 +2,12 @@ import { clean } from '../_clean.js';
 import { isStar, STAR_COLORS, COVER_RE, checkUsername, sql, currentUser, publicUser, clearSession, send, sameOrigin, rateLimit, tooMany, readCookie, ACC_COOKIE, sessCookie, userFromToken } from '../_lib.js';
 import { r2PutDataUrl } from '../_r2.js';
 // Bio cheklovlari: qisqa, havolasiz, telefon raqamsiz, spamsiz
-function bioProblem(v, max = 100) {
+function bioProblem(v, max = 100, plus = false) {
   if (v.length > max) return `Bio ko‘pi bilan ${max} belgi`;
   if (v.split('\n').length > 3) return 'Bio ko‘pi bilan 3 qator';
-  if (/(https?:\/\/|www\.|t\.me\/|\b[a-z0-9-]+\.(uz|com|ru|net|org|me|io|link|app)\b)/i.test(v)) return 'Bioga havola (link) qo‘yib bo‘lmaydi';
-  if ((v.match(/\d/g) || []).length >= 9) return 'Bioga telefon raqam yozmang: xavfsizligingiz uchun';
+  if (!plus && /(https?:\/\/|www\.|t\.me\/|\b[a-z0-9-]+\.(uz|com|ru|net|org|me|io|link|app)\b)/i.test(v)) return 'Bioga havola qo‘yish ✦ Lahzam+ a’zolari uchun';
+  if (/(javascript|data|vbscript):/i.test(v)) return 'Bunday havola mumkin emas';
+  if ((v.replace(/\S*[./]\S*/g, '').match(/\d/g) || []).length >= 9) return 'Bioga telefon raqam yozmang: xavfsizligingiz uchun';
   if (/(.)\1{5,}/u.test(v)) return 'Bir belgini ko‘p takrorlamang';
   return null;
 }
@@ -24,7 +25,7 @@ export default async function handler(req, res) {
       const op = (req.body || {}).op;
       if (op === 'stash') {
         if (!cur) return send(res, 401, { error: 'auth' });
-        if (!isStar(cur)) return send(res, 403, { error: 'star', message: 'Siz ⭐ Yulduz obunasiga ega emassiz' });
+        if (!isStar(cur)) return send(res, 403, { error: 'star', message: 'Siz ✦ Lahzam+ a’zosi emassiz' });
         if (alt && Number(alt.id) !== Number(cur.id)) return send(res, 409, { error: 'max', message: 'Ko‘pi bilan 2 ta akkaunt' });
         res.setHeader('Set-Cookie', [sessCookie('lz_s', ''), sessCookie(ACC_COOKIE, curTok), 'lz_a=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0']);
         return send(res, 200, { ok: true });
@@ -56,7 +57,7 @@ export default async function handler(req, res) {
       const name = clean(String(b.name ?? u.name).trim().slice(0, 40)) || u.name;
       const bio = clean(String(b.bio ?? u.bio ?? '').replace(/\r/g, '').replace(/\n{2,}/g, '\n').trim());
       const star = isStar(u);
-      if (b.bio != null && bio !== (u.bio || '')) { const bp = bioProblem(bio, star ? 200 : 100); if (bp) return send(res, 400, { error: 'bio', message: bp }); }
+      if (b.bio != null && bio !== (u.bio || '')) { const bp = bioProblem(bio, star ? 200 : 100, star); if (bp) return send(res, 400, { error: 'bio', message: bp }); }
       // ⭐ Yulduz sozlamalari: faqat faol obunada o'zgaradi
       const yz = k => b[k] !== undefined && star;
       const starColor = yz('starColor') && STAR_COLORS.includes(b.starColor) ? b.starColor : u.star_color;
@@ -67,7 +68,7 @@ export default async function handler(req, res) {
       if (yz('pinned')) { if (b.pinned === null) pinned = null; else { const pid = Number(String(b.pinned).replace('p', '')); const [pp] = Number.isSafeInteger(pid) ? await sql()`select id from posts where id = ${pid} and user_id = ${u.id}` : []; if (!pp) return send(res, 400, { error: 'pin', message: 'Post topilmadi' }); pinned = pid; } }
       let username = u.username, unAt = u.un_changed_at;
       if (b.username !== undefined && String(b.username).toLowerCase() !== u.username) {
-        if (!star) return send(res, 403, { error: 'star', message: 'Username’ni almashtirish faqat ⭐ Yulduz a’zolari uchun' });
+        if (!star) return send(res, 403, { error: 'star', message: 'Username’ni almashtirish faqat ✦ Lahzam+ a’zolari uchun' });
         if (u.un_changed_at && Date.now() - new Date(u.un_changed_at).getTime() < 30 * 864e5) return send(res, 400, { error: 'username', message: 'Username’ni oyiga bir marta almashtirish mumkin' });
         const nu = String(b.username).trim().toLowerCase(), bad = checkUsername(nu, u.email, true); if (bad) return send(res, 400, { error: 'username', message: bad });
         const [tk] = await sql()`select 1 from users where username = ${nu}`; if (tk) return send(res, 409, { error: 'taken', message: `@${nu} band` });

@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.30.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.31.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -374,7 +374,8 @@ function route() {
   if (p === '/yangiliklar') return ['updates'];
   if (p === '/reyting') return ['leaders'];
   if (p === '/oyinlar') return ['games'];
-  if (p === '/yulduz') return ['star'];
+  if (p === '/yulduz' || p === '/plus') return ['star'];
+  if (p === '/sovgalar') return ['shop'];
   if (p === '/statistika') return ['stats'];
   if (p === '/shartlar' || p === '/maxfiylik' || p === '/qoidalar') return ['doc', p.slice(1)];
   if ((m = p.match(/^\/@([a-z0-9._]+)$/i))) return ['profile', m[1]];
@@ -384,7 +385,7 @@ function route() {
   if ((m = p.match(/^\/t\/(.+)$/))) { let tg = m[1]; try { tg = decodeURIComponent(tg); } catch (e) {} return ['tag', tg]; }
   return ['404'];
 }
-const PUBLIC = ['auth', 'profile', 'post', 'tag', 'admin', 'updates', 'doc', 'star', '404'];
+const PUBLIC = ['auth', 'profile', 'post', 'tag', 'admin', 'updates', 'doc', 'star', 'shop', '404'];
 const PG = { last: null, tm: 0, ind: {} }, NAV_ORDER = ['home', 'groups', 'dms', 'updates'];
 // Navigatsiyadagi tanlangan fon eski joyidan yangi joyiga suriladi
 function slideNav() {
@@ -421,9 +422,9 @@ const TOUR = [
   { m: '.dock a[href="/shaxsiy"]', k: '.side a.snav[href="/shaxsiy"]', t: '💬 Shaxsiy chat', d: 'Do‘stlaringiz bilan yakkama-yakka yozishing.' },
   { m: '.top a[href="/qidiruv"]', k: '.side a.snav[href="/qidiruv"]', t: '🔍 Qidiruv', d: 'Odamlar, postlar va #teglarni toping.' },
   { m: '.top a[href="/bildirishnomalar"]', k: '.side a.snav[href="/bildirishnomalar"]', t: '🔔 Bildirishnomalar', d: 'Kim yoqtirdi, javob yozdi yoki sizni belgiladi — hammasi shu yerda.' },
-  { m: '.dock [data-act="topmenu"]', k: '.side a.snav[href="/oyinlar"]', t: '☰ Boshqa', d: 'O‘yinlar, reyting, Faol obunachilar, Yulduz va sozlamalar shu yerda.' },
+  { m: '.dock [data-act="topmenu"]', k: '.side a.snav[href="/oyinlar"]', t: '☰ Boshqa', d: 'Lahzam+, Sovg‘alar, o‘yinlar, reyting va sozlamalar shu yerda.' },
   { m: '', k: '.side a.snav[href="/yangiliklar"]', t: '✨ Lahzam Updates', d: 'Ilovaga nima yangi qo‘shilganini “Boshqa” ichidagi Updates’dan bilib turasiz.' },
-  { m: '.dock .dk-me', k: '.side-me', t: '🙂 Profilingiz', d: 'Rasm, bio va postlaringiz. Bosib tursangiz — akkauntlar: ⭐ Yulduz bilan ikkinchi akkaunt qo‘shasiz.' },
+  { m: '.dock .dk-me', k: '.side-me', t: '🙂 Profilingiz', d: 'Rasm, bio va postlaringiz. Bosib tursangiz — akkauntlar: ✦ Lahzam+ bilan ikkinchi akkaunt qo‘shasiz.' },
 ];
 const TR = { i: 0, el: null, raf: 0 };
 function tourVisible(sel) { if (!sel) return null; for (const e of document.querySelectorAll(sel)) { const r = e.getBoundingClientRect(); if (r.width && r.height && getComputedStyle(e).visibility !== 'hidden') return e; } return null; }
@@ -491,7 +492,7 @@ function render() {
   if (me() && me().blocked) { DB.me = null; save(); toast('Akkauntingiz bloklangan.', true); }
   if (!me() && !PUBLIC.includes(name)) { try { if (/^\/(g|p|@)/.test(location.pathname)) sessionStorage.setItem('lahzam_after', location.pathname); } catch (e) {} return go('/kirish', true); }
   if (me() && name === 'auth') return go('/', true);
-  const V = { home, auth, groups, dms, search, notifs, settings, admin, profile, post, chat, group, tag, updates, leaders, doc: docPage, games: gamesPage, star: starPage, stats: statsPage, '404': notFound }[name];
+  const V = { home, auth, groups, dms, search, notifs, settings, admin, profile, post, chat, group, tag, updates, leaders, doc: docPage, games: gamesPage, star: starPage, shop: shopPage, stats: statsPage, '404': notFound }[name];
   const html = V(arg);
   const desk = DESK.matches && me() && !['auth', 'admin'].includes(name);
   document.body.classList.toggle('is-desk', !!desk);
@@ -552,7 +553,7 @@ function deskShell(name, html) {
       <p class="muted" style="text-align:center">Lahzam v${VERSION} · Lahza hammamizni birlashtiradi</p>
     </aside></div>`;
 }
-const TITLES = { stats: 'Statistika', star: 'Yulduz', games: 'O‘yinlar', doc: 'Hujjatlar', auth: 'Kirish', groups: 'Guruhlar', dms: 'Shaxsiy', search: 'Qidiruv', notifs: 'Bildirishnomalar', settings: 'Sozlamalar', admin: 'Admin', updates: 'Lahzam Updates', leaders: 'Reyting', profile: 'Profil', post: 'Post', chat: 'Suhbat', group: 'Guruh', tag: 'Heshteg' };
+const TITLES = { stats: 'Statistika', star: 'Lahzam+', shop: 'Sovg‘alar', games: 'O‘yinlar', doc: 'Hujjatlar', auth: 'Kirish', groups: 'Guruhlar', dms: 'Shaxsiy', search: 'Qidiruv', notifs: 'Bildirishnomalar', settings: 'Sozlamalar', admin: 'Admin', updates: 'Lahzam Updates', leaders: 'Reyting', profile: 'Profil', post: 'Post', chat: 'Suhbat', group: 'Guruh', tag: 'Heshteg' };
 const after = {};
 
 
@@ -564,7 +565,7 @@ async function accSheet() {
   const r = await api('auth/me'); if (r.ok) ALT = r.alt || null;
   const box = $('#acc-alt'); if (!box) return;
   box.innerHTML = ALT ? `<button class="li" style="width:100%;text-align:left" data-act="accswitch">${avatar({ ...ALT, u: ALT.username, _in: 1 }, 42)}<span style="flex:1;min-width:0"><b>${esc(ALT.name)}</b><span class="muted" style="display:block">@${esc(ALT.username)} · o‘tish</span></span>›</button>`
-    : `<button class="li" style="width:100%;text-align:left" data-act="accadd"><span class="acc-plus" aria-hidden="true">+</span><span style="flex:1"><b>Akkaunt qo‘shish</b><span class="muted" style="display:block">${u.star ? 'Ikkinchi akkauntga kiring' : '⭐ Faqat Yulduz a’zolari uchun'}</span></span>›</button>`;
+    : `<button class="li" style="width:100%;text-align:left" data-act="accadd"><span class="acc-plus" aria-hidden="true">+</span><span style="flex:1"><b>Akkaunt qo‘shish</b><span class="muted" style="display:block">${u.star ? 'Ikkinchi akkauntga kiring' : '✦ Faqat Lahzam+ a’zolari uchun'}</span></span>›</button>`;
 }
 document.addEventListener('contextmenu', e => { if (e.target.closest('.dock .dk-me, .side-me, .top-av')) { e.preventDefault(); DK_LP = Date.now(); accSheet(); } }); // kompyuterda: chap menyudagi yoki tepadagi profil ustida o'ng tugma
 (() => { let t = null;
@@ -665,8 +666,8 @@ function gamesPage() {
 function bioProblem(v, max = me() && me().star ? 200 : 100) {
   if (v.length > max) return `Bio ko‘pi bilan ${max} belgi`;
   if (v.split('\n').length > 3) return 'Bio ko‘pi bilan 3 qator';
-  if (/(https?:\/\/|www\.|t\.me\/|\b[a-z0-9-]+\.(uz|com|ru|net|org|me|io|link|app)\b)/i.test(v)) return 'Bioga havola (link) qo‘yib bo‘lmaydi';
-  if ((v.match(/\d/g) || []).length >= 9) return 'Bioga telefon raqam yozmang: xavfsizligingiz uchun';
+  if (!(me() && me().star) && /(https?:\/\/|www\.|t\.me\/|\b[a-z0-9-]+\.(uz|com|ru|net|org|me|io|link|app)\b)/i.test(v)) return 'Bioga havola qo‘yish ✦ Lahzam+ a’zolari uchun';
+  if ((v.replace(/\S*[./]\S*/g, '').match(/\d/g) || []).length >= 9) return 'Bioga telefon raqam yozmang: xavfsizligingiz uchun';
   if (/(.)\1{5,}/u.test(v)) return 'Bir belgini ko‘p takrorlamang';
   return null;
 }
@@ -674,36 +675,126 @@ const STAR_BUY = 'https://t.me/xarp01';
 function starPage() {
   const u = me(), active = u && u.star, until = SESSION && SESSION.starUntil;
   const perk = (ico, t, d) => `<div class="li"><span class="perk-i">${ico}</span><span style="flex:1"><b>${t}</b><span class="muted" style="display:block;font-size:14px">${d}</span></span></div>`;
-  return `<div class="shell">${backBar('⭐ Yulduz')}<div class="pad stack">
+  const plan = (t, pr, sub, best) => `<div class="card plan${best ? ' best' : ''}">${best ? `<span class="badge-best">${best}</span>` : ''}<span class="muted">${t}</span><b>${pr}</b><span class="muted" style="font-size:13px">${sub}</span></div>`;
+  return `<div class="shell">${backBar('✦ Lahzam+')}<div class="pad stack">
     <div class="card star-hero"><div class="star-big">${STAR_I.replace('width="13" height="13"', 'width="64" height="64"')}</div>
-      <b style="font-family:var(--head);font-size:26px;display:block">Lahzam Yulduz</b>
-      <span style="opacity:.85">Profilingizni boshqalardan ajratib turing</span>
+      <b style="font-family:var(--head);font-size:26px;display:block">Lahzam+</b>
+      <span style="opacity:.85">Lahzam’dan ko‘proq foydalaning</span>
       ${active ? `<span class="tag" style="margin-top:10px;background:#fff;color:#121212">Faol${until && !isOwnerSession() ? ` · ${uzDate(new Date(until).getTime(), true)} gacha` : ''}</span>` : ''}</div>
     <div class="card" style="padding:4px 16px">
-      ${perk('✨', 'Rangli nametag va yulduzcha', 'Ismingiz atrofida aylanadigan ramka, 5 xil rangdan tanlaysiz')}
+      ${perk('🎁', 'Sovg‘alarga 10% chegirma', 'Kolleksion sovg‘alarni arzonroq olasiz')}
+      ${perk('🔗', 'Bio’da havola', 'Telegram kanal, Instagram yoki saytingiz havolasi profilingizda bosiladigan bo‘ladi')}
+      ${perk('✨', 'Rangli nametag', 'Ismingiz atrofida aylanadigan ramka, 5 xil rangdan tanlaysiz')}
       ${perk('🖼', 'Profil muqovasi', '10 xil gradient va 10 xil naqsh')}
-      ${perk('⏳', 'Kuniga 8 ta Lahza', 'Oddiy akkauntda kuniga 1 ta, Yulduz bilan 8 tagacha 24 soatlik lahza')}
-      ${perk('🔤', '3 harfli username', 'Username’ni oyiga bir marta almashtirish, qisqa nomlar faqat siz uchun')}
+      ${perk('⏳', 'Kuniga 8 ta Lahza', 'Oddiy akkauntda kuniga 1 ta, Lahzam+ bilan 8 tagacha')}
+      ${perk('👥', 'Ikkinchi akkaunt', 'Ikki akkaunt orasida bir bosishda o‘tish')}
+      ${perk('🔤', '3 harfli username', 'Username’ni oyiga bir marta almashtirish')}
       ${perk('📝', 'Uzun postlar', '1500 belgigacha post va 200 belgigacha bio')}
       ${perk('👻', 'Ko‘rinmas rejim', 'Onlayn holat va “o‘qildi” belgisini yashirish')}
-      ${perk('📌', 'Postni qadash', 'Eng yaxshi postingiz profil tepasida turadi')}
-      ${perk('🔗', 'Ishlaydigan havolalar', 'Post, javob va chatda yozgan havolangiz (masalan t.me/kanal) bosiladigan bo‘ladi')}</div>
-    <div class="plans">
-      <div class="card plan"><span class="muted">1 oy</span><b>5 000 so‘m</b><span class="muted" style="font-size:13px">oyiga 5 000</span></div>
-      <div class="card plan best"><span class="badge-best">Foydali</span><span class="muted">3 oy</span><b>12 000 so‘m</b><span class="muted" style="font-size:13px">oyiga 4 000</span></div></div>
-    <p class="muted" style="margin:0;font-size:13px;text-align:center">Ochilish narxi: keyinchalik oshishi mumkin. Asosiy imkoniyatlar hammaga bepul qoladi.</p>
-    <a class="btn acc full" style="height:54px;border-radius:999px;font-size:16px" href="${STAR_BUY}" target="_blank" rel="noopener">${active ? 'Muddatni uzaytirish' : '⭐ Yulduz olish'} · Telegram</a>
-    <p class="muted" style="margin:0;font-size:13px;text-align:center">Telegram’da ${u ? `<b>@${esc(u.u)}</b>` : 'username’ingizni'} va tarifni yozing. To‘lovdan keyin Yulduz akkauntingizda yoqiladi. To‘lov qaytarilmaydi (<a href="/shartlar" data-link>shartlar</a>).</p>
+      ${perk('📌', 'Postni qadash va statistika', 'Eng yaxshi post profil tepasida, 14 kunlik statistika')}
+      ${perk('🔗', 'Ishlaydigan havolalar', 'Post, javob va chatda yozgan havolangiz bosiladigan bo‘ladi')}</div>
+    <div class="plans">${plan('1 oy', '15 000 so‘m', 'birinchi oy 12 000', '')}${plan('3 oy', '30 000 so‘m', 'oyiga 10 000', 'Foydali')}</div>
+    <div class="plans">${plan('6 oy', '55 000 so‘m', 'oyiga ~9 200', '')}${plan('1 yil', '100 000 so‘m', 'oyiga ~8 300', 'Eng arzon')}</div>
+    <p class="muted" style="margin:0;font-size:13px;text-align:center">⭐ Yulduz a’zolari Lahzam+ ga avtomatik o‘tdi: qolgan muddatingiz saqlanadi.</p>
+    <a class="btn acc full" style="height:54px;border-radius:999px;font-size:16px" href="${PLUS_BUY}" target="_blank" rel="noopener">${active ? 'Muddatni uzaytirish' : '✦ Lahzam+ olish'} · Telegram</a>
+    <p class="muted" style="margin:0;font-size:13px;text-align:center">Telegram’da ${u ? `<b>@${esc(u.u)}</b>` : 'username’ingizni'} va tarifni yozing. To‘lovdan keyin Lahzam+ akkauntingizda yoqiladi. To‘lov qaytarilmaydi (<a href="/shartlar" data-link>shartlar</a>).</p>
   </div></div>`;
 }
 // Bepul foydalanuvchilar uchun: Sozlamalar tepasida jonli Yulduz kartasi
 function starPromo() {
   const big = STAR_I.replace('width="13" height="13"', 'width="40" height="40"').replace('class="star-i"', 'class="sp-star"');
-  return `<a href="/yulduz" data-link class="sp-card" aria-label="Yulduz obunasi haqida">
+  return `<a href="/plus" data-link class="sp-card" aria-label="Lahzam+ haqida">
     <span class="sp-shine" aria-hidden="true"></span><span class="sp-dot d1" aria-hidden="true">✦</span><span class="sp-dot d2" aria-hidden="true">✦</span><span class="sp-dot d3" aria-hidden="true">✦</span><span class="sp-dot d4" aria-hidden="true">✦</span>
     <span class="sp-ico">${big}</span>
-    <span style="flex:1;min-width:0"><b class="sp-t">Lahzam Yulduz</b><span class="sp-s">Rangli nametag, profil muqovasi, 3 harfli username va boshqalar</span><span class="sp-p">oyiga 4 000 so‘mdan</span></span>
+    <span style="flex:1;min-width:0"><b class="sp-t">Lahzam+</b><span class="sp-s">Sovg‘alarga chegirma, bio’da havola, rangli nametag va boshqalar</span><span class="sp-p">oyiga 8 300 so‘mdan</span></span>
     <span class="sp-go">›</span></a>`;
+}
+/* 🎁 Kolleksion sovg'alar: do'kon, sovg'a oynasi (sekin aylanadi), profil vitrinasi. Ma'lumot faqat ochilganda yuklanadi (sync'da emas) */
+const GIFTS = {
+  humo: { n: 'Humo qushi', total: 10, base: 55000, r: 'afsonaviy' },
+  toj: { n: 'Tilla toj', total: 25, base: 40000, r: 'afsonaviy' },
+  olmos: { n: 'Olmos', total: 50, base: 30000, r: 'noyob', models: ['kok', 'oq', 'pushti'] },
+  tuzuk: { n: 'Tilla uzuk', total: 100, base: 30000, r: 'noyob', anim: true },
+  hilol: { n: 'Hilol', total: 100, base: 25000, r: 'noyob' },
+  quzuk: { n: 'Qora uzuk', total: 150, base: 20000, r: 'kamyob' },
+  tasbeh: { n: 'Tasbeh', total: 150, base: 15000, r: 'kamyob' },
+  kuzuk: { n: 'Kumush uzuk', total: 200, base: 15000, r: 'kamyob' },
+  kepka: { n: 'Kepka', total: 50, base: 12000, r: 'kamyob', models: ['kok', 'oq', 'qora'] },
+};
+const GIFT_MODEL_N = { kok: 'Ko‘k', oq: 'Oq', pushti: 'Pushti', qora: 'Qora' };
+const GIFT_R = { afsonaviy: 'Afsonaviy', noyob: 'Noyob', kamyob: 'Kamyob' };
+const GIFT_GLOW = { humo: '#2E3B55', toj: '#4A3612', olmos: '#12324A', tuzuk: '#4A3612', hilol: '#12352F', quzuk: '#262433', tasbeh: '#3A2216', kuzuk: '#2A313B', kepka: '#1C2A44' };
+const GIFT_LAUNCH_END = Date.parse('2026-12-06T19:00:00+05:00'), GIFT_SENDS = 3;
+const PLUS_BUY = 'https://t.me/xarp01';
+function giftPrice(kind, sold, plus) {
+  const g = GIFTS[kind]; if (!g) return 0;
+  let p = g.base * (1 + Math.min(3, Math.floor(sold / (g.total / 4))) / 6);
+  if (Date.now() < GIFT_LAUNCH_END) p *= 0.8;
+  if (plus) p *= 0.9;
+  return Math.round(p / 1000) * 1000;
+}
+const giftImg = (k, m) => `/gifts/${k}${GIFTS[k] && GIFTS[k].models ? '-' + (m || GIFTS[k].models[0]) : ''}.webp`;
+const giftArt = (k, m, size, cls = '') => GIFTS[k] && GIFTS[k].anim && size > 120 ? `<img class="g-art ${cls}" src="/gifts/${k}-anim.webp" alt="${esc(GIFTS[k].n)}" width="${size}" height="${size}">` : `<img class="g-art ${size > 120 ? 'g-sway' : ''} ${cls}" src="${giftImg(k, m)}" alt="${esc(GIFTS[k] ? GIFTS[k].n : '')}" width="${size}" height="${size}" loading="lazy">`;
+const som = n => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' so‘m';
+let GSHOP = null; const GOWN = {};
+function loadShop(force) {
+  if (GSHOP && !force && Date.now() - GSHOP.at < 60000) return;
+  GSHOP = GSHOP || { sold: {}, at: 0, loading: true };
+  api('act', { method: 'POST', body: { t: 'gifts' } }).then(r => { GSHOP = { sold: r.ok ? r.sold : {}, at: Date.now() }; if (route()[0] === 'shop') render(); });
+}
+function loadGifts(uid, force) {
+  const c = GOWN[uid]; if (c && !force && Date.now() - c.at < 60000) return c;
+  if (!c || !c.loading) { GOWN[uid] = Object.assign(c || { list: [] }, { loading: true });
+    api('act', { method: 'POST', body: { t: 'gifts', uid } }).then(r => { GOWN[uid] = { list: r.ok ? r.list : [], at: Date.now() }; if (r.ok) GSHOP = { sold: r.sold, at: Date.now() }; const rt = route(); if (rt[0] === 'profile') { const y = scrollY; render(); scrollTo(0, y); } }); }
+  return GOWN[uid];
+}
+function shopPage() {
+  const u = me(), plus = !!(u && u.star); loadShop();
+  const launch = Date.now() < GIFT_LAUNCH_END;
+  const card = k => { const g = GIFTS[k], sold = GSHOP.sold[k] || 0, left = g.total - sold, p = giftPrice(k, sold, plus), full = Math.round(g.base * (1 + Math.min(3, Math.floor(sold / (g.total / 4))) / 6) / 1000) * 1000;
+    return `<button class="g-card" data-act="giftshop" data-id="${k}" style="--glow:${GIFT_GLOW[k]}">${giftArt(k, '', 110)}
+      <b>${esc(g.n)}</b><span class="g-r r-${g.r}">${GIFT_R[g.r]}</span>
+      <span class="g-p">${left > 0 ? `${p < full ? `<s>${som(full).replace(' so‘m', '')}</s> ` : ''}${som(p)}` : 'Tugagan'}</span><span class="muted g-left">qoldi ${left} / ${g.total}</span></button>`; };
+  return `<div class="shell">${backBar('🎁 Sovg‘alar', 'Kolleksion, soni cheklangan')}<div class="pad stack">
+    ${launch ? `<div class="card g-banner">🔥 <b>Ilk hafta: hamma sovg‘alar 20% arzon</b><span class="muted" style="display:block;font-size:13px">${uzDate(GIFT_LAUNCH_END, true)} gacha</span></div>` : ''}
+    ${plus ? '<div class="card g-banner plus">✦ <b>Lahzam+ a’zosisiz: yana 10% chegirma qo‘shildi</b></div>' : `<a href="/plus" data-link class="card g-banner plus">✦ <b>Lahzam+ a’zolariga har bir sovg‘a 10% arzon</b><span class="muted" style="display:block;font-size:13px">Lahzam+ haqida ›</span></a>`}
+    <div class="g-grid">${Object.keys(GIFTS).map(card).join('')}</div>
+    <p class="muted" style="margin:0;font-size:13px;text-align:center">Har 25% sotilganda narx biroz oshadi. Sovg‘ani 3 marta jo‘natish mumkin, keyin oxirgi egasida umrbod qoladi.</p></div></div>`;
+}
+function giftShopSheet(k, model) {
+  const g = GIFTS[k]; if (!g) return; const u = me(), plus = !!(u && u.star), sold = (GSHOP && GSHOP.sold[k]) || 0, left = g.total - sold, p = giftPrice(k, sold, plus), m = model || (g.models ? g.models[0] : '');
+  const txt = f => encodeURIComponent(`Assalomu alaykum! Lahzam'da ${g.n}${m ? ' (' + GIFT_MODEL_N[m] + ')' : ''} sovg‘asini ${f} olmoqchiman. Narxi: ${som(p)}. Username: @${u ? u.u : ''}`);
+  sheet(`<div class="g-sheet" style="--glow:${GIFT_GLOW[k]}"><div class="g-stage">${giftArt(k, m, 240)}</div>
+    <h2 style="padding:0;text-align:center">${esc(g.n)}</h2>
+    <div class="row" style="justify-content:center;gap:8px"><span class="g-r r-${g.r}">${GIFT_R[g.r]}</span><span class="tag">${g.total} tadan · qoldi ${left}</span></div>
+    ${g.models ? `<div class="row" style="justify-content:center;gap:8px;margin-top:12px">${g.models.map(x => `<button class="g-model${x === m ? ' on' : ''}" data-act="giftshop" data-id="${k}" data-m="${x}" aria-label="${GIFT_MODEL_N[x]}"><img src="${giftImg(k, x)}" alt="" width="44" height="44"></button>`).join('')}</div>` : ''}
+    <div class="card" style="margin:14px 0 0;padding:2px 16px">
+      <div class="li"><span class="muted" style="flex:1">Narxi</span><b>${som(p)}</b></div>
+      ${plus ? '<div class="li"><span class="muted" style="flex:1">Lahzam+ chegirmasi</span><b style="color:#B8860B">−10%</b></div>' : ''}
+      <div class="li"><span class="muted" style="flex:1">Jo‘natish</span><b>3 martagacha</b></div></div>
+    ${left > 0 ? (u ? `<a class="btn acc full" style="margin-top:14px;height:52px" href="${PLUS_BUY}?text=${txt('o‘zim uchun')}" target="_blank" rel="noopener">Sotib olish · ${som(p)}</a>
+      <a class="btn ghost full" style="margin-top:8px" href="${PLUS_BUY}?text=${txt('do‘stimga sovg‘a qilish uchun')}" target="_blank" rel="noopener">🎁 Do‘stga sovg‘a qilish</a>
+      <p class="muted" style="margin:10px 0 0;font-size:13px;text-align:center">To‘lov @xarp01 orqali. To‘lovdan keyin sovg‘a profilingizga qo‘shiladi.</p>` : '<a href="/kirish" data-link class="btn acc full" style="margin-top:14px">Kirish</a>') : '<div class="card muted" style="margin-top:14px;text-align:center">Bu sovg‘a tugagan</div>'}</div>`);
+}
+function giftOwnSheet(uid, id) {
+  const c = GOWN[uid], x = c && c.list.find(y => y.id === +id); if (!x) return; const g = GIFTS[x.k] || { n: 'Sovg‘a', total: 0, r: 'kamyob' };
+  const owner = user(uid), u = me(), mine = u && u.id === uid, left = GIFT_SENDS - x.sends;
+  const row = (l, v) => `<div class="li"><span class="muted" style="flex:1">${l}</span><b>${v}</b></div>`;
+  const dots = [0, 1, 2].map(i => `<i class="${i < x.sends ? 'on' : ''}"></i>`).join('');
+  sheet(`<div class="g-sheet" style="--glow:${GIFT_GLOW[x.k] || '#333'}"><div class="g-stage">${giftArt(x.k, x.m, 240)}</div>
+    <h2 style="padding:0;text-align:center">${esc(g.n)} <span class="muted">#${x.s}</span></h2>
+    <div class="row" style="justify-content:center;gap:8px"><span class="g-r r-${g.r}">${GIFT_R[g.r]}</span><span class="tag">${g.total} tadan biri</span>${x.m ? `<span class="tag">${GIFT_MODEL_N[x.m]}</span>` : ''}</div>
+    <div class="card" style="margin:14px 0 0;padding:2px 16px">
+      ${row('Egasi', owner ? `<a href="/@${esc(owner.u)}" data-link>@${esc(owner.u)}</a>` : '—')}
+      ${row('Sovg‘a qildi', x.giver ? `<a href="/@${esc(x.giver)}" data-link>@${esc(x.giver)}</a>` : 'Lahzam do‘koni')}
+      ${row('Jo‘natildi', `<span class="g-dots">${dots}</span> ${x.sends} / ${GIFT_SENDS}`)}
+      ${row('Sana', uzDate(x.t, true))}</div>
+    ${mine ? (left > 0 ? `<button class="btn acc full" style="margin-top:14px;height:52px" data-act="giftsendask" data-id="${x.id}">Do‘stga jo‘natish · ${left} ta qoldi</button>` : '<p class="muted" style="margin:14px 0 0;text-align:center">🔒 3 marta jo‘natilgan: sovg‘a sizda umrbod qoladi</p>') : `<button class="btn ghost full" style="margin-top:14px" data-act="giftshop" data-id="${x.k}">🎁 Menga ham shunday sovg‘a</button>`}</div>`);
+}
+function giftShelf(p) {
+  if (!me()) return '';
+  const c = loadGifts(p.id); if (!c || !c.list || !c.list.length) return '';
+  return `<div class="g-shelf" aria-label="Sovg‘alar">${c.list.slice(0, 12).map(x => `<button class="g-mini" style="--glow:${GIFT_GLOW[x.k] || '#333'}" data-act="giftown" data-u="${p.id}" data-id="${x.id}" aria-label="${esc((GIFTS[x.k] || {}).n || 'Sovg‘a')} #${x.s}">${giftArt(x.k, x.m, 46)}</button>`).join('')}</div>`;
 }
 const ICONS = [['', 'Lahzam', '/icon-192.png'], ['qora', 'Qora', '/icons/qora-192.png'], ['tilla', 'Tilla', '/icons/tilla-192.png'], ['kok', 'Ko‘k', '/icons/kok-192.png']];
 // Tanlangan ilova ikonkasi: manifest, iPhone ikonkasi va favicon almashadi (o'rnatishda va Android yangilanishida qo'llanadi)
@@ -740,7 +831,7 @@ function starSettings(u) {
   const row = (title, sub, right) => `<div class="li set-row"><span style="flex:1;min-width:0"><b>${title}</b>${sub ? `<span class="muted" style="display:block">${sub}</span>` : ''}</span>${right}</div>`;
   if (!u.star) return '';
   const cv = /^g(\d+)(?:\.p(\d+))?$/.exec(S.cover || '') || [], g = +cv[1] || 0, pt = +cv[2] || 0;
-  return `<h3 class="set-h">⭐ Yulduz</h3>
+  return `<h3 class="set-h">✦ Lahzam+</h3>
     <div class="card" style="padding:14px 16px">
       <b>Nametag rangi</b><div class="sc-row">${STAR_COLOR_LIST.map(([k, l]) => `<button class="sc-pick${(S.starColor || 'tilla') === k ? ' on' : ''}" data-act="starcolor" data-v="${k}" aria-label="${l}" aria-pressed="${(S.starColor || 'tilla') === k}"><span class="ntag star c-${k}"><span class="in"><span class="gtx">${l}</span></span></span></button>`).join('')}</div>
       <b style="display:block;margin-top:14px">Muqova: gradient</b><div class="cv-grid">${GRADS.map((x, i) => `<button class="cv-pick${g === i + 1 ? ' on' : ''}" style="background:${x}" data-act="cover" data-g="${i + 1}" data-p="${pt}" aria-label="${GRAD_NAMES[i]}" title="${GRAD_NAMES[i]}"></button>`).join('')}</div>
@@ -753,7 +844,7 @@ function starSettings(u) {
       <a href="/statistika" data-link class="li set-row"><span style="flex:1"><b>📊 Statistika</b><span class="muted" style="display:block">Ko‘rishlar, kuzatuvchilar o‘sishi, eng yaxshi postlar</span></span>›</a>
       <div class="li set-row" style="flex-wrap:wrap"><span style="flex:1;min-width:160px"><b>📱 Ilova ikonkasi</b><span class="muted" style="display:block">Ilovani o‘rnatganda shu ikonka chiqadi</span></span>
         <div class="row" style="gap:8px">${ICONS.map(([k, l, src]) => `<button class="ic-pick${(SESSION.appIcon || '') === k ? ' on' : ''}" data-act="appicon" data-v="${k}" aria-label="${l} ikonka" title="${l}"><img src="${src}" alt="" width="44" height="44"></button>`).join('')}</div></div>
-      <a href="/yulduz" data-link class="li set-row"><span style="flex:1"><b>⭐ Obuna</b><span class="muted" style="display:block">${S.starUntil && !isOwnerSession() ? uzDate(new Date(S.starUntil).getTime(), true) + ' gacha' : 'Faol'}</span></span>›</a></div>`;
+      <a href="/plus" data-link class="li set-row"><span style="flex:1"><b>✦ Obuna</b><span class="muted" style="display:block">${S.starUntil && !isOwnerSession() ? uzDate(new Date(S.starUntil).getTime(), true) + ' gacha' : 'Faol'}</span></span>›</a></div>`;
 }
 async function patchMe(body, ok) {
   const r = await api('auth/me', { method: 'PATCH', body }); if (r.user) { SESSION = r.user; DB.sess = SESSION; if (ok) toast(ok); await sync(true); } else toast(r.message || 'Saqlab bo‘lmadi', true);
@@ -1088,7 +1179,7 @@ function auth() {
 function checkUsername(v, star) {
   if (!v) return ['', null];
   if (v.length < 3) return ['Kamida 3 belgi', false];
-  if (v.length < 4 && !star && !AUTH.owner) return ['3 harfli username faqat ⭐ Yulduz uchun. Kamida 4 belgi', false];
+  if (v.length < 4 && !star && !AUTH.owner) return ['3 harfli username faqat ✦ Lahzam+ uchun. Kamida 4 belgi', false];
   if (v.length > 15) return ['Ko‘pi bilan 15 belgi', false];
   if (!/^[a-z0-9._]+$/.test(v)) return ['Faqat kichik harf, raqam, nuqta (.) va pastki chiziq (_)', false];
   if (/^[0-9]/.test(v)) return ['Username raqam bilan boshlanmasin', false];
@@ -1159,7 +1250,7 @@ after.auth = () => {
 /* groups & dms */
 // Owner ismi hamma joyda aylanadigan tilla ramkada
 const STAR_COLOR_LIST = [['tilla', 'Tilla'], ['olov', 'Lahzam olovi'], ['platina', 'Platina'], ['yoqut', 'Yoqut'], ['zumrad', 'Zumrad']];
-const STAR_I = '<svg class="star-i" width="13" height="13" viewBox="0 0 24 24" aria-label="Yulduz a’zosi" role="img"><path d="M12 2.5l2.9 6.2 6.8.8-5 4.7 1.3 6.7L12 17.6l-6 3.3 1.3-6.7-5-4.7 6.8-.8z" fill="currentColor"/></svg>';
+const STAR_I = '<svg class="star-i" width="13" height="13" viewBox="0 0 24 24" aria-label="Lahzam+ a’zosi" role="img"><path d="M12 2.5l2.9 6.2 6.8.8-5 4.7 1.3 6.7L12 17.6l-6 3.3 1.3-6.7-5-4.7 6.8-.8z" fill="currentColor"/></svg>';
 const NM = (x, big) => !x ? '' : NM0(x, big) + (bdToday(x.bd) ? ' <span title="Bugun tug‘ilgan kuni">🎂</span>' : '');
 const NM0 = (x, big) => (x.star && !x.owner) ? `<span class="ntag star c-${esc(x.starColor || 'tilla')}${big ? ' big' : ''}"><span class="in">${STAR_I}<span class="gtx">${esc(x.name)}</span></span></span>` : x.owner ? `<span class="ntag${big ? ' big' : ''}"><span class="in"><span class="gtx">${esc(x.name)}</span></span></span>` : esc(x.name);
 // ⭐ Yulduz profil muqovalari: 10 gradient + 10 naqsh
@@ -1502,10 +1593,11 @@ function profile(name) {
     <div class="pmain">${own ? `<span class="av-edit">${p.photo ? `<button class="av-open" data-act="avview" data-src="${esc(p.photo)}" data-n="${esc(p.name)}" aria-label="Profil rasmini ochish">${avatar(p, 112)}</button>` : `<button class="av-open" data-act="editprofile" aria-label="Profil rasmini qo‘yish">${avatar(p, 112)}</button>`}<button class="cam" data-act="editprofile" aria-label="Profil rasmini almashtirish">📷</button></span>`
       : p.photo ? `<button class="av-open" data-act="avview" data-src="${esc(p.photo)}" data-n="${esc(p.name)}" aria-label="Profil rasmini ochish">${avatar(p, 112)}</button>` : avatar(p, 112)}
       <div style="font-family:var(--head);font-weight:700;font-size:22px;margin-top:10px">${NM(p, true)}</div>
-      <div class="row" style="justify-content:center;gap:8px;margin-top:2px"><span class="muted" style="font-size:14px">@${esc(p.u)}</span>${p.owner ? OWNER_PILL : isFounder(p) ? '<span class="founder" title="Lahzamning birinchi 50 a’zosidan biri">OG</span>' : ''}${p.star && !p.owner ? '<a href="/yulduz" data-link class="founder star-pill">⭐ Yulduz</a>' : ''}</div>
+      <div class="row" style="justify-content:center;gap:8px;margin-top:2px"><span class="muted" style="font-size:14px">@${esc(p.u)}</span>${p.owner ? OWNER_PILL : isFounder(p) ? '<span class="founder" title="Lahzamning birinchi 50 a’zosidan biri">OG</span>' : ''}${p.star && !p.owner ? '<a href="/plus" data-link class="founder star-pill">✦ Lahzam+</a>' : ''}</div>
       ${medalsOf(p.id).length ? `<a href="/oyinlar" data-link class="medals">${medalsOf(p.id).map(x => `<span>${x.m} ${esc(x.g)}</span>`).join('')}</a>` : ''}
       ${p.bd || p.sk ? `<div class="row" style="justify-content:center;gap:6px;margin-top:8px;flex-wrap:wrap">${p.sk ? `<span class="pchip" title="Kun savoliga ketma-ket javob bergan kunlar">🔥 ${p.sk} kun</span>` : ''}${p.bd ? `<span class="pchip${bdToday(p.bd) ? ' bd-on' : ''}">${bdToday(p.bd) ? '🎉 Bugun tug‘ilgan kuni!' : '🎂 ' + bdText(p.bd)}</span>` : ''}</div>` : ''}
-      ${p.bio ? `<p style="margin:10px 0 0;max-width:320px">${linkify(p.bio)}</p>` : ''}
+      ${p.bio ? `<p style="margin:10px 0 0;max-width:320px">${linkify(p.bio, canLink(p))}</p>` : ''}
+      ${giftShelf(p)}
       ${own && (!p.bio || !p.photo) ? `<button class="link-btn" style="margin-top:8px" data-act="editprofile">+ ${!p.photo ? 'Rasm' : ''}${!p.photo && !p.bio ? ' va ' : ''}${!p.bio ? 'bio' : ''} qo‘shish</button>` : ''}
       ${p.blocked ? '<span class="tag red" style="margin-top:8px">Bloklangan</span>' : ''}</div>
     <div class="stats">
@@ -1714,6 +1806,11 @@ function admin() {
   return `<div class="shell wide" style="padding:20px 16px 60px">
     <div class="row" style="justify-content:space-between;margin-bottom:16px"><div class="row">${I.logo('#FF5A1F', '#121212', 34)}<div><b style="font-family:var(--head);font-size:22px">Lahzam admin</b><div class="muted">Moderator paneli va statistika</div></div></div>
       <div class="row" style="gap:8px"><button class="btn ghost" style="height:40px" data-act="admrefresh">↻ Yangilash</button><a href="/" data-link class="btn ghost" style="height:40px">Saytga qaytish</a></div></div>
+    <div class="card stack" style="margin:0 0 14px;gap:10px"><b style="font-family:var(--head);font-size:17px">🎁 Sovg‘a berish</b>
+      <p class="muted" style="margin:0">To‘lovni olgach: sovg‘ani, rangini va username’ni tanlang. Keyingi raqam va narx o‘zi hisoblanadi.</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><select class="inp" id="gg-k" style="width:auto">${Object.entries(GIFTS).map(([k, g]) => `<option value="${k}">${g.n} (${g.total})</option>`).join('')}</select>
+      <select class="inp" id="gg-m" style="width:auto"><option value="">Rang (Olmos/Kepka)</option>${Object.entries(GIFT_MODEL_N).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
+      <input class="inp" id="gg-to" placeholder="@username" style="width:180px" autocomplete="off"><button class="btn acc" data-act="giftgive">Berish</button></div></div>
     <div class="card stack" style="margin:0 0 14px;gap:10px;${MAINT ? 'border:2px solid #FF5A1F' : ''}"><div class="row" style="justify-content:space-between"><b style="font-family:var(--head);font-size:17px">🛠 Texnik rejim</b>${MAINT ? '<span class="tag red">Yoqilgan</span>' : '<span class="tag green">Sayt ochiq</span>'}</div>
       <p class="muted" style="margin:0">Yoqilsa, ilovada hamma uchun “Sayt ustida ishlanmoqda” ekrani chiqadi, yozish va o‘qish to‘xtaydi. Siz (egasi) saytni odatdagidek ko‘rasiz. Tanishtiruv sahifasi ishlayveradi.</p>
       <textarea class="inp" id="mt-t" maxlength="200" style="height:70px;padding:10px 14px" placeholder="Foydalanuvchilarga xabar (ixtiyoriy): masalan, 20:00 gacha yangilanish">${esc(MAINT || '')}</textarea>
@@ -1778,7 +1875,7 @@ after.admin = async () => {
   if (r.status === 401) { ADM.verified = false; render(); return; }
   if (!r.ok) { box.innerHTML = '<p class="muted">Serverdan yuklab bo‘lmadi.</p>'; return; }
   box.innerHTML = `<table><thead><tr><th>#</th><th>Username</th><th>Ism</th><th>Gmail</th><th>Holat</th><th>Amal</th></tr></thead><tbody>${r.users.map((x, i) => `<tr data-q="${esc([x.username, x.name, x.email].join(' ').toLowerCase())}"><td>${i + 1}</td><td>@${esc(x.username)}</td><td>${esc(x.name)}</td><td class="muted">${esc(x.email || '')}</td><td>${x.is_blocked ? '<span class="tag red">bloklangan</span>' : '<span class="tag green">faol</span>'}</td>
-    <td>${x.email === OWNER_EMAIL ? '<span class="tag green">Ega</span>' : `<div class="row" style="gap:6px;flex-wrap:wrap"><button class="pill" data-act="srv" data-a="${x.is_blocked ? 'unblock' : 'block'}" data-id="${x.id}">${x.is_blocked ? 'Blokdan chiqarish' : 'Bloklash'}</button><button class="pill" style="color:var(--danger)" data-act="srv" data-a="delete" data-id="${x.id}">O‘chirish</button><button class="pill star-adm" data-act="admstar" data-a="star" data-m="1" data-id="${x.id}">⭐ +1 oy</button><button class="pill star-adm" data-act="admstar" data-a="star" data-m="3" data-id="${x.id}">⭐ +3 oy</button>${x.star_until ? `<button class="pill" data-act="admstar" data-a="unstar" data-id="${x.id}">Yulduzni olish</button><span class="muted" style="font-size:12px">⭐ ${uzDate(new Date(x.star_until).getTime(), true)} gacha</span>` : ''}</div>`}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Hali hech kim yo‘q.</td></tr>'}</tbody></table>
+    <td>${x.email === OWNER_EMAIL ? '<span class="tag green">Ega</span>' : `<div class="row" style="gap:6px;flex-wrap:wrap"><button class="pill" data-act="srv" data-a="${x.is_blocked ? 'unblock' : 'block'}" data-id="${x.id}">${x.is_blocked ? 'Blokdan chiqarish' : 'Bloklash'}</button><button class="pill" style="color:var(--danger)" data-act="srv" data-a="delete" data-id="${x.id}">O‘chirish</button><button class="pill star-adm" data-act="admstar" data-a="star" data-m="1" data-id="${x.id}">✦ +1 oy</button><button class="pill star-adm" data-act="admstar" data-a="star" data-m="3" data-id="${x.id}">✦ +3 oy</button><button class="pill star-adm" data-act="admstar" data-a="star" data-m="6" data-id="${x.id}">✦ +6 oy</button><button class="pill star-adm" data-act="admstar" data-a="star" data-m="12" data-id="${x.id}">✦ +1 yil</button>${x.star_until ? `<button class="pill" data-act="admstar" data-a="unstar" data-id="${x.id}">Lahzam+ ni olish</button><span class="muted" style="font-size:12px">✦ ${uzDate(new Date(x.star_until).getTime(), true)} gacha</span>` : ''}</div>`}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Hali hech kim yo‘q.</td></tr>'}</tbody></table>
     ${r.banned.length ? `<p class="muted" style="margin:10px 0 4px">Bloklangan Gmail'lar:</p>${r.banned.map(e => `<div class="li"><span style="flex:1">${esc(e)}</span><button class="pill" data-act="adm-unban" data-e="${esc(e)}">Blokdan chiqarish</button></div>`).join('')}` : ''}`;
   admFilter();
 };
@@ -2065,9 +2162,9 @@ document.addEventListener('click', async e => {
     case 'hideread': patchMe({ hideRead: !(SESSION && SESSION.hideRead) }); break;
     case 'pinpost': { closeSheet(); const unpin = u.pin === id; patchMe({ pinned: unpin ? null : id }, unpin ? 'Profildan olib tashlandi' : 'Profilga qadaldi 📌'); break; }
     case 'chun': sheet(`<h2>🔤 Username’ni almashtirish</h2><form class="stack" data-form="chun"><div class="field"><label for="cu">Yangi username</label><div style="position:relative"><span style="position:absolute;left:16px;top:14px;color:var(--mute);font-weight:700">@</span><input class="inp" id="cu" style="padding-left:34px" maxlength="15" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(u.u)}"></div><div class="hint" id="cu-h">3–15 belgi · oyiga bir marta almashtirish mumkin</div></div><button class="btn acc full">Saqlash</button></form>`); break;
-    case 'admstar': { const r = await api('admin/users', { method: 'POST', body: { action: el.dataset.a, id: +id, months: +el.dataset.m || undefined } }); if (r.status === 401) { ADM.verified = false; render(); break; } toast(r.ok ? (el.dataset.a === 'star' ? `⭐ ${el.dataset.m} oyga Yulduz berildi` : 'Yulduz olib tashlandi') : (r.message || 'Bajarilmadi'), !r.ok); if (r.ok) { await sync(true); render(); } break; }
+    case 'admstar': { const r = await api('admin/users', { method: 'POST', body: { action: el.dataset.a, id: +id, months: +el.dataset.m || undefined } }); if (r.status === 401) { ADM.verified = false; render(); break; } toast(r.ok ? (el.dataset.a === 'star' ? `✦ ${el.dataset.m} oyga Lahzam+ berildi` : 'Lahzam+ olib tashlandi') : (r.message || 'Bajarilmadi'), !r.ok); if (r.ok) { await sync(true); render(); } break; }
     case 'schedmsg': {
-      if (!u.star) { closeSheet(); go('/yulduz'); toast('Keyinroq yuborish ⭐ Yulduz a’zolari uchun'); break; }
+      if (!u.star) { closeSheet(); go('/yulduz'); toast('Keyinroq yuborish ✦ Lahzam+ a’zolari uchun'); break; }
       const d = new Date(Date.now() + 3600e3), pad = n => String(n).padStart(2, '0'), v = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
       const cur = ($('#msg-in') && $('#msg-in').value) || '';
       sheet(`<h2>⏰ Keyinroq yuborish</h2><form class="stack" data-form="sched" data-id="${id}"><div class="field"><label for="sc-t">Xabar</label><textarea class="inp" id="sc-t" maxlength="2000" style="height:100px;padding:12px 16px" required>${esc(cur)}</textarea></div>
@@ -2098,10 +2195,10 @@ document.addEventListener('click', async e => {
     }
     case 'topmenu': {
       const li = (href, ico, t, sub = '') => `<a href="${href}" data-link class="li"><span class="perk-i">${ico}</span><span style="flex:1"><b>${t}</b>${sub ? `<span class="muted" style="display:block;font-size:13px">${sub}</span>` : ''}</span>›</a>`;
-      sheet(`<h2>Boshqa</h2><div class="card" style="padding:4px 16px;margin-bottom:10px">
+      sheet(`<h2>Boshqa</h2><a href="/plus" data-link class="plus-row"><span class="plus-ic">✦</span><span style="flex:1"><b>Lahzam+</b><span style="display:block;font-size:13px;opacity:.8">${me() && me().star ? 'Faol · imkoniyatlar' : 'Sovg‘alarga chegirma, bio’da havola va boshqalar'}</span></span>›</a><a href="/sovgalar" data-link class="gift-row"><span class="plus-ic">🎁</span><span style="flex:1"><b>Sovg‘alar do‘koni</b><span class="muted" style="display:block;font-size:13px">Kolleksion, soni cheklangan · ilk hafta −20%</span></span>›</a><div class="card" style="padding:4px 16px;margin-bottom:10px">
         <button class="li" style="width:100%;text-align:left" data-act="theme"><span class="perk-i">${DB.theme === 'dark' ? '☀️' : '🌙'}</span><span style="flex:1"><b>${DB.theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}</b></span></button>
         <button class="li" style="width:100%;text-align:left" data-act="script"><span class="perk-i" style="font-weight:800;font-size:14px">A/Я</span><span style="flex:1"><b>Yozuv: ${DB.script === 'cyr' ? 'Кирилл' : DB.script === 'lat' ? 'Lotin' : 'Asl holida'}</b><span class="muted" style="display:block;font-size:13px">Bosib almashtiring: Кирилл → Lotin → Asl</span></span></button></div>
-        <div class="card" style="padding:4px 16px">${li('/reyting', '🏆', 'Foydali reytingi', 'Haftaning foydalilari')}<button class="li" style="width:100%;text-align:left" data-act="qtop"><span class="perk-i">🔥</span><span style="flex:1"><b>Faol obunachilar</b><span class="muted" style="display:block;font-size:13px">Kun savoli seriyalari</span></span>›</button>${li('/oyinlar', '🎮', 'O‘yinlar', 'Flappy, Tetris, 2048')}${li('/yulduz', '⭐', 'Yulduz')}${li('/yangiliklar', '✨', 'Lahzam Updates')}${li('/sozlamalar', '⚙️', 'Sozlamalar')}</div>`); break;
+        <div class="card" style="padding:4px 16px">${li('/reyting', '🏆', 'Foydali reytingi', 'Haftaning foydalilari')}<button class="li" style="width:100%;text-align:left" data-act="qtop"><span class="perk-i">🔥</span><span style="flex:1"><b>Faol obunachilar</b><span class="muted" style="display:block;font-size:13px">Kun savoli seriyalari</span></span>›</button>${li('/oyinlar', '🎮', 'O‘yinlar', 'Flappy, Tetris, 2048')}${li('/yangiliklar', '✨', 'Lahzam Updates')}${li('/sozlamalar', '⚙️', 'Sozlamalar')}</div>`); break;
     }
     case 'admrefresh': { ADM.st = null; await sync(true); render(); toast('Yangilandi ✅'); break; }
     case 'install': if (DEFER) doInstall(); else showInstall(true); break;
@@ -2188,7 +2285,7 @@ document.addEventListener('click', async e => {
         <button class="btn ghost full" style="justify-content:flex-start" data-act="sendxo" data-id="${id}">❌⭕ X/O (do‘stingiz bilan)</button>
         <button class="btn ghost full" style="justify-content:flex-start" data-act="stickers" data-id="${id}">🎨 Stikerlar</button>
         ${(DB.chats.find(x => x.id === id) || {}).type === 'group' ? `<button class="btn ghost full" style="justify-content:flex-start" data-act="tnew" data-id="${id}">🏁 Turnir boshlash</button>` : ''}
-        <button class="btn ghost full" style="justify-content:flex-start" data-act="schedmsg" data-id="${id}">⏰ Keyinroq yuborish ${u.star ? '' : '<span class="tag" style="margin-left:auto">⭐ Yulduz</span>'}</button></div>`); break;
+        <button class="btn ghost full" style="justify-content:flex-start" data-act="schedmsg" data-id="${id}">⏰ Keyinroq yuborish ${u.star ? '' : '<span class="tag" style="margin-left:auto">✦ Lahzam+</span>'}</button></div>`); break;
     case 'sendmines': { closeSheet(); const i = $('#msg-in'); i.value = '@mines'; i.form.requestSubmit(); break; }
     case 'sendxo': { closeSheet(); const i = $('#msg-in'); if (!i) break; i.value = '@xo'; i.form.requestSubmit(); break; }
     case 'xomove': {
@@ -2293,7 +2390,7 @@ document.addEventListener('click', async e => {
     case 'lzlike': { const p = DB.posts.find(x => x.id === id); if (!p) break; const i = p.likes.indexOf(u.id); if (i >= 0) p.likes.splice(i, 1); else { p.likes.push(u.id); navigator.vibrate && navigator.vibrate(15); } el.className = 'lz-like' + (i < 0 ? ' on' : ''); el.textContent = `${i < 0 ? '❤️' : '🤍'} ${p.likes.length || ''}`; server({ t: 'like', post: id }); break; }
     case 'lzadd': {
       { const lim = u.star ? 8 : 1, n = DB.posts.filter(p => p.uid === u.id && p.lahza && now() - p.t < DAY).length;
-        if (n >= lim) { if (u.star) toast('Bugun 8 ta Lahza joyladingiz — ertaga yana ✨', true); else sheet(`<h2>⏳ Bugungi Lahza joylandi</h2><p class="muted" style="margin:0 0 14px">Oddiy akkauntda kuniga <b>1 ta</b> Lahza joylash mumkin. ⭐ Yulduz a’zolari kuniga <b>8 tagacha</b> Lahza joylaydi.</p><a href="/yulduz" data-link class="btn acc full">⭐ Yulduz haqida</a><button class="btn ghost full" style="margin-top:8px" data-act="close-sheet-btn">Keyinroq</button>`); break; } } openCompose(ta => { const lz = $('#post-lahza'); if (lz && !lz.checked) { lz.checked = true; lz.dispatchEvent(new Event('change', { bubbles: true })); } ta.placeholder = '⏳ 24 soatlik lahzangizni yozing yoki rasm qo‘shing…'; }); break; }
+        if (n >= lim) { if (u.star) toast('Bugun 8 ta Lahza joyladingiz — ertaga yana ✨', true); else sheet(`<h2>⏳ Bugungi Lahza joylandi</h2><p class="muted" style="margin:0 0 14px">Oddiy akkauntda kuniga <b>1 ta</b> Lahza joylash mumkin. ✦ Lahzam+ a’zolari kuniga <b>8 tagacha</b> Lahza joylaydi.</p><a href="/plus" data-link class="btn acc full">✦ Lahzam+ haqida</a><button class="btn ghost full" style="margin-top:8px" data-act="close-sheet-btn">Keyinroq</button>`); break; } } openCompose(ta => { const lz = $('#post-lahza'); if (lz && !lz.checked) { lz.checked = true; lz.dispatchEvent(new Event('change', { bubbles: true })); } ta.placeholder = '⏳ 24 soatlik lahzangizni yozing yoki rasm qo‘shing…'; }); break; }
     case 'glbtab': GLB.tab = id; render(); break;
     case 'glbgame': GLB.g = id; render(); break;
     case 'qedit': sheet(`<h2>Kun savolini o‘zgartirish ✏️</h2><form class="stack" data-form="qset"><textarea class="inp" id="qs-t" maxlength="160" style="height:110px;padding:12px 16px" placeholder="Bugungi savol…">${esc(qText())}</textarea><p class="muted" style="margin:0;font-size:13px">Faqat bugungi savol o‘zgaradi. Bo‘sh qoldirsangiz, avtomatik savol qaytadi.</p><button class="btn full">Saqlash</button></form>`); break;
@@ -2311,10 +2408,14 @@ document.addEventListener('click', async e => {
     case 'replyto': { const p = P(), r = p && p.replies.find(x => x.id === el.dataset.r); if (!r) break; RTO = { post: p.id, id: r.id, uid: r.uid, text: r.text }; render(); const t = $('#reply-text'); if (t) { t.focus(); t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } break; }
     case 'replyto-x': RTO = null; render(); break;
     case 'jumpr': { const t = document.getElementById('r-' + el.dataset.r); if (t) { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); t.classList.add('flash'); setTimeout(() => t.classList.remove('flash'), 1400); } return; }
+    case 'giftshop': { if (!GSHOP) loadShop(); giftShopSheet(id, el.dataset.m); break; }
+    case 'giftown': { giftOwnSheet(+el.dataset.u, id); break; }
+    case 'giftsendask': { sheet(`<h2>🎁 Do‘stga jo‘natish</h2><form class="stack" data-form="giftsend" data-id="${id}" style="gap:10px"><div class="field"><label for="gs-to">Do‘stingizning username’i</label><input class="inp" id="gs-to" required maxlength="30" placeholder="@username" autocomplete="off"></div><p class="muted" style="margin:0;font-size:13px">Jo‘natilgan sovg‘ani qaytarib bo‘lmaydi. 3-jo‘natishdan keyin sovg‘a oxirgi egasida umrbod qoladi.</p><button class="btn acc full">Jo‘natish</button></form>`); setTimeout(() => { const i = $('#gs-to'); if (i) i.focus(); }, 50); break; }
+    case 'giftgive': { const k = $('#gg-k').value, mm = $('#gg-m').value, to = $('#gg-to').value.trim(); if (!to) { toast('Username yozing', true); break; } const r = await api('act', { method: 'POST', body: { t: 'giftgive', kind: k, model: mm, to } }); toast(r.ok ? `🎁 ${GIFTS[k].n} #${r.serial} berildi · ${som(r.price)}` : (r.message || 'Bajarilmadi'), !r.ok); if (r.ok) { $('#gg-to').value = ''; GSHOP = null; Object.keys(GOWN).forEach(x => delete GOWN[x]); } break; }
     case 'close-sheet-btn': closeSheet(); break;
     case 'accswitch': accSwitch(); break;
     case 'accadd': {
-      if (!u.star) { sheet(`<div style="text-align:center"><div style="font-size:46px">⭐</div><h2 style="padding:0">Siz Yulduz obunasiga ega emassiz</h2><p class="muted" style="margin:0 0 16px">Ikkinchi akkaunt qo‘shish va ular orasida bir bosishda o‘tish — ⭐ Yulduz a’zolari uchun.</p><a href="/yulduz" data-link class="btn acc full">⭐ Yulduz haqida</a></div>`); break; }
+      if (!u.star) { sheet(`<div style="text-align:center"><div style="font-size:46px">⭐</div><h2 style="padding:0">Siz Lahzam+ a’zosi emassiz</h2><p class="muted" style="margin:0 0 16px">Ikkinchi akkaunt qo‘shish va ular orasida bir bosishda o‘tish — ✦ Lahzam+ a’zolari uchun.</p><a href="/plus" data-link class="btn acc full">✦ Lahzam+ haqida</a></div>`); break; }
       const r = await api('auth/me', { method: 'POST', body: { op: 'stash' } });
       if (!r.ok) { toast(r.message || 'Bo‘lmadi', true); break; }
       closeSheet(); try { sessionStorage.setItem('lz_adding', u.u); localStorage.setItem('lahzam_noauto', '1'); window.google && google.accounts && google.accounts.id.disableAutoSelect(); } catch (err) {}
@@ -2336,6 +2437,12 @@ function loadQR(url) {
 document.addEventListener('submit', async e => {
   const f = e.target.closest('[data-form]'); if (!f) return; e.preventDefault();
   const kind = f.dataset.form, u = me();
+  if (kind === 'giftsend') {
+    const to = $('#gs-to').value.trim().replace(/^@/, ''), btn = f.querySelector('button.btn'); if (!to) return;
+    btn.disabled = true; const r = await api('act', { method: 'POST', body: { t: 'giftsend', id: +f.dataset.id, to } }); btn.disabled = false;
+    if (!r.ok) { toast(r.message || 'Jo‘natib bo‘lmadi', true); return; }
+    closeSheet(); toast(`🎁 Sovg‘a @${to} ga jo‘natildi`); if (u) delete GOWN[u.id]; const y = scrollY; render(); scrollTo(0, y); return;
+  }
   if (kind === 'phrase') {
     const ph1 = $('#ph1').value, ph2 = $('#ph2') ? $('#ph2').value : undefined, btn = f.querySelector('button.btn');
     if (ph2 !== undefined && ph1 !== ph2) { $('#ph-hint').textContent = 'Ikkala fraza bir xil emas'; return; }
@@ -2432,7 +2539,7 @@ document.addEventListener('submit', async e => {
     let poll = null;
     if (CMP.poll) { const q = $('#pp-q').value.trim(), opts = [...document.querySelectorAll('.pp-o')].map(x => x.value.trim()).filter(Boolean); if (!q || opts.length < 2) return toast('So‘rovnomaga savol va kamida 2 variant yozing', true); poll = { q, opts }; }
     const quote = CMP.quote, at = CMP.at;
-    if (/(^|[^\w])@everyone(?![\w])/i.test(text) && !(u.star || isOwnerSession())) return toast('📣 @everyone faqat ⭐ Yulduz a’zolari uchun', true);
+    if (/(^|[^\w])@everyone(?![\w])/i.test(text) && !(u.star || isOwnerSession())) return toast('📣 @everyone faqat ✦ Lahzam+ a’zolari uchun', true);
     if (!guard('post', text.trim() || (img ? 'rasm' : '') || (poll ? poll.q : '') || (quote ? 'iqtibos' : ''))) return save();
     const lahza = $('#post-lahza').checked, tmp = { id: 'tmp' + uid(), uid: u.id, text: text.trim(), img, t: at || now(), lahza, likes: [], views: 1, seen: true, replies: [], quote: quote || undefined, sched: at || undefined, poll: poll ? { q: poll.q, opts: poll.opts.map(t => ({ t, v: [] })) } : undefined };
     DB.posts.unshift(tmp); ta.value = ''; try { localStorage.removeItem('lz_d:p'); } catch (e) {} POSTIMG = null; CMP.poll = null; CMP.quote = null; CMP.at = null; closeCompose(); if (route()[0] !== 'home') go('/'); else render(); toast(at ? '⏰ Rejalashtirildi' : img ? 'Rasm yuklanmoqda…' : 'Joylandi ✅');
@@ -2456,7 +2563,7 @@ document.addEventListener('submit', async e => {
     }
     if (!c.members.includes(u.id)) { toast('Yozish uchun guruhga qo‘shiling', true); return; }
     if (!guard('msg', text)) return save();
-    if (c.type === 'group' && /(^|[^\w])@everyone(?![\w])/i.test(text) && !(u.star || isOwnerSession())) { toast('📣 @everyone faqat ⭐ Yulduz a’zolari uchun', true); return; }
+    if (c.type === 'group' && /(^|[^\w])@everyone(?![\w])/i.test(text) && !(u.star || isOwnerSession())) { toast('📣 @everyone faqat ✦ Lahzam+ a’zolari uchun', true); return; }
     const isXo = /@xo(?!\w)/i.test(text), game = !isXo && /@(flappy|tetris|2048|mines)(?!\w)/i.test(text), replyTo = CH.reply && !String(CH.reply).startsWith('tmp') ? CH.reply : null;
     c.msgs.push({ id: 'tmp' + uid(), tmp: true, uid: u.id, text: text.trim(), t: now(), reacts: {}, game, ...(isXo ? { xo: { x: u.id, o: null, b: '.........', t: 'x', w: null } } : {}), ...(replyTo ? { replyTo } : {}) });
     CH.reply = null; inp.value = '';

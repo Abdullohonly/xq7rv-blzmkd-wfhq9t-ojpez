@@ -174,7 +174,7 @@ export const publicUser = u => u && ({
 export function checkUsername(v, email, star) {
   v = String(v || '');
   if (v.length < 3) return 'Kamida 3 belgi';
-  if (v.length < 4 && !star && !isOwnerEmail(email)) return '3 harfli username faqat ⭐ Yulduz a’zolari uchun. Kamida 4 belgi';
+  if (v.length < 4 && !star && !isOwnerEmail(email)) return '3 harfli username faqat ✦ Lahzam+ a’zolari uchun. Kamida 4 belgi';
   if (v.length > 15) return 'Ko‘pi bilan 15 belgi';
   if (!/^[a-z0-9._]+$/.test(v)) return 'Faqat kichik harf, raqam, nuqta (.) va pastki chiziq (_)';
   if (/^[0-9]/.test(v)) return 'Username raqam bilan boshlanmasin';
@@ -223,4 +223,28 @@ export function sameOrigin(req) {
   const o = req.headers.origin;
   if (!o) return req.headers['sec-fetch-site'] ? req.headers['sec-fetch-site'] === 'same-origin' : true;
   try { return new URL(o).host === req.headers.host; } catch { return false; }
+}
+
+// 🎁 Kolleksion sovg'alar: soni cheklangan, narx oldindan ma'lum (tasodif yo'q, qayta sotish yo'q)
+export const GIFTS = {
+  humo: { n: 'Humo qushi', total: 10, base: 55000, r: 'afsonaviy' },
+  toj: { n: 'Tilla toj', total: 25, base: 40000, r: 'afsonaviy' },
+  olmos: { n: 'Olmos', total: 50, base: 30000, r: 'noyob', models: ['kok', 'oq', 'pushti'] },
+  tuzuk: { n: 'Tilla uzuk', total: 100, base: 30000, r: 'noyob' },
+  hilol: { n: 'Hilol', total: 100, base: 25000, r: 'noyob' },
+  quzuk: { n: 'Qora uzuk', total: 150, base: 20000, r: 'kamyob' },
+  tasbeh: { n: 'Tasbeh', total: 150, base: 15000, r: 'kamyob' },
+  kuzuk: { n: 'Kumush uzuk', total: 200, base: 15000, r: 'kamyob' },
+  kepka: { n: 'Kepka', total: 50, base: 12000, r: 'kamyob', models: ['kok', 'oq', 'qora'] },
+};
+export const GIFT_LAUNCH_END = Date.parse('2026-12-06T19:00:00+05:00'); // ilk hafta: 20% arzon
+export const GIFT_SENDS = 3;
+// narx: har 25% sotilganda ~+17%; ilk hafta −20%; Lahzam+ a'zosiga −10%
+export function giftPrice(kind, sold, plus, at = Date.now()) {
+  const g = GIFTS[kind]; if (!g) return 0;
+  const step = Math.min(3, Math.floor(sold / (g.total / 4)));
+  let p = g.base * (1 + step / 6);
+  if (at < GIFT_LAUNCH_END) p *= 0.8;
+  if (plus) p *= 0.9;
+  return Math.round(p / 1000) * 1000;
 }
