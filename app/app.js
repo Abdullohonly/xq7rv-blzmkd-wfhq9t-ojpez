@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.32.4'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.33.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -160,6 +160,7 @@ function morphMsgs(box, html) {
   }
   for (let j = nw.length; j < old.length; j++) old[j].remove();
 }
+let RX_HINT = 0;
 const GONE = new Map(); // 🗑 o'chirilgan xabarlar: eski (yo'lda qolgan) sync javobi ularni qaytarib qo'ymasin
 function softRender() {
   const name = route()[0];
@@ -716,6 +717,7 @@ function starPage() {
       ${perk('😎', 'Maxsus stikerlar', 'Tilla Lahzam+ stikerlari: MashaAlloh, Barakalla, Bomba va boshqalar', 'stk')}
       ${perk('🚀', 'Boost', 'Postingizni kuniga bir marta 1 soat Ochiq maydon tepasiga chiqaring', 'boost')}
       ${perk('🖼', '2 ta rasm', 'Bitta postga ikkita rasm', 'post')}
+      ${perk('😍', '3 ta reaksiya', 'Bitta xabarga 3 tagacha reaksiya qo‘ying')}
       ${perk('⏳', 'Yo‘qoladigan xabarlar', 'Shaxsiy chatda xabarlar 24 soatdan keyin o‘chadi', 'vanish')}
       ${perk('🔁', 'Lahzani qayta olish', 'Lahza vaqtida suratni bir marta qayta olasiz', 'lv')}
       ${perk('🔗', 'Bio’da havola', 'Telegram kanal, Instagram yoki saytingiz havolasi profilingizda bosiladigan bo‘ladi', 'bio')}
@@ -1463,7 +1465,7 @@ function msgCtx(mEl, px, py) {
     + (canDelMsg(c, m) ? B('delmsg', 'del', 'O‘chirish', true) : '');
   const dim = document.createElement('div'); dim.id = 'mctx-dim'; document.body.appendChild(dim);
   const box = document.createElement('div'); box.id = 'mctx';
-  box.innerHTML = `${m.tmp || m.sched ? '' : `<div class="mc-rx" role="group" aria-label="Reaksiya">${REACTS.map(r => `<button data-act="react" data-c="${c.id}" data-m="${m.id}" data-e="${r}" class="${my === r ? 'on' : ''}" aria-label="${r} reaksiya">${r}</button>`).join('')}</div>`}<div class="mc-list" role="menu" aria-label="Xabar amallari">${items}</div>`;
+  box.innerHTML = `${m.tmp || m.sched ? '' : `<div class="mc-rx" role="group" aria-label="Reaksiya">${REACTS.map(r => `<button data-act="react" data-c="${c.id}" data-m="${m.id}" data-e="${r}" class="${(m.reacts && (m.reacts[r] || []).includes(u.id)) ? 'on' : ''}" aria-label="${r} reaksiya">${r}</button>`).join('')}</div>`}<div class="mc-list" role="menu" aria-label="Xabar amallari">${items}</div>`;
   document.body.appendChild(box); mEl.classList.add('ctx-on');
   const r = mEl.getBoundingClientRect(), W = innerWidth, H = innerHeight, bw = box.offsetWidth, bh = box.offsetHeight;
   let x = px != null ? px : (mine ? r.right - bw : r.left), y = py != null ? py : r.bottom + 8;
@@ -2109,9 +2111,10 @@ document.addEventListener('click', async e => {
     case 'react': {
       const c = DB.chats.find(x => x.id === el.dataset.c), m = c && c.msgs.find(x => x.id === el.dataset.m), e2 = el.dataset.e; if (!m) break;
       m.reacts = m.reacts || {};
-      const had = (m.reacts[e2] || []).includes(u.id);
-      Object.keys(m.reacts).forEach(k => m.reacts[k] = m.reacts[k].filter(x => x !== u.id));
-      if (!had) (m.reacts[e2] = m.reacts[e2] || []).push(u.id);
+      const had = (m.reacts[e2] || []).includes(u.id), mineN = Object.keys(m.reacts).filter(k => (m.reacts[k] || []).includes(u.id)).length;
+      if (had) m.reacts[e2] = m.reacts[e2].filter(x => x !== u.id);
+      else if (u.star) { if (mineN >= 3) { toast('Bitta xabarga ko‘pi bilan 3 ta reaksiya', true); break; } (m.reacts[e2] = m.reacts[e2] || []).push(u.id); }
+      else { Object.keys(m.reacts).forEach(k => m.reacts[k] = m.reacts[k].filter(x => x !== u.id)); (m.reacts[e2] = m.reacts[e2] || []).push(u.id); if (mineN >= 1 && !RX_HINT) { RX_HINT = 1; toast('✦ Lahzam+ bilan bitta xabarga 3 ta reaksiya qo‘yish mumkin'); } }
       document.querySelectorAll('.rx-bar').forEach(b => b.remove());
       { const box = $('#msgs'), y = scrollY; if (box && route()[0] === 'chat') { setHTML(box, msgList(c)); scrollTo(0, y); } else render(); }
       if (!m.tmp) server({ t: 'react', msg: m.id, emoji: e2 }); break;

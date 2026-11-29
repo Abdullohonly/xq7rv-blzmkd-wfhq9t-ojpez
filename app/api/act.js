@@ -376,8 +376,13 @@ export default async function handler(req, res) {
         const mid = idOf(b.msg, 'm'), emoji = String(b.emoji || ''); if (!mid || !REACTS.includes(emoji)) return bad(res, 'reaksiya');
         const [m] = await db`select m.id from messages m join chat_members a on a.chat_id = m.chat_id and a.user_id = ${uid} and a.status = 'member' where m.id = ${mid}`;
         if (!m) return send(res, 403, { error: 'forbidden' });
+        // ✦ Lahzam+: bitta xabarga 3 tagacha reaksiya; oddiy foydalanuvchi — 1 ta (boshqasini bossa almashadi)
         const del = await db`delete from reactions where message_id = ${mid} and user_id = ${uid} and emoji = ${emoji} returning emoji`;
-        if (!del.length) await db`insert into reactions (message_id, user_id, emoji) values (${mid}, ${uid}, ${emoji}) on conflict (message_id, user_id) do update set emoji = excluded.emoji`;
+        if (!del.length) {
+          if (isStar(me)) { const [{ n }] = await db`select count(*)::int as n from reactions where message_id = ${mid} and user_id = ${uid}`; if (n >= 3) return bad(res, 'Bitta xabarga ko‘pi bilan 3 ta reaksiya'); }
+          else await db`delete from reactions where message_id = ${mid} and user_id = ${uid}`;
+          await db`insert into reactions (message_id, user_id, emoji) values (${mid}, ${uid}, ${emoji}) on conflict do nothing`;
+        }
         return send(res, 200, { ok: true });
       }
       case 'pvote': {
