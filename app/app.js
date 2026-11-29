@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.38.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.38.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -162,7 +162,9 @@ function morphMsgs(box, html) {
 }
 let RX_HINT = 0;
 // 🖼 Rasm ochilmasa (internet, o'chirilgan fayl): o'rniga Lahzam logotipi
-document.addEventListener('load', e => { const im = e.target; if (im && im.tagName === 'IMG' && !im.dataset.fb) im.classList.add('ld'); }, true); // yuklangach logotip foni olinadi
+const IMG_OK = new Set(); // bir marta yuklangan rasmlar: qayta chizilganda logotip qayta ko'rinmaydi (rasm brauzer keshidan olinadi, internet sarflanmaydi)
+document.addEventListener('load', e => { const im = e.target; if (im && im.tagName === 'IMG' && !im.dataset.fb) { im.classList.add('ld'); IMG_OK.add(im.currentSrc || im.src); } }, true); // yuklangach logotip foni olinadi
+new MutationObserver(ms => { if (!IMG_OK.size) return; for (const m of ms) for (const n of m.addedNodes) { if (n.nodeType !== 1) continue; for (const im of (n.tagName === 'IMG' ? [n] : n.getElementsByTagName('img'))) if (IMG_OK.has(im.src)) { im.classList.add('ld'); im.loading = 'eager'; } } }).observe(document.documentElement, { childList: true, subtree: true });
 document.addEventListener('error', e => { const im = e.target; if (!im || im.tagName !== 'IMG' || im.dataset.fb) return; im.dataset.fb = '1'; im.classList.add('img-fb'); im.removeAttribute('srcset'); im.src = '/icon.svg'; }, true);
 // 💬 Chat yozish maydoni: ko'p yozilsa yuqoriga qarab o'sadi (6 qatorgacha), keyin ichida aylanadi.
 // Kompyuterda Enter — yuborish, Shift+Enter — yangi qator; telefonda Enter — yangi qator, yuborish tugmasi bilan
