@@ -261,3 +261,9 @@ alter table chat_members add column if not exists cleared_at timestamptz;
 -- 🎁 Kolleksion sovg'alar (v1.31.0)
 create table if not exists gifts (id serial primary key, kind text not null, model text not null default '', serial int not null, owner_id bigint not null references users(id) on delete cascade, giver_id bigint references users(id) on delete set null, sends int not null default 0, price int not null default 0, created_at timestamptz not null default now(), updated_at timestamptz not null default now(), unique (kind, serial));
 create index if not exists gifts_owner on gifts(owner_id);
+
+-- ✦ Lahzam+ imkoniyatlari (v1.32.0)
+alter table posts add column if not exists img2 text, add column if not exists boost_until timestamptz;
+alter table chats add column if not exists vanish boolean not null default false;
+alter table users add column if not exists boost_day date;
+alter table lv_posts add column if not exists retaken boolean not null default false;

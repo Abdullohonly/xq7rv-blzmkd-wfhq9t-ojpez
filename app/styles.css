@@ -961,3 +961,48 @@ label.cam{cursor:pointer}
 .gift-row{background:var(--card);color:var(--ink);border:1px solid var(--line)}
 .plus-ic{width:40px;height:40px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;font-size:20px;background:rgba(255,211,107,.15);color:#FFD36B;flex:none}
 .gift-row .plus-ic{background:var(--soft)}
+.phead{position:relative}
+.phead>.ibtn,.phead>.row{position:relative;z-index:2}
+.g-cover{position:absolute;inset:0;pointer-events:none;overflow:hidden;border-radius:0 0 32px 32px}
+.g-cv{position:absolute;pointer-events:auto;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle,color-mix(in srgb,var(--gl) 55%,transparent) 0%,transparent 68%);animation:gbob 4.5s ease-in-out infinite}
+.g-cv img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 0 6px var(--gl)) drop-shadow(0 0 14px color-mix(in srgb,var(--gl) 60%,transparent)) drop-shadow(0 6px 6px rgba(0,0,0,.35))}
+@keyframes gbob{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-6px) rotate(4deg)}}
+@media(max-width:380px){.g-cv.s5,.g-cv.s6{display:none}}
+@media(prefers-reduced-motion:reduce){.g-cv{animation:none}}
+.g-mini img{filter:drop-shadow(0 0 6px var(--gl,transparent))}
+.phead.has-g{height:196px}
+
+/* ✦ Lahzam+: ilova rangi */
+[data-acc=kok]{--acc:#2F6BFF;--acc-ink:#1D4ED8;--acc-soft:#E8EFFF}
+[data-acc=binafsha]{--acc:#7C3AED;--acc-ink:#6D28D9;--acc-soft:#F1EAFE}
+[data-acc=zumrad]{--acc:#0E9F6E;--acc-ink:#047857;--acc-soft:#E3F7EF}
+[data-acc=pushti]{--acc:#E8457A;--acc-ink:#BE185D;--acc-soft:#FDE8EF}
+[data-acc=tilla]{--acc:#C8901E;--acc-ink:#92400E;--acc-soft:#FBF1DC}
+[data-acc=qora]{--acc:#1F1F24;--acc-ink:#121212;--acc-soft:#EDEDEF}
+[data-theme=dark][data-acc=kok]{--acc-soft:#14213F;--acc-ink:#8FB0FF}
+[data-theme=dark][data-acc=binafsha]{--acc-soft:#26173F;--acc-ink:#C4A8FF}
+[data-theme=dark][data-acc=zumrad]{--acc-soft:#0F2A21;--acc-ink:#6EE7B7}
+[data-theme=dark][data-acc=pushti]{--acc-soft:#3A1524;--acc-ink:#FF9CBD}
+[data-theme=dark][data-acc=tilla]{--acc-soft:#33260C;--acc-ink:#FFD36B}
+[data-theme=dark][data-acc=qora]{--acc:#2C2C33;--acc-soft:#232327;--acc-ink:#E5E5E5}
+.acc-pick{width:38px;height:38px;border-radius:50%;border:3px solid var(--card);box-shadow:0 0 0 2px var(--line)}
+.acc-pick.on{box-shadow:0 0 0 3px var(--ink)}
+/* ✦ chat foni */
+[data-cbg=tong] .chatv{background:linear-gradient(160deg,#FFE3C7,#FFC3D8) fixed}
+[data-cbg=dengiz] .chatv{background:linear-gradient(160deg,#BFE6FF,#C9D4FF) fixed}
+[data-cbg=bog] .chatv{background:linear-gradient(160deg,#D2F5DC,#FFF3C2) fixed}
+[data-cbg=shom] .chatv{background:linear-gradient(160deg,#3A1C5C,#C2410C) fixed}
+[data-cbg=tun] .chatv{background:linear-gradient(160deg,#0B1A33,#2A1150) fixed}
+[data-cbg=tilla] .chatv{background:linear-gradient(160deg,#3A2C0C,#C8901E) fixed}
+/* ✦ 2 ta rasm, boost, yo'qoladigan, qulfli stiker */
+.pimg2{display:grid;grid-template-columns:1fr 1fr;gap:6px}.pimg2 .pimg img{aspect-ratio:1;object-fit:cover;width:100%;height:100%}
+.pprev-row{display:flex;gap:8px;align-items:stretch}.pprev-row .pprev{flex:1}
+.pprev-add{flex:1;min-height:90px;border:2px dashed var(--line);border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-weight:600;cursor:pointer;font-size:14px}.pprev-add .muted{font-size:12px}
+.card.boosted{box-shadow:0 0 0 2px #E8B23A,0 8px 24px rgba(232,178,58,.25);position:relative}
+.boost-tag{position:absolute;top:-10px;left:16px;background:#E8B23A;color:#1A1407;font-size:12px;font-weight:700;padding:2px 10px;border-radius:999px}
+.ibtn.on-v{background:#fff;color:#121212}
+.stk-pick.locked{position:relative;opacity:.55}.stk-pick.locked::after{content:'🔒';position:absolute;right:4px;top:4px;font-size:14px}
+.brand-plus{color:#FFD36B;margin-left:1px;text-shadow:0 0 10px rgba(255,211,107,.6)}
+.perk-go{cursor:pointer}
+.hl-flash{position:relative;z-index:5;animation:hlf 1.3s ease-out;border-radius:16px}
+@keyframes hlf{0%{box-shadow:0 0 0 0 rgba(255,211,107,0)}15%{box-shadow:0 0 0 4px #FFD36B,0 0 0 9999px rgba(0,0,0,.35)}70%{box-shadow:0 0 0 4px #FFD36B,0 0 0 9999px rgba(0,0,0,.35)}100%{box-shadow:0 0 0 0 rgba(255,211,107,0),0 0 0 9999px rgba(0,0,0,0)}}

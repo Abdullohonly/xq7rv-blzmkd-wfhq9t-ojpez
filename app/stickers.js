@@ -17,7 +17,16 @@
     ['omad', 'Omad!', '#2BB673', 'happy', 'grin', 'star'],
     ['xafa', 'Xafa bo‘ldim', '#7A8CA8', 'sad', 'frown', 'drop'],
     ['ishla', 'Ishlayapman', '#121212', 'focus', 'flat', 'laptop'],
-    ['duo', 'Alloh rozi bo‘lsin', '#1F9E8A', 'closed', 'smile', 'hands']
+    ['duo', 'Alloh rozi bo‘lsin', '#1F9E8A', 'closed', 'smile', 'hands'],
+    // ✦ Lahzam+ stikerlari: tilla tanali, toj va olmosli
+    ['plusmashaalloh', 'MashaAlloh!', '#E8B23A', 'heart', 'grin', 'crown'],
+    ['plusbarakalla', 'Barakalla!', '#E8B23A', 'happy', 'grin', 'gem'],
+    ['plusalhamdulillah', 'Alhamdulillah', '#E8B23A', 'closed', 'smile', 'hands'],
+    ['plusinshaalloh', 'InshaAlloh', '#E8B23A', 'happy', 'smile', 'moonstar'],
+    ['plusbomba', 'Bomba!', '#E8B23A', 'wide', 'open', 'fire'],
+    ['plusolmos', 'Olmosdek!', '#4FA3FF', 'happy', 'grin', 'gem'],
+    ['plusqirol', 'Shoh!', '#7C3AED', 'focus', 'smile', 'crown'],
+    ['plusjazakalloh', 'Jazakalloh', '#0E9F6E', 'closed', 'smile', 'hearts']
   ];
   const eyes = {
     happy: '<path d="M54 66q6-8 12 0M94 66q6-8 12 0" stroke="#121212" stroke-width="5" fill="none" stroke-linecap="round"/>',
@@ -56,6 +65,10 @@
     star: '<path d="M134 16l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z" fill="#FFC531" stroke="#121212" stroke-width="2.5" stroke-linejoin="round"/>',
     drop: '<path d="M112 72q-6 10 0 14q6-4 0-14z" fill="#5FD3F3"/>',
     laptop: '<rect x="44" y="104" width="72" height="8" rx="3" fill="#B0B0B0"/><rect x="50" y="88" width="60" height="18" rx="3" fill="#3A3A3A"/>',
+    crown: '<path d="M60 20l8 14 12-16 12 16 8-14 4 26H56z" fill="#FFD36B" stroke="#121212" stroke-width="3" stroke-linejoin="round"/><circle cx="80" cy="34" r="4" fill="#E0314B"/>',
+    gem: '<path d="M120 22h24l8 10-20 24-20-24z" fill="#9FE6FF" stroke="#121212" stroke-width="3" stroke-linejoin="round"/><path d="M112 32h40M128 22l4 10 4-10M132 56l-4-24M132 56l4-24" stroke="#121212" stroke-width="1.6" fill="none"/>',
+    moonstar: '<path d="M142 18a16 16 0 1 0 8 28 13 13 0 0 1-8-28z" fill="#FFE27A" stroke="#121212" stroke-width="3"/><path d="M26 22l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z" fill="#FFE27A" stroke="#121212" stroke-width="2"/>',
+    fire: '<path d="M134 56c-12 0-18-8-16-18 2-8 8-10 8-20 8 6 10 12 8 18 4-2 6-6 6-10 6 6 8 14 6 20-2 6-6 10-12 10z" fill="#FF7A2B" stroke="#121212" stroke-width="3" stroke-linejoin="round"/>',
     hands: '<path d="M44 112q-6-22 6-30l6 18zM116 112q6-22-6-30l-6 18z" fill="#FFD9C7" stroke="#121212" stroke-width="3" stroke-linejoin="round"/>'
   };
   function svg(k) {
@@ -63,12 +76,12 @@
     const [, label, color, e, m, x] = s, dark = color === '#121212' || color === '#3B3F72';
     return `<svg viewBox="0 0 160 160" width="100%" height="100%" role="img" aria-label="${label}">
       <ellipse cx="80" cy="128" rx="44" ry="6" fill="rgba(0,0,0,.12)"/>
-      <path d="M40 40a22 22 0 0 1 22-22h36a22 22 0 0 1 22 22v44a28 28 0 0 1-28 28H54l-14 12z" fill="${color}" stroke="#121212" stroke-width="4" stroke-linejoin="round"/>
+      ${k.startsWith('plus') ? `<defs><linearGradient id="pg-${k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>` : ''}<path d="M40 40a22 22 0 0 1 22-22h36a22 22 0 0 1 22 22v44a28 28 0 0 1-28 28H54l-14 12z" fill="${color}" stroke="#121212" stroke-width="4" stroke-linejoin="round"/>${k.startsWith('plus') ? `<path d="M40 40a22 22 0 0 1 22-22h36a22 22 0 0 1 22 22v44a28 28 0 0 1-28 28H54l-14 12z" fill="url(#pg-${k})"/>` : ''}
       <circle cx="106" cy="32" r="7" fill="${dark ? '#FF5A1F' : '#121212'}"/>
       ${e === 'heart' || e === 'focus' ? '' : '<ellipse cx="50" cy="82" rx="7" ry="4" fill="rgba(255,255,255,.35)"/><ellipse cx="110" cy="82" rx="7" ry="4" fill="rgba(255,255,255,.35)"/>'}
       ${dark ? eyes[e].replace(/#121212/g, '#fff') : eyes[e]}${dark ? mouths[m].replace(/#121212/g, '#fff') : mouths[m]}${extras[x] || ''}
       <g transform="translate(80 146)"><rect x="${-label.length * 4.6 - 10}" y="-13" width="${label.length * 9.2 + 20}" height="24" rx="12" fill="#fff" stroke="#121212" stroke-width="3"/>
       <text y="4" text-anchor="middle" font-size="14" font-weight="800" fill="#121212" font-family="Unbounded, Instrument Sans, sans-serif">${label}</text></g></svg>`;
   }
-  window.Stickers = { list: LIST.map(x => x[0]), label: k => (LIST.find(x => x[0] === k) || [])[1], svg, re: /^\[s:([a-z]+)\]$/ };
+  window.Stickers = { list: LIST.map(x => x[0]), free: LIST.filter(x => !x[0].startsWith('plus')).map(x => x[0]), plus: LIST.filter(x => x[0].startsWith('plus')).map(x => x[0]), label: k => (LIST.find(x => x[0] === k) || [])[1], svg, re: /^\[s:([a-z]+)\]$/ };
 })();

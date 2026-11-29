@@ -65,6 +65,7 @@ export default async function handler(req, res) {
       // Foydalanuvchi o'z akkauntini butunlay o'chiradi: postlar, xabarlar, reaksiyalar ham o'chadi (cascade)
       if (isOwnerEmail(me.email)) return bad(res, 'Owner akkauntini o‘chirib bo‘lmaydi');
       if (String(b.confirm || '').trim().toLowerCase() !== me.username) return bad(res, 'Tasdiqlash uchun username’ingizni to‘g‘ri yozing');
+      await db`update gifts set owner_id = giver_id, giver_id = null, updated_at = now() where owner_id = ${uid} and giver_id is not null and giver_id <> ${uid}`; // 🎁 sovg'a o'chirilgan akkauntdan sovg'a qilgan odamga qaytadi (aks holda do'konga qaytadi)
       await db`delete from users where id = ${uid} and not is_system`;
       clearSession(res);
       return send(res, 200, { ok: true });
@@ -79,6 +80,8 @@ export default async function handler(req, res) {
       case 'post': {
         const body = clean(str(b.body, isStar(me) ? 1500 : 500)); let img = null;
         if (b.img != null) { if (typeof b.img !== 'string' || b.img.length > 400000 || !IMG_RE.test(b.img)) return bad(res, 'Rasm juda katta yoki noto‘g‘ri'); img = (await r2PutDataUrl(b.img, 'p').catch(() => null)) || b.img; }
+        let img2 = null; // ✦ Lahzam+: postga 2-rasm (faqat R2'ga yuklansa)
+        if (b.img2 != null && img) { if (!isStar(me)) return send(res, 403, { error: 'star', message: '2 ta rasm ✦ Lahzam+ a’zolari uchun' }); if (typeof b.img2 !== 'string' || b.img2.length > 400000 || !IMG_RE.test(b.img2)) return bad(res, '2-rasm juda katta yoki noto‘g‘ri'); img2 = await r2PutDataUrl(b.img2, 'p').catch(() => null); }
         // 📊 so'rovnoma, 🔁 iqtibos (repost), ⏰ rejalashtirish (Yulduz)
         let poll = null, quote = null, at = null;
         if (b.poll) { const q = clean(str(b.poll.q, 140)).trim(), opts = (Array.isArray(b.poll.opts) ? b.poll.opts : []).map(o => clean(str(o, 60)).trim()).filter(Boolean).slice(0, 4);
@@ -106,8 +109,8 @@ export default async function handler(req, res) {
         const [dup] = body ? await db`select 1 from posts where user_id = ${uid} and body_hash = ${hash} and created_at > now() - interval '1 day'` : [];
         if (dup) return bad(res, 'Bu matnni 24 soat ichida allaqachon joylagansiz');
         const [p] = at
-          ? await db`insert into posts (user_id, body, body_hash, is_lahza, img, poll, quote_id, created_at) values (${uid}, ${body}, ${hash}, ${!!b.lahza}, ${img}, ${poll ? JSON.stringify(poll) : null}::jsonb, ${quote}, ${at}) returning id`
-          : await db`insert into posts (user_id, body, body_hash, is_lahza, img, poll, quote_id) values (${uid}, ${body}, ${hash}, ${!!b.lahza}, ${img}, ${poll ? JSON.stringify(poll) : null}::jsonb, ${quote}) returning id`;
+          ? await db`insert into posts (user_id, body, body_hash, is_lahza, img, img2, poll, quote_id, created_at) values (${uid}, ${body}, ${hash}, ${!!b.lahza}, ${img}, ${img2}, ${poll ? JSON.stringify(poll) : null}::jsonb, ${quote}, ${at}) returning id`
+          : await db`insert into posts (user_id, body, body_hash, is_lahza, img, img2, poll, quote_id) values (${uid}, ${body}, ${hash}, ${!!b.lahza}, ${img}, ${img2}, ${poll ? JSON.stringify(poll) : null}::jsonb, ${quote}) returning id`;
         if (quote) { const [qo] = await db`select user_id from posts where id = ${quote}`; if (qo) await notify(db, Number(qo.user_id), `🔁 @${me.username} postingizni iqtibos qildi`, `/p/${p.id}`, uid).catch(() => {}); }
         await db`insert into post_views (post_id, user_id) values (${p.id}, ${uid}) on conflict do nothing`;
         await notifyMentions(db, body, uid, me.username, 'postda', `/p/${p.id}`);
@@ -300,6 +303,8 @@ export default async function handler(req, res) {
         if (!isMember(c)) return send(res, 403, { error: 'forbidden', message: 'Siz bu chat a‘zosi emassiz' });
         if (!(await rateLimit('msg:' + uid, 40, 60))) return send(res, 429, { error: 'rate', message: 'Shoshmang 🙂 Biroz dam olib yozing' });
         let body = t === 'fwd' ? '' : clean(str(b.body, 2000)), img = null, poll = null, fwd = null, replyTo = null, game = false, xo = null;
+        if (/^\[s:plus[a-z]*\]$/.test(body) && !isStar(me)) return send(res, 403, { error: 'star', message: 'Bu stiker ✦ Lahzam+ a’zolari uchun' });
+        if (c.vanish) await db`delete from messages where chat_id = ${cid} and created_at < now() - interval '24 hours'`.catch(() => {}); // ⏳ muddati o'tganlar
         if (t === 'fwd') {
           const mid = idOf(b.msg, 'm');
           const [src] = await db`select m.* from messages m join chat_members a on a.chat_id = m.chat_id and a.user_id = ${uid} and a.status = 'member' where m.id = ${mid} and not m.is_game and not m.is_sys and m.xo is null`;
@@ -451,7 +456,16 @@ export default async function handler(req, res) {
         const d = lvDay(), at = lvAt(d), nowT = Date.now();
         if (nowT < at) return send(res, 400, { error: 'early', message: 'Lahza vaqti hali kelmadi. Bildirishnomani kuting 📸' });
         if (typeof b.img !== 'string' || b.img.length > 400000 || !IMG_RE.test(b.img)) return bad(res, 'Rasm juda katta yoki noto‘g‘ri');
-        const [had] = await db`select id from lv_posts where day = ${d}::date and user_id = ${uid}`;
+        const [had] = await db`select id, img, retaken, late_min from lv_posts where day = ${d}::date and user_id = ${uid}`;
+        if (had && b.retake) { // ✦ Lahzam+: 2 daqiqalik oynada bir marta qayta olish
+          if (!isStar(me)) return send(res, 403, { error: 'star', message: 'Qayta olish ✦ Lahzam+ a’zolari uchun' });
+          if (had.retaken) return bad(res, 'Bugun allaqachon qayta oldingiz');
+          if (nowT - at > LV_WIN) return bad(res, 'Qayta olish faqat 2 daqiqalik oynada mumkin');
+          const nimg = (await r2PutDataUrl(b.img, 'lv').catch(() => null)) || b.img;
+          await db`update lv_posts set img = ${nimg}, caption = ${clean(str(b.cap, 140)).trim() || null}, retaken = true where id = ${had.id}`;
+          if (had.img && had.img !== nimg) await r2DeleteUrl(had.img).catch(() => {});
+          return send(res, 200, { ok: true, late: 0 });
+        }
         if (had) return send(res, 409, { error: 'dup', message: 'Bugun allaqachon joyladingiz' });
         const cap = clean(str(b.cap, 140)).trim() || null, late = nowT - at <= LV_WIN ? 0 : Math.ceil((nowT - at) / 60e3); // signaldan necha daqiqa keyin
         const img = (await r2PutDataUrl(b.img, 'lv').catch(() => null)) || b.img;
@@ -674,6 +688,24 @@ export default async function handler(req, res) {
             if (a) await notify(db, Number(a.user_id), `❤️ ${me.name || '@' + me.username} Kun savolidagi javobingizni yoqtirdi: “${String(a.body).slice(0, 60)}”`, '/', uid).catch(() => {});
           }
         }
+        return send(res, 200, { ok: true });
+      }
+      case 'boost': { // ✦ Lahzam+: postni 1 soat Ochiq maydon tepasiga chiqarish — kuniga bir marta
+        if (!isStar(me)) return send(res, 403, { error: 'star', message: 'Boost ✦ Lahzam+ a’zolari uchun' });
+        const id = idOf(b.id, 'p'); if (!id) return bad(res, 'post');
+        const up = await db`update users set boost_day = (now() at time zone 'Asia/Tashkent')::date where id = ${uid} and (boost_day is null or boost_day < (now() at time zone 'Asia/Tashkent')::date) returning id`;
+        if (!up.length) return bad(res, 'Bugun boost ishlatgansiz. Ertaga yana 🚀');
+        const ok = await db`update posts set boost_until = now() + interval '1 hour' where id = ${id} and user_id = ${uid} and not is_hidden and not is_lahza and created_at <= now() returning id`;
+        if (!ok.length) { await db`update users set boost_day = null where id = ${uid}`; return bad(res, 'Bu postni boost qilib bo‘lmaydi'); }
+        return send(res, 200, { ok: true });
+      }
+      case 'vanish': { // ✦ Lahzam+: shaxsiy chatda 24 soatda yo'qoladigan xabarlar
+        const id = idOf(b.chat, 'c'); const c = id && await chatOf(db, id, uid);
+        if (!c || c.kind !== 'dm' || !isMember(c)) return bad(res, 'Faqat shaxsiy chatda');
+        if (!isStar(me)) return send(res, 403, { error: 'star', message: 'Yo‘qoladigan xabarlar ✦ Lahzam+ a’zolari uchun' });
+        const on = !!b.on;
+        await db`update chats set vanish = ${on} where id = ${id}`;
+        await db`insert into messages (chat_id, user_id, body, is_sys) values (${id}, null, ${on ? `⏳ @${me.username} yo‘qoladigan xabarlarni yoqdi: yangi xabarlar 24 soatdan keyin o‘chadi` : `@${me.username} yo‘qoladigan xabarlarni o‘chirdi`}, true)`;
         return send(res, 200, { ok: true });
       }
       case 'gifts': { // 🎁 do'kon (sotilganlar soni) yoki bir odamning sovg'alari — faqat bosilganda, sync'da emas

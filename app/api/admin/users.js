@@ -45,6 +45,7 @@ export default async function handler(req, res) {
     } else if (action === 'unstar') {
       await db`update users set star_until = null where id = ${t.id}`;
     } else if (action === 'delete') {
+      await db`update gifts set owner_id = giver_id, giver_id = null, updated_at = now() where owner_id = ${t.id} and giver_id is not null and giver_id <> ${t.id}`; // 🎁 sovg'a o'chirilgan akkauntdan sovg'a qilgan odamga qaytadi (aks holda do'konga qaytadi)
       await db`delete from users where id = ${t.id}`;
     } else return send(res, 400, { error: 'action' });
     send(res, 200, { ok: true });
