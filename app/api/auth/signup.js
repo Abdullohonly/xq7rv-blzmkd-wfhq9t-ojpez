@@ -20,7 +20,7 @@ export default async function handler(req, res) {
     if (!(await rateLimit('signup:' + clientIp(req), 10, 3600))) return tooMany(res);
     const db = sql();
     const [ban] = await db`select 1 from banned_emails where email = ${t.email}`;
-    if (ban) return send(res, 403, { error: 'banned', message: 'Bu Gmail bloklangan' });
+    if (ban) return send(res, 403, { error: 'banned', message: 'Xatolik yuz berdi' });
     const ph = owner ? null : await hashPassword(password);
     const [{ n }] = await db`select count(*)::int as n from users`;
     const [u] = await db`insert into users (username, name, email, google_sub, password_hash, photo, color, terms_ver, terms_at)

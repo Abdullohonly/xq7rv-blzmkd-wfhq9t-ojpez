@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.35.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.35.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -331,7 +331,7 @@ const I = {
 /* ---------------- anti-spam ---------------- */
 function guard(kind, text) {
   const u = me(); if (!u) { go('/kirish'); return false; }
-  if (u.blocked) { toast('Akkauntingiz moderator tomonidan bloklangan.', true); return false; }
+  if (u.blocked) { toast('Xatolik yuz berdi', true); return false; }
   const L = DB.limits[u.id] = DB.limits[u.id] || { sends: [], warnedAt: 0, pauseUntil: 0, coolUntil: 0 };
   const t = now();
   if (t < L.coolUntil) { const m = Math.ceil((L.coolUntil - t) / MIN); toast(`Hordiq davom etmoqda 🍵 Yana ${m} daqiqa`, true); return false; }
@@ -509,7 +509,7 @@ function render() {
   document.documentElement.dataset.fs = DB.fs || 'md';
   { let a = '', cb = ''; try { a = localStorage.getItem('lz_acc') || ''; cb = localStorage.getItem('lz_cbg') || ''; } catch (e) {} const pl = !!(me() && me().star); document.documentElement.dataset.acc = pl ? a : ''; document.documentElement.dataset.cbg = pl ? cb : ''; }
   const [name, arg] = route();
-  if (me() && me().blocked) { DB.me = null; save(); toast('Akkauntingiz bloklangan.', true); }
+  if (me() && me().blocked) { DB.me = null; save(); toast('Xatolik yuz berdi', true); }
   if (!me() && !PUBLIC.includes(name)) { try { if (/^\/(g|p|@)/.test(location.pathname)) sessionStorage.setItem('lahzam_after', location.pathname); } catch (e) {} return go('/kirish', true); }
   if (me() && name === 'auth') return go('/', true);
   const V = { home, auth, groups, dms, search, notifs, settings, admin, profile, post, chat, group, tag, updates, leaders, doc: docPage, games: gamesPage, star: starPage, shop: shopPage, arch: archPage, stats: statsPage, '404': notFound }[name];
@@ -1313,15 +1313,8 @@ async function onGoogle(resp) {
   const r = await api('auth/google', { method: 'POST', body: { credential: resp.credential } });
   if (r.user) { try { localStorage.removeItem('lahzam_noauto'); } catch (e) {} adoptSession(r.user); AUTH = { step: 'start' }; save(); go(afterLogin()); toast(`Xush kelibsiz, ${r.user.name.split(' ')[0]} 👋`); if (isAdminSession()) refreshAdm(); sync(true); return; }
   if (r.needsSignup) { AUTH = { step: 'username', ticket: r.ticket, email: r.email, name: r.name, owner: r.owner, agree: !!AUTH.agree }; render(); return; }
-  if (r.error === 'blocked') { blockedScreen(); return; }
+  if (r.error === 'blocked') { toast('Xatolik yuz berdi', true); return; }
   toast(r.message || 'Kirib bo‘lmadi', true);
-}
-// 🚫 Bloklangan akkaunt kirmoqchi bo'lsa: tushunarli ekran (sabab va murojaat)
-function blockedScreen() {
-  sheet(`<div style="text-align:center"><div style="font-size:52px">🚫</div><h2 style="padding:0">Akkauntingiz bloklangan</h2>
-    <p class="muted" style="margin:0 0 14px">Lahzam qoidalari buzilgani uchun akkauntingiz moderator tomonidan bloklandi. Bu Gmail bilan qayta ro‘yxatdan o‘tib ham bo‘lmaydi.</p>
-    <a href="/qoidalar" data-link class="btn ghost full">📜 Qoidalarni o‘qish</a>
-    <a class="btn acc full" style="margin-top:8px" href="https://t.me/xarp01" target="_blank" rel="noopener">Xato deb o‘ylasangiz: @xarp01 ga yozing</a></div>`);
 }
 after.auth = () => {
   if (AUTH.step === 'start') initGoogle();
@@ -2666,7 +2659,7 @@ document.addEventListener('submit', async e => {
     if (btn) { btn.disabled = true; btn.textContent = 'Tekshirilmoqda…'; } hint.classList.remove('shake');
     const r = await api('auth/login', { method: 'POST', body: { username: $('#lu').value.trim(), password: $('#lp').value } });
     if (btn) { btn.disabled = false; btn.textContent = old; }
-    if (r.error === 'blocked') { blockedScreen(); return; }
+    if (r.error === 'blocked') { toast('Xatolik yuz berdi', true); return; }
     if (!r.user) {
       // har safar xato bo'lganda yozuv silkinadi: foydalanuvchi sayt qotib qolgan deb o'ylamasin
       hint.textContent = '❌ ' + (r.message || 'Kirib bo‘lmadi'); void hint.offsetWidth; hint.classList.add('shake');

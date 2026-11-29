@@ -9,10 +9,10 @@ export default async function handler(req, res) {
     if (!g) return send(res, 401, { error: 'google_invalid', message: 'Google tasdiqlamadi, qayta urinib ko‘ring' });
     const db = sql();
     const [ban] = await db`select 1 from banned_emails where email = ${g.email}`;
-    if (ban) return send(res, 403, { error: 'banned', message: 'Bu Gmail bloklangan' });
+    if (ban) return send(res, 403, { error: 'banned', message: 'Xatolik yuz berdi' });
     let [u] = await db`select * from users where google_sub = ${g.sub} or email = ${g.email} limit 1`;
     if (u) {
-      if (u.is_blocked) return send(res, 403, { error: 'blocked', message: 'Akkauntingiz bloklangan' });
+      if (u.is_blocked) return send(res, 403, { error: 'blocked', message: 'Xatolik yuz berdi' });
       if (!u.google_sub) [u] = await db`update users set google_sub = ${g.sub} where id = ${u.id} returning *`;
       setSession(res, u);
       return send(res, 200, { user: publicUser(u) });

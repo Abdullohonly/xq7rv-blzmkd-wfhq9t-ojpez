@@ -15,7 +15,7 @@ export default async function handler(req, res) {
     const good = await checkPassword(pw, u && u.password_hash);
     if (!u || !good) return fail();
     await clearLimit('login:u:' + un);
-    if (u.is_blocked) return send(res, 403, { error: 'blocked', message: 'Akkauntingiz bloklangan' });
+    if (u.is_blocked) return send(res, 403, { error: 'blocked', message: 'Xatolik yuz berdi' });
     setSession(res, u);
     send(res, 200, { user: publicUser(u) });
   } catch { send(res, 500, { error: 'server', message: 'Server xatosi' }); }
