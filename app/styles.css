@@ -920,3 +920,10 @@ label.cam{cursor:pointer}
 .av-view{display:flex;flex-direction:column;align-items:center;gap:12px;padding-top:30px}
 .av-view img{width:min(100%,420px);aspect-ratio:1;object-fit:cover;border-radius:24px;display:block}
 .av-view b{font-family:var(--head);font-size:18px}
+
+/* ↩ Chapga surib javob berish */
+#msgs .m{touch-action:pan-y}
+#msgs .m.sw-on{will-change:transform}
+#msgs .m.sw-on::before{content:"↩";position:absolute;right:-38px;top:50%;width:30px;height:30px;border-radius:50%;background:var(--soft);color:var(--ink);display:flex;align-items:center;justify-content:center;font-weight:800;opacity:var(--sw,0);transform:translateY(-50%) scale(calc(.6 + var(--sw,0) * .4));transition:background .15s}
+#msgs .m.sw-ok::before{background:var(--acc);color:#fff}
+@media (hover:hover){#msgs .m.sw-on{user-select:none;cursor:grabbing}}

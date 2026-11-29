@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.29.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.29.3'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -1792,20 +1792,29 @@ function sheet(html) {
 const closeSheet = () => { $('#modal-root').innerHTML = ''; };
 document.addEventListener('keydown', e => { if (e.key !== 'Escape' || document.querySelector('.consent')) return; if ($('#modal-root').innerHTML) closeSheet(); else if (document.getElementById('mctx')) ctxClose(); else closeCompose(); });
 document.addEventListener('input', e => { if (e.target.id === 'ep-t') { const n = $('#ep-n'); if (n) n.textContent = e.target.value.length + ' / ' + LIMIT.post; } if (e.target.id === 'pb') { const v = e.target.value, bp = bioProblem(v.trim()); $('#pb-n').textContent = v.length + '/' + (me().star ? 200 : 100); $('#pb-h').textContent = bp ? '❌ ' + bp : ''; } if (e.target.id === 'lp' || e.target.id === 'lu') { $('#lp') && $('#lp').classList.remove('inp-bad'); } });
-// Xabarni chapga sursangiz javob berish (Telegram'dagidek)
+// Xabarni chapga sursangiz javob berish (Telegram'dagidek) — barmoq, sichqoncha va qalam bilan ham ishlaydi
 (() => {
-  let el = null, sx = 0, sy = 0, dx = 0, lock = null;
-  document.addEventListener('touchstart', e => { const m = e.target.closest('.m[data-msg]'); if (!m || !CH.cid || e.touches.length > 1 || String(m.dataset.msg).startsWith('tmp') || e.target.closest('.xo-board,.mimg')) return; el = m; sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; lock = null; }, { passive: true });
-  document.addEventListener('touchmove', e => {
-    if (!el) return; const x = e.touches[0].clientX - sx, y = e.touches[0].clientY - sy;
-    if (lock == null && Math.abs(x) + Math.abs(y) > 10) lock = Math.abs(x) > Math.abs(y) * 1.3 && x < 0 ? 'x' : 'y';
-    if (lock !== 'x') return; dx = Math.max(-80, Math.min(0, x)); el.style.transform = `translateX(${dx}px)`; el.classList.toggle('sw-ok', dx < -55);
+  let el = null, sx = 0, sy = 0, dx = 0, lock = null, pid = null;
+  document.addEventListener('pointerdown', e => {
+    if (e.button > 0) return; const m = e.target.closest('#msgs .m[data-msg]');
+    if (!m || !CH.cid || String(m.dataset.msg).startsWith('tmp') || m.classList.contains('schedm') || e.target.closest('.xo-board, .mimg, button, a, input, textarea, .popt, .game-card')) return;
+    el = m; sx = e.clientX; sy = e.clientY; dx = 0; lock = null; pid = e.pointerId;
   }, { passive: true });
-  document.addEventListener('touchend', () => {
-    if (!el) return; const m = el, ok = dx < -55; el = null; m.style.transition = 'transform .2s ease'; m.style.transform = ''; setTimeout(() => { m.style.transition = ''; m.classList.remove('sw-ok'); }, 220);
-    if (ok) { navigator.vibrate && navigator.vibrate(10); CH.reply = m.dataset.msg; CH.edit = null; render(); }
-  });
+  document.addEventListener('pointermove', e => {
+    if (!el || e.pointerId !== pid) return; const x = e.clientX - sx, y = e.clientY - sy;
+    if (lock == null && Math.abs(x) + Math.abs(y) > 10) { lock = Math.abs(x) > Math.abs(y) * 1.2 && x < 0 ? 'x' : 'y'; if (lock === 'x') { el.classList.add('sw-on'); try { getSelection().removeAllRanges(); } catch (err) {} } }
+    if (lock !== 'x') return;
+    dx = Math.max(-90, Math.min(0, x)); el.style.transform = `translateX(${dx}px)`; el.style.setProperty('--sw', Math.min(1, -dx / 60).toFixed(2));
+    const was = el.classList.contains('sw-ok'), ok = dx < -60; el.classList.toggle('sw-ok', ok); if (ok && !was) navigator.vibrate && navigator.vibrate(8);
+  }, { passive: true });
+  const end = e => {
+    if (!el || (e && e.pointerId !== pid)) return; const m = el, ok = lock === 'x' && dx < -60; el = null; pid = null;
+    if (lock === 'x') { SW_AT = Date.now(); m.style.transition = 'transform .22s cubic-bezier(.2,.9,.3,1.2)'; m.style.transform = ''; setTimeout(() => { m.style.transition = ''; m.classList.remove('sw-ok', 'sw-on'); m.style.removeProperty('--sw'); }, 240); }
+    if (ok) { CH.reply = m.dataset.msg; CH.edit = null; render(); setTimeout(() => { const t = $('#msg-in'); t && t.focus({ preventScroll: true }); }, 30); }
+  };
+  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
 })();
+let SW_AT = 0;
 // Xabarni ikki marta bossangiz ❤️ reaksiya qo'yiladi (Telegram'dagidek)
 document.addEventListener('dblclick', e => {
   const mEl = e.target.closest('.m[data-msg]'); if (!mEl || e.target.closest('button,a,input') || !CH.cid || String(mEl.dataset.msg).startsWith('tmp')) return;
@@ -1815,6 +1824,7 @@ document.addEventListener('dblclick', e => {
 
 /* ---------------- actions ---------------- */
 document.addEventListener('click', async e => {
+  if (Date.now() - SW_AT < 350 && e.target.closest('#msgs')) return;
   // bosib turishdan keyin barmoq qo'yib yuborilganda keladigan "click" yangi ochilgan menyuni yopib qo'ymasin
   if (Date.now() - LP_FIRED < 600 && e.target.closest('.scrim, #mctx-dim') && !e.target.closest('.sheet, #mctx')) return;
   if (document.getElementById('mctx')) { if (Date.now() - LP_FIRED < 600 && !e.target.closest('#mctx')) return; if (e.target.closest('#mctx, #mctx-dim')) setTimeout(ctxClose); }
