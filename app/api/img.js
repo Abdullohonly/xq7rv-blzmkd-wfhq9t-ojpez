@@ -3,7 +3,7 @@ import { sql, currentUser, isOwnerEmail, isAdminEmail, hasAdminPass, send } from
 // GET /api/img?m=ID — chatdagi rasm (faqat shu chat a'zolari ko'radi)
 const TYPES = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 const R2_HOST = (() => { try { return new URL(process.env.R2_PUBLIC_URL || '').hostname; } catch { return ''; } })();
-const ALLOWED = u => { try { const x = new URL(u), h = x.hostname; return x.protocol === 'https:' && !x.port && ((R2_HOST && h === R2_HOST) || h.endsWith('.googleusercontent.com')); } catch { return false; } };
+const ALLOWED = u => { try { const x = new URL(u), h = x.hostname; return x.protocol === 'https:' && !x.port && ((R2_HOST && h === R2_HOST) || h === 'img.lahzam.uz' || /^pub-[a-z0-9]+\.r2\.dev$/.test(h) || h.endsWith('.googleusercontent.com')); } catch { return false; } };
 async function out(res, dataUrl, cache) {
   // R2 / Google havolasi: serverda olib, o'z domenimizdan beramiz (CDN keshlaydi)
   if (/^https:\/\//.test(dataUrl || '')) {

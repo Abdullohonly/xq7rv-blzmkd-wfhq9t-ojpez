@@ -46,6 +46,8 @@ async function dailyJobs(db, day, lvState) {
 // Rasmlar bu yerga kirmaydi (og'ir): ular /api/img orqali alohida, keshlanib yuklanadi
 const ms = t => new Date(t).getTime();
 // Rasmlar doim o'z domenimiz orqali (r2.dev ba'zi tarmoqlarda sekin/bloklangan bo'lishi mumkin)
+// 🖼 R2 rasmlari o'z domenimiz img.lahzam.uz orqali (Cloudflare CDN, r2.dev cheklovlarisiz)
+const PUB = u => u ? u.replace(/^https:\/\/pub-[a-z0-9]+\.r2\.dev\//, 'https://img.lahzam.uz/') : u;
 const photoUrl = (id, hash) => hash ? `/api/img?u=${id}&v=${hash}` : null;
 
 export default async function handler(req, res) {
@@ -95,7 +97,7 @@ export default async function handler(req, res) {
     }
     await dailyJobs(db, lvD, lvState).catch(() => {});
     const H = x => createHash('sha1').update(String(x)).digest('base64url').slice(0, 8);
-    const SALT = 'r2a'; // o'zgartirilsa — hamma telefon bo'limlarni qaytadan oladi
+    const SALT = 'img1'; // o'zgartirilsa — hamma telefon bo'limlarni qaytadan oladi
     const F = { u: H(fpRow.u + admin + SALT), p: H(fpRow.p + admin + fpRow.day + SALT), c: H(fpRow.c + fpRow.u + admin + SALT), n: H(fpRow.n), d: H(fpRow.d + fpRow.day), l: H(fpRow.l + ':' + lvState + fpRow.day), s: H(fpRow.s) };
     const KEYS = Object.keys(F), fs = KEYS.map(k => F[k]).join('.'), fp = H(fs);
     const cs = String((req.query && req.query.s) || '').split('.'), cl = cs.length === KEYS.length ? Object.fromEntries(KEYS.map((k, i) => [k, cs[i]])) : null;
@@ -207,14 +209,14 @@ export default async function handler(req, res) {
       const mine = lvRows.some(r => Number(r.user_id) === uid);
       const lk = {}; if ((mine || admin) && lvRows.length) (await db`select post_id, user_id from lv_likes where post_id = any(${lvRows.map(r => Number(r.id))}::bigint[])`).forEach(x => (lk[x.post_id] = lk[x.post_id] || []).push(Number(x.user_id)));
       lv = { at: lvT, win: LV_WIN, mine, n: lvRows.length,
-        posts: mine || admin ? lvRows.map(r => ({ id: 'v' + r.id, uid: Number(r.user_id), img: r.img, cap: r.caption || undefined, late: r.late_min || undefined, t: ms(r.created_at), likes: lk[r.id] || [] })) : undefined };
+        posts: mine || admin ? lvRows.map(r => ({ id: 'v' + r.id, uid: Number(r.user_id), img: PUB(r.img), cap: r.caption || undefined, late: r.late_min || undefined, t: ms(r.created_at), likes: lk[r.id] || [] })) : undefined };
     }
     const payload = {
       lv: need('l') ? (lv || null) : undefined,
       me: Number(me.id), admin, maint: fpRow.maint || undefined, fs,
       users: !need('u') ? undefined : users.filter(u => !u.is_blocked || admin || Number(u.id) === uid).map(u => ({
         id: Number(u.id), u: u.username, name: u.name, bio: u.bio, color: u.color, system: u.is_system || undefined,
-        blocked: u.is_blocked || undefined, joined: ms(u.created_at), photo: u.purl || photoUrl(u.id, u.ph), // R2/Google rasmi — to'g'ridan-to'g'ri (server orqali emas: tezroq, CPU sarflanmaydi)
+        blocked: u.is_blocked || undefined, joined: ms(u.created_at), photo: PUB(u.purl) || photoUrl(u.id, u.ph), // R2/Google rasmi — to'g'ridan-to'g'ri (server orqali emas: tezroq, CPU sarflanmaydi)
         owner: u.is_owner || undefined,
         star: u.is_star || undefined, starColor: u.is_star ? (u.star_color || 'tilla') : undefined, cover: u.is_star && u.cover ? u.cover : undefined, pin: u.is_star && u.pinned_post ? 'p' + u.pinned_post : undefined,
         // ⭐ Ko'rinmas rejim: onlayn holat va oxirgi ko'rilgan vaqt boshqalarga ko'rinmaydi
@@ -225,7 +227,7 @@ export default async function handler(req, res) {
       follows: !need('u') ? undefined : follows.map(f => [Number(f.follower_id), Number(f.followee_id)]),
       posts: !need('p') ? undefined : posts.map(p => { const P = p.poll ? (typeof p.poll === 'string' ? JSON.parse(p.poll) : p.poll) : null; return {
         id: 'p' + p.id, uid: Number(p.user_id), text: p.body, t: ms(p.created_at), edited: p.edited || undefined, lahza: p.is_lahza || undefined, hidden: p.is_hidden || undefined,
-        img: p.img_url == null ? undefined : p.img_url || `/api/img?p=${p.id}`,
+        img: p.img_url == null ? undefined : PUB(p.img_url) || `/api/img?p=${p.id}`,
         likes: likeMap[p.id] || [], views: p.views, seen: p.seen, replies: repMap[p.id] || [],
         reports: admin ? p.reports : undefined, reported: reported.has(Number(p.id)) || undefined,
         poll: P ? { q: P.q, opts: P.opts.map((t, i) => ({ t, v: pvotes.filter(v => v.post_id == p.id && v.opt === i).map(v => Number(v.user_id)) })) } : undefined,
@@ -237,7 +239,7 @@ export default async function handler(req, res) {
         const read = {};
         if (isMember) ms2.filter(m => m.status === 'member' && (Number(m.user_id) === uid || !hideRead.has(Number(m.user_id)))).forEach(m => { read[m.user_id] = ms(m.last_read); });
         return {
-          id: 'c' + c.id, type: c.kind, name: c.name, desc: c.description, photo: c.purl || (c.ph ? `/api/img?gp=${c.id}&v=${c.ph}` : undefined), cat: c.category, access: c.access, color: c.color,
+          id: 'c' + c.id, type: c.kind, name: c.name, desc: c.description, photo: PUB(c.purl) || (c.ph ? `/api/img?gp=${c.id}&v=${c.ph}` : undefined), cat: c.category, access: c.access, color: c.color,
           admin: c.admin_id == null ? null : Number(c.admin_id),
           members: ms2.filter(m => m.status === 'member').map(m => Number(m.user_id)),
           banned: isMember && Number(c.admin_id) === uid ? ms2.filter(m => m.status === 'banned').map(m => Number(m.user_id)) : undefined,
