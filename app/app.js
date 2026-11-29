@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.32.3'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.32.4'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -92,7 +92,7 @@ async function sync(force) {
   const upd = { me: r.me };
   if ('users' in r) upd.users = r.users; if ('follows' in r) upd.follows = r.follows; if ('stars' in r) upd.stars = r.stars || {};
   if ('posts' in r) upd.posts = r.posts; if ('daily' in r) upd.daily = r.daily || []; if ('dq' in r) upd.dq = r.dq || null;
-  if ('lv' in r) upd.lv = r.lv || null; if ('chats' in r) { const old = new Map((DB.chats || []).map(c => [c.id, c])); r.chats.forEach(c => { if (!('msgs' in c) || c.msgs === undefined) { const o = old.get(c.id); c.msgs = o ? o.msgs : []; } }); upd.chats = r.chats; } // xabarlar o'zgarmagan bo'lsa server yubormaydi — eskisi qoladi if ('notifs' in r) upd.notifs = r.notifs.map(n => ({ ...n, to: r.me }));
+  if ('lv' in r) upd.lv = r.lv || null; if ('chats' in r) { const old = new Map((DB.chats || []).map(c => [c.id, c])); GONE.forEach((t, k) => { if (Date.now() - t > 120000) GONE.delete(k); }); r.chats.forEach(c => { if (!('msgs' in c) || c.msgs === undefined) { const o = old.get(c.id); c.msgs = o ? o.msgs : []; } if (GONE.size && c.msgs) c.msgs = c.msgs.filter(m => !GONE.has(m.id)); }); upd.chats = r.chats; } // xabarlar o'zgarmagan bo'lsa server yubormaydi — eskisi qoladi if ('notifs' in r) upd.notifs = r.notifs.map(n => ({ ...n, to: r.me }));
   if (Object.keys(upd).length === 1 && DB.me === r.me && !force) return;
   Object.assign(DB, upd);
   if (isAdminSession() && ADM.checked && r.admin !== ADM.verified) ADM.verified = r.admin;
@@ -160,6 +160,7 @@ function morphMsgs(box, html) {
   }
   for (let j = nw.length; j < old.length; j++) old[j].remove();
 }
+const GONE = new Map(); // 🗑 o'chirilgan xabarlar: eski (yo'lda qolgan) sync javobi ularni qaytarib qo'ymasin
 function softRender() {
   const name = route()[0];
   if (name === 'chat') {
@@ -821,7 +822,7 @@ function giftOwnSheet(uid, id) {
     <div class="card" style="margin:14px 0 0;padding:2px 16px">
       ${row('Egasi', owner ? `<a href="/@${esc(owner.u)}" data-link>@${esc(owner.u)}</a>` : '—')}
       ${row('Sovg‘a qildi', x.giver ? `<a href="/@${esc(x.giver)}" data-link>@${esc(x.giver)}</a>` : 'Lahzam do‘koni')}
-      ${row('Jo‘natildi', `<span class="g-dots">${dots}</span> ${x.sends} / ${GIFT_SENDS}`)}
+      ${mine ? row('Jo‘natildi', `<span class="g-dots">${dots}</span> ${x.sends} / ${GIFT_SENDS}`) : ''}
       ${row('Sana', uzDate(x.t, true))}</div>
     ${mine ? (left > 0 ? `<button class="btn acc full" style="margin-top:14px;height:52px" data-act="giftsendask" data-id="${x.id}">Do‘stga jo‘natish · ${left} ta qoldi</button>` : '<p class="muted" style="margin:14px 0 0;text-align:center">🔒 3 marta jo‘natilgan: sovg‘a sizda umrbod qoladi</p>') : `<button class="btn ghost full" style="margin-top:14px" data-act="giftshop" data-id="${x.k}">🎁 Menga ham shunday sovg‘a</button>`}</div>`);
 }
@@ -2382,7 +2383,7 @@ document.addEventListener('click', async e => {
       const c = DB.chats.find(x => x.id === el.dataset.c); if (!c) break;
       const m = c.msgs.find(x => x.id === el.dataset.m); if (!m || !canDelMsg(c, m)) break;
       if (!confirmInline(el, 'O‘chirilsinmi? ✓')) break;
-      c.msgs = c.msgs.filter(x => x.id !== m.id); if (c.pin === m.id) c.pin = null; closeSheet(); render(); if (!m.tmp) server({ t: 'delmsg', msg: m.id }, 'Xabar o‘chirildi'); break;
+      GONE.set(m.id, Date.now()); c.msgs = c.msgs.filter(x => x.id !== m.id); if (c.pin === m.id) c.pin = null; closeSheet(); render(); if (!m.tmp) server({ t: 'delmsg', msg: m.id }, 'Xabar o‘chirildi'); break;
     }
     case 'stab': SEARCH_TAB = el.dataset.v; render(); break;
     case 'fs': DB.fs = el.dataset.v; render(); break;
