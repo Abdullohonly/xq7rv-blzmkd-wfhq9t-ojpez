@@ -271,3 +271,6 @@ alter table lv_posts add column if not exists retaken boolean not null default f
 -- 😍 v1.33.0: Lahzam+ — bitta xabarga 3 tagacha reaksiya
 alter table reactions drop constraint if exists reactions_pkey;
 alter table reactions add primary key (message_id, user_id, emoji);
+
+-- 🔒 v1.37.0: Lahzam+ — faqat Google bilan kirish
+alter table users add column if not exists google_only boolean not null default false;

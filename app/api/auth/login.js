@@ -11,7 +11,7 @@ export default async function handler(req, res) {
     const ip = clientIp(req);
     if (!(await rateLimit('login:ip:' + ip, 20, 900)) || !(await rateLimit('login:u:' + un, 8, 900))) return tooMany(res);
     const [u] = await sql()`select * from users where username = ${un} and not is_system`;
-    if (u && !u.password_hash) return send(res, 400, { error: 'google_only', message: 'Bu akkauntga faqat Google orqali kiriladi' });
+    if (u && (!u.password_hash || u.google_only)) return send(res, 400, { error: 'google_only', message: 'Bu akkauntga faqat Google orqali kiriladi' });
     const good = await checkPassword(pw, u && u.password_hash);
     if (!u || !good) return fail();
     await clearLimit('login:u:' + un);

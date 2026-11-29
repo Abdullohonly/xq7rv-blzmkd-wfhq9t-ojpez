@@ -1041,3 +1041,14 @@ label.cam{cursor:pointer}
 .upd-pr-go{background:var(--acc);color:#fff;font-weight:700;font-size:14px;padding:10px 14px;border-radius:999px;flex:none}
 @keyframes updIn{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
 .upd-pr-in b,.upd-pr-s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 📱 iPhone (o'rnatilgan ilova): tepa qism soat/batareya ostida qolmasin */
+.top{padding-top:calc(16px + env(safe-area-inset-top))}
+@media (max-width:380px){.top{padding-top:calc(14px + env(safe-area-inset-top))}}
+.chat-top{padding-top:calc(14px + env(safe-area-inset-top))}
+.phead{height:calc(150px + env(safe-area-inset-top));padding-top:calc(16px + env(safe-area-inset-top))}
+.phead.has-g{height:calc(196px + env(safe-area-inset-top))}
+.g-cover{top:env(safe-area-inset-top)}
+.center .top,.is-desk .top{padding-top:16px}
+.or-line{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:13px}.or-line::before,.or-line::after{content:'';flex:1;height:1px;background:var(--line)}
+img.img-fb{object-fit:contain!important;background:var(--soft);padding:12%;box-sizing:border-box;opacity:.85}
+.av img.img-fb,.g-cv img.img-fb,.g-mini img.img-fb{padding:0;background:none}

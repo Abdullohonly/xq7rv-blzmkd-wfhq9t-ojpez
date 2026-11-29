@@ -1,5 +1,5 @@
 import { clean } from '../_clean.js';
-import { isStar, STAR_COLORS, COVER_RE, checkUsername, sql, currentUser, publicUser, clearSession, send, sameOrigin, rateLimit, tooMany, readCookie, ACC_COOKIE, sessCookie, userFromToken } from '../_lib.js';
+import { isStar, isOwnerEmail, checkPassword, hashPassword, STAR_COLORS, COVER_RE, checkUsername, sql, currentUser, publicUser, clearSession, send, sameOrigin, rateLimit, tooMany, readCookie, ACC_COOKIE, sessCookie, userFromToken } from '../_lib.js';
 import { r2PutDataUrl } from '../_r2.js';
 // Bio cheklovlari: qisqa, havolasiz, telefon raqamsiz, spamsiz
 function bioProblem(v, max = 100, plus = false) {
@@ -35,6 +35,22 @@ export default async function handler(req, res) {
         const keep = cur && Number(cur.id) !== Number(alt.id) ? curTok : '';
         res.setHeader('Set-Cookie', [sessCookie('lz_s', altTok), sessCookie(ACC_COOKIE, keep), 'lz_a=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0']);
         return send(res, 200, { user: publicUser(alt), alt: keep ? mini(cur) : null });
+      }
+      if (op === 'passwd') { // 🔑 parolni almashtirish (eski parol bilan tasdiqlanadi)
+        if (!cur) return send(res, 401, { error: 'auth' });
+        if (isOwnerEmail(cur.email)) return send(res, 400, { error: 'owner', message: 'Ega akkauntiga faqat Google orqali kiriladi' });
+        const b = req.body || {}, nw = String(b.new || ''), old = String(b.old || '');
+        if (nw.length < 6 || nw.length > 100) return send(res, 400, { error: 'pw', message: 'Yangi parol kamida 6 belgi bo‘lsin' });
+        if (cur.password_hash && !(await checkPassword(old, cur.password_hash))) return send(res, 400, { error: 'old', message: 'Hozirgi parol noto‘g‘ri' });
+        await sql()`update users set password_hash = ${await hashPassword(nw)} where id = ${cur.id}`;
+        return send(res, 200, { ok: true });
+      }
+      if (op === 'gonly') { // 🔒 ✦ Lahzam+: faqat Google (Gmail) bilan kirish — username/parol bilan kirib bo'lmaydi
+        if (!cur) return send(res, 401, { error: 'auth' });
+        const on = !!(req.body || {}).on;
+        if (on && !isStar(cur)) return send(res, 403, { error: 'star', message: 'Bu himoya ✦ Lahzam+ a’zolari uchun' });
+        const [r] = await sql()`update users set google_only = ${on} where id = ${cur.id} returning *`;
+        return send(res, 200, { ok: true, user: publicUser(r) });
       }
       if (op === 'forget') { res.setHeader('Set-Cookie', sessCookie(ACC_COOKIE, '')); return send(res, 200, { ok: true }); }
       return send(res, 400, { error: 'op' });

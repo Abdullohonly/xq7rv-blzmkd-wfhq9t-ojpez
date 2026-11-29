@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.36.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.37.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -161,6 +161,8 @@ function morphMsgs(box, html) {
   for (let j = nw.length; j < old.length; j++) old[j].remove();
 }
 let RX_HINT = 0;
+// 🖼 Rasm ochilmasa (internet, o'chirilgan fayl): o'rniga Lahzam logotipi
+document.addEventListener('error', e => { const im = e.target; if (!im || im.tagName !== 'IMG' || im.dataset.fb) return; im.dataset.fb = '1'; im.classList.add('img-fb'); im.removeAttribute('srcset'); im.src = '/icon.svg'; }, true);
 const GONE = new Map(); // 🗑 o'chirilgan xabarlar: eski (yo'lda qolgan) sync javobi ularni qaytarib qo'ymasin
 function softRender() {
   const name = route()[0];
@@ -721,6 +723,7 @@ function starPage() {
       ${perk('🚀', 'Boost', 'Postingizni kuniga bir marta 1 soat Ochiq maydon tepasiga chiqaring', 'boost')}
       ${perk('🖼', '2 ta rasm', 'Bitta postga ikkita rasm', 'post')}
       ${perk('😍', '3 ta reaksiya', 'Bitta xabarga 3 tagacha reaksiya qo‘ying')}
+      ${perk('🔒', 'Faqat Gmail bilan kirish', 'Parol bilan kirishni o‘chirib, akkauntni qo‘shimcha himoyalang', 'gonly')}
       ${perk('⏳', 'Yo‘qoladigan xabarlar', 'Shaxsiy chatda xabarlar 24 soatdan keyin o‘chadi', 'vanish')}
       ${perk('🔁', 'Lahzani qayta olish', 'Lahza vaqtida suratni bir marta qayta olasiz', 'lv')}
       ${perk('🔗', 'Bio’da havola', 'Telegram kanal, Instagram yoki saytingiz havolasi profilingizda bosiladigan bo‘ladi', 'bio')}
@@ -1230,7 +1233,7 @@ function auth() {
   const s = AUTH.step;
   let adding = null; try { adding = sessionStorage.getItem('lz_adding'); } catch (e) {}
   const shell = inner => `<div class="shell" style="padding:0 0 40px">
-    <div style="background:var(--acc);color:#fff;padding:40px 22px 60px;border-radius:0 0 36px 36px">
+    <div style="background:var(--acc);color:#fff;padding:calc(40px + env(safe-area-inset-top)) 22px 60px;border-radius:0 0 36px 36px">
       <div class="row" style="gap:10px">${I.logo('#fff', '#121212', 40)}<b style="font-family:var(--brand);font-size:30px;letter-spacing:-.045em">lahzam</b></div>
       <h1 class="title-h" style="font-size:30px;margin-top:26px">Lahza hammamizni<br>birlashtiradi</h1>
       <p style="margin:8px 0 0;font-weight:600">Fikrlar, guruhlar va shaxsiy suhbatlar bir joyda.</p>
@@ -1239,11 +1242,17 @@ function auth() {
     <div class="card stack" style="margin:-30px 12px 0;gap:14px;padding:20px">${adding ? `<div class="acc-adding"><span>👤 Ikkinchi akkaunt qo‘shilmoqda. <b>@${esc(adding)}</b> saqlanib turibdi.</span><button type="button" class="link-btn" data-act="accback">Bekor qilish</button></div>` : ''}${inner}</div>
     <a class="about-btn" href="https://lahzam.uz" target="_blank" rel="noopener">✦ Loyiha bilan tanishish <span aria-hidden="true">→</span></a></div>`;
   if (s === 'start') return shell(`
+    <h2 style="font-family:var(--head);font-size:20px;margin:0">Kirish</h2>
+    <form class="stack" data-form="login" style="gap:10px">
+      <div class="field"><label for="lu">Username</label><input class="inp" id="lu" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="@username"></div>
+      <div class="field"><label for="lp">Parol</label><input class="inp" id="lp" type="password" required autocomplete="current-password"></div>
+      <div class="hint bad" id="li-hint"></div>
+      <button class="btn acc full">Kirish</button>
+    </form>
+    <div class="or-line"><span>yoki</span></div>
     <label class="agree"><input type="checkbox" id="agree" ${AUTH.agree ? 'checked' : ''}><span>Men <b>13 yoshdan kattaman</b> va Lahzamning <a href="/shartlar" data-link>Foydalanish shartlari</a>, <a href="/maxfiylik" data-link>Maxfiylik siyosati</a> hamda <a href="/qoidalar" data-link>Jamiyat qoidalari</a>ga roziman</span></label>
     <div class="gwrap${AUTH.agree ? '' : ' locked'}"><button type="button" class="gfake" data-act="gfake"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span>Google bilan davom etish</span></button><div id="gbtn" class="greal"></div><button type="button" class="glock" data-act="glock" aria-label="Avval rozilik belgisini qo‘ying"></button></div>
-    <div class="row muted" style="justify-content:center">yoki</div>
-    <button class="btn ghost full" data-act="auth-login">Akkauntim bor: username va parol</button>
-    <p class="muted" style="margin:0;text-align:center;font-size:13px">Belgini qo‘ymaguningizcha akkaunt ochib bo‘lmaydi.</p>`);
+    <p class="muted" style="margin:0;text-align:center;font-size:13px">Yangi akkaunt Google bilan ochiladi: avval belgini qo‘ying.</p>`);
   if (s === 'username') return shell(`
     <h2 style="font-family:var(--head);font-size:20px;margin:0">Username tanlang</h2>
     <p class="muted" style="margin:0">${esc(AUTH.email)} ✅ Google tasdiqladi. Username: 3–15 belgi, harf bilan boshlanadi, kichik harf, raqam, ko‘pi bilan 2 ta nuqta yoki pastki chiziq.</p>
@@ -1829,6 +1838,8 @@ function settings() {
       ${row('📧 Gmail', esc(S.email || '—'), '<span class="tag green">Google ✓</span>')}
       ${row('🏅 Raqamingiz', `Lahzamdagi #${realUsers().findIndex(x => x.id === u.id) + 1}-foydalanuvchi`, u.owner ? OWNER_PILL : isFounder(u) ? '<span class="founder" title="Lahzamning birinchi 50 a’zosidan biri">OG</span>' : '')}
       ${row('📅 Qo‘shilgan sana', uzDate(u.joined, true), '')}
+      ${isOwnerSession() ? '' : `<button class="li set-row" id="set-pw" style="width:100%;text-align:left" data-act="pwchange"><span style="flex:1"><b>🔑 ${S.hasPassword ? 'Parolni almashtirish' : 'Parol qo‘yish'}</b><span class="muted" style="display:block">Username va parol bilan kirish uchun</span></span>›</button>
+      <div class="li set-row" id="set-gonly"><span style="flex:1;min-width:0"><b>🔒 Faqat Gmail bilan kirish ${u.star ? '' : '<span class="tag" style="margin-left:4px">✦ Lahzam+</span>'}</b><span class="muted" style="display:block">Yoqilsa, akkauntga username va parol bilan kirib bo‘lmaydi — faqat Google orqali. Parolingiz o‘g‘irlansa ham xavfsiz</span></span><button class="switch${S.googleOnly ? ' on' : ''}" data-act="gonly" role="switch" aria-checked="${!!S.googleOnly}" aria-label="Faqat Gmail bilan kirish"><i></i></button></div>`}
       ${isOwnerSession() ? '' : `<button class="li set-row" style="width:100%;text-align:left" data-act="delme"><span style="flex:1"><b style="color:var(--danger,#E8423A)">🗑 Akkauntni o‘chirish</b><span class="muted" style="display:block">Hamma ma’lumotlaringiz butunlay o‘chadi</span></span>›</button>`}
     </div>
 
@@ -2530,7 +2541,7 @@ document.addEventListener('click', async e => {
     case 'acc': { if (!u.star) break; try { localStorage.setItem('lz_acc', el.dataset.v); } catch (e) {} const y = scrollY; render(); scrollTo(0, y); break; }
     case 'cbg': { if (!u.star) break; try { localStorage.setItem('lz_cbg', el.dataset.v); } catch (e) {} const y = scrollY; render(); scrollTo(0, y); break; }
     case 'plusgo': { const to = el.dataset.to, me1 = me();
-      const T = { gifts: ['/sovgalar', '.g-banner.plus'], acc: ['/sozlamalar', '#set-acc'], cbg: ['/sozlamalar', '#set-cbg'], nametag: ['/sozlamalar', '#set-nametag'], cover: ['/sozlamalar', '#set-cover'], hide: ['/sozlamalar', '#set-hide'], chun: ['/sozlamalar', '#set-chun'], stats: ['/sozlamalar', '#set-stats'],
+      const T = { gifts: ['/sovgalar', '.g-banner.plus'], acc: ['/sozlamalar', '#set-acc'], cbg: ['/sozlamalar', '#set-cbg'], nametag: ['/sozlamalar', '#set-nametag'], cover: ['/sozlamalar', '#set-cover'], gonly: ['/sozlamalar', '#set-gonly'], hide: ['/sozlamalar', '#set-hide'], chun: ['/sozlamalar', '#set-chun'], stats: ['/sozlamalar', '#set-stats'],
         post: ['/', '.home-new', '✍️ Post yozing: 1500 belgi va 2 ta rasm'], lahza: ['/', '.lz-ring, .lv-card', '⏳ Kuniga 8 tagacha Lahza'], lv: ['/', '.lv-card', '🔁 Lahza vaqtida “Qayta olish” tugmasi chiqadi'], boost: ['/', '.card[data-post] [data-act="postmenu"]', '🚀 Postingizning ⋯ menyusida “Boost”'],
         stk: ['/shaxsiy', '.dock [href="/shaxsiy"], .side [href="/shaxsiy"]', '😎 Chatda 🎨 tugmasini bosing: pastda Lahzam+ stikerlari'], vanish: ['/shaxsiy', '.dock [href="/shaxsiy"], .side [href="/shaxsiy"]', '⏳ Shaxsiy chatni oching: tepadagi ⏳ tugmasi'],
         bio: ['/@' + me1.u, '[data-act="editprofile"], .pmain p', '🔗 Profilni tahrirlab bio’ga havola yozing'], acc2: ['/', '.dock .dk-me, .side-me', '👥 Profil tugmasini bosib turing (kompyuterda o‘ng tugma)'] }[to];
@@ -2542,6 +2553,8 @@ document.addEventListener('click', async e => {
     case 'bdwish': { const x = user(+id); if (!x) break; const ex = DB.chats.find(c => c.type === 'dm' && c.members.includes(u.id) && c.members.includes(x.id) && c.members.length === 2); if (ex) go('/c/' + ex.id); else go('/@' + x.u); setTimeout(() => { const i = $('#msg-in'); if (i && !i.value) { i.value = `🎂 Tug‘ilgan kuningiz muborak, ${String(x.name || x.u).split(' ')[0]}! Alloh umringizni barakali qilsin 🤲`; i.focus(); } else if (!ex) toast('Profilidan “Xabar yozish” orqali tabriklang 🎉'); }, 400); break; }
     case 'updnow': { const pr = document.getElementById('upd-pr'); if (pr) pr.remove(); buildReload = false; updScreen(); break; }
     case 'updlater': { try { sessionStorage.setItem('lz_upd_later', String(Date.now())); } catch (e) {} const pr = document.getElementById('upd-pr'); if (pr) pr.remove(); break; }
+    case 'pwchange': { const has = SESSION && SESSION.hasPassword; sheet(`<h2>🔑 ${has ? 'Parolni almashtirish' : 'Parol qo‘yish'}</h2><form class="stack" data-form="pwchange" style="gap:10px">${has ? '<div class="field"><label for="pw-old">Hozirgi parol</label><input class="inp" id="pw-old" type="password" required autocomplete="current-password"></div>' : ''}<div class="field"><label for="pw-new">Yangi parol</label><input class="inp" id="pw-new" type="password" required minlength="6" autocomplete="new-password"></div><div class="field"><label for="pw-new2">Yangi parol (yana bir marta)</label><input class="inp" id="pw-new2" type="password" required minlength="6" autocomplete="new-password"></div><div class="hint bad" id="pw-hint2"></div><button class="btn acc full">Saqlash</button></form>`); break; }
+    case 'gonly': { if (!u.star && !(SESSION && SESSION.googleOnly)) { go('/plus'); toast('Bu himoya ✦ Lahzam+ a’zolari uchun'); break; } const on = !(SESSION && SESSION.googleOnly); if (on && !confirm('Endi bu akkauntga faqat Google (Gmail) orqali kiriladi. Username va parol bilan kirish o‘chadi. Davom etamizmi?')) break; const r = await api('auth/me', { method: 'POST', body: { op: 'gonly', on } }); if (r.user) { SESSION = r.user; DB.sess = SESSION; toast(on ? '🔒 Endi faqat Gmail bilan kiriladi' : 'Username va parol bilan kirish yana yoqildi'); const y = scrollY; render(); scrollTo(0, y); } else toast(r.message || 'Bajarilmadi', true); break; }
     case 'giftshop': { if (!GSHOP) loadShop(); giftShopSheet(id, el.dataset.m); break; }
     case 'giftown': { giftOwnSheet(+el.dataset.u, id); break; }
     case 'giftsendask': { sheet(`<h2>🎁 Do‘stga jo‘natish</h2><form class="stack" data-form="giftsend" data-id="${id}" style="gap:10px"><div class="field"><label for="gs-to">Do‘stingizning username’i</label><input class="inp" id="gs-to" required maxlength="30" placeholder="@username" autocomplete="off"></div><p class="muted" style="margin:0;font-size:13px">Jo‘natilgan sovg‘ani qaytarib bo‘lmaydi. 3-jo‘natishdan keyin sovg‘a oxirgi egasida umrbod qoladi.</p><button class="btn acc full">Jo‘natish</button></form>`); setTimeout(() => { const i = $('#gs-to'); if (i) i.focus(); }, 50); break; }
@@ -2571,6 +2584,13 @@ function loadQR(url) {
 document.addEventListener('submit', async e => {
   const f = e.target.closest('[data-form]'); if (!f) return; e.preventDefault();
   const kind = f.dataset.form, u = me();
+  if (kind === 'pwchange') {
+    const o = $('#pw-old'), n1 = $('#pw-new').value, n2 = $('#pw-new2').value, h = $('#pw-hint2');
+    if (n1.length < 6) { h.textContent = 'Kamida 6 belgi'; return; } if (n1 !== n2) { h.textContent = 'Ikkala parol bir xil emas'; return; }
+    const r = await api('auth/me', { method: 'POST', body: { op: 'passwd', old: o ? o.value : '', new: n1 } });
+    if (!r.ok) { h.textContent = r.message || 'Bajarilmadi'; return; }
+    if (SESSION) SESSION.hasPassword = true; closeSheet(); toast('🔑 Parol saqlandi'); return;
+  }
   if (kind === 'giftsend') {
     const to = $('#gs-to').value.trim().replace(/^@/, ''), btn = f.querySelector('button.btn'); if (!to) return;
     btn.disabled = true; const r = await api('act', { method: 'POST', body: { t: 'giftsend', id: +f.dataset.id, to } }); btn.disabled = false;
