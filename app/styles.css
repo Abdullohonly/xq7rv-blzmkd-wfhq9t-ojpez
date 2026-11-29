@@ -1076,3 +1076,11 @@ img.img-fb{object-fit:contain!important;background:var(--soft);padding:12%;box-s
   #upd-pr{bottom:calc(80px + env(safe-area-inset-bottom))}
 }
 img.ld{background-image:none!important}
+
+/* 1.38.5: uzun ism (Lahzam+ ramkasi) ekrandan chiqib ketib, butun sahifani kichraytirib yuborardi */
+.pname{font-family:var(--head);font-weight:700;font-size:22px;margin-top:10px;max-width:100%;min-width:0;box-sizing:border-box;padding:0 12px;display:flex;justify-content:center}
+.pname .ntag{min-width:0;max-width:100%}
+.pname .ntag .in{max-width:100%}
+.ntag.big .in{min-width:0}
+@media (max-width:420px){.pname{font-size:19px}.ntag.big .in{padding:6px 14px}}
+html,body{overflow-x:clip;max-width:100%}
