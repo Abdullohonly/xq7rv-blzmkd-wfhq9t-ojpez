@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.38.3'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.38.4'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -2559,8 +2559,8 @@ document.addEventListener('click', async e => {
     case 'lvarchview': { const x = LVA && LVA.list.find(y => y.id === +id); if (!x) break; const d = new Date(x.d + 'T00:00:00Z'); sheet(`<img src="${esc(x.img)}" alt="Lahza" style="width:100%;max-height:65vh;object-fit:cover;border-radius:18px;display:block"><h2 style="padding:12px 0 0">${d.getUTCDate()}-${UZ_MON[d.getUTCMonth()].toLowerCase()}, ${d.getUTCFullYear()}</h2>${x.cap ? `<p style="margin:6px 0 0">${esc(x.cap)}</p>` : ''}<p class="muted" style="margin:6px 0 0">${x.late ? `⏰ ${x.late} daqiqa kechikib` : '⚡ O‘z vaqtida'}</p>`); break; }
     case 'bdoff': { try { localStorage.setItem('lz_bd_off', new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 10)); } catch (e) {} const b = el.closest('.bd-ban'); if (b) b.remove(); break; }
     case 'bdwish': { const x = user(+id); if (!x) break; const ex = DB.chats.find(c => c.type === 'dm' && c.members.includes(u.id) && c.members.includes(x.id) && c.members.length === 2); if (ex) go('/c/' + ex.id); else go('/@' + x.u); setTimeout(() => { const i = $('#msg-in'); if (i && !i.value) { i.value = `🎂 Tug‘ilgan kuningiz muborak, ${String(x.name || x.u).split(' ')[0]}! Alloh umringizni barakali qilsin 🤲`; i.focus(); } else if (!ex) toast('Profilidan “Xabar yozish” orqali tabriklang 🎉'); }, 400); break; }
-    case 'updnow': { const pr = document.getElementById('upd-pr'); if (pr) pr.remove(); buildReload = false; updScreen(); break; }
-    case 'updlater': { try { sessionStorage.setItem('lz_upd_later', String(Date.now())); } catch (e) {} const pr = document.getElementById('upd-pr'); if (pr) pr.remove(); break; }
+    case 'updnow': updGo(); break;
+    case 'updlater': { const pr = document.getElementById('upd-pr'); if (pr) pr.remove(); updAuto(60); toast('1 daqiqadan keyin avtomatik yangilanadi ✨'); break; }
     case 'pwchange': { const has = SESSION && SESSION.hasPassword; sheet(`<h2>🔑 ${has ? 'Parolni almashtirish' : 'Parol qo‘yish'}</h2><form class="stack" data-form="pwchange" style="gap:10px">${has ? '<div class="field"><label for="pw-old">Hozirgi parol</label><input class="inp" id="pw-old" type="password" required autocomplete="current-password"></div>' : ''}<div class="field"><label for="pw-new">Yangi parol</label><input class="inp" id="pw-new" type="password" required minlength="6" autocomplete="new-password"></div><div class="field"><label for="pw-new2">Yangi parol (yana bir marta)</label><input class="inp" id="pw-new2" type="password" required minlength="6" autocomplete="new-password"></div><div class="hint bad" id="pw-hint2"></div><button class="btn acc full">Saqlash</button></form>`); break; }
     case 'gonly': { if (!u.star && !(SESSION && SESSION.googleOnly)) { go('/plus'); toast('Bu himoya ✦ Lahzam+ a’zolari uchun'); break; } const on = !(SESSION && SESSION.googleOnly); if (on && !confirm('Endi bu akkauntga faqat Google (Gmail) orqali kiriladi. Username va parol bilan kirish o‘chadi. Davom etamizmi?')) break; const r = await api('auth/me', { method: 'POST', body: { op: 'gonly', on } }); if (r.user) { SESSION = r.user; DB.sess = SESSION; toast(on ? '🔒 Endi faqat Gmail bilan kiriladi' : 'Username va parol bilan kirish yana yoqildi'); const y = scrollY; render(); scrollTo(0, y); } else toast(r.message || 'Bajarilmadi', true); break; }
     case 'giftshop': { if (!GSHOP) loadShop(); giftShopSheet(id, el.dataset.m); break; }
@@ -2950,13 +2950,27 @@ async function checkBuild() {
 }
 // 🔔 Yangi versiya chiqsa: sahifalar o'zi yangilanmaydi — pastda “Yangilash” oynasi chiqadi, bosilsa hammasi bir martada yuklanadi
 let UPD_V = '';
+// ✨ Yangi versiya: oyna 10 soniya sanaydi va o'zi yangilaydi. "Keyinroq" → 1 daqiqadan keyin o'zi yangilanadi.
+// Foydalanuvchi yozayotgan bo'lsa (yoki oyna ochiq bo'lsa) yozib bo'lguncha kutadi — matn yo'qolmaydi. Saytdan chiqib qayta kirsa, yangi versiya o'zi ochiladi.
+let UPD_T = null, UPD_AT = 0;
+function updGo() { clearInterval(UPD_T); UPD_T = null; const pr = document.getElementById('upd-pr'); if (pr) pr.remove(); buildReload = false; updScreen(); }
+function updAuto(sec) {
+  clearInterval(UPD_T); UPD_AT = Date.now() + sec * 1000;
+  UPD_T = setInterval(() => {
+    const left = Math.ceil((UPD_AT - Date.now()) / 1000), b = document.querySelector('#upd-pr .upd-pr-go');
+    if (b) b.textContent = left > 0 ? `Yangilash (${left})` : 'Yangilash';
+    if (left > 0) return;
+    if (busy() || document.hidden) return; // yozib bo'lishini kutamiz
+    updGo();
+  }, 500);
+}
 function updPrompt(v) {
-  if (v) UPD_V = v; let later = ''; try { later = sessionStorage.getItem('lz_upd_later') || ''; } catch (e) {}
-  if (document.getElementById('upd-pr') || (later && Date.now() - Number(later) < 30 * 60e3)) return;
+  if (v) UPD_V = v;
+  if (document.getElementById('upd-pr') || UPD_T) return;
   const d = document.createElement('div'); d.id = 'upd-pr'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Yangi versiya');
-  d.innerHTML = `<div class="upd-pr-in"><span class="upd-pr-ic">✨</span><span style="flex:1;min-width:0"><b>Yangi versiya tayyor</b><span class="upd-pr-s">${UPD_V ? 'v' + UPD_V + ' · ' : ''}yangi imkoniyatlar</span></span>
-    <button class="upd-pr-later" data-act="updlater">Keyinroq</button><button class="upd-pr-go" data-act="updnow">Yangilash</button></div>`;
-  document.body.appendChild(d);
+  d.innerHTML = `<div class="upd-pr-in"><span class="upd-pr-ic">✨</span><span style="flex:1;min-width:0"><b>Yangi versiya tayyor</b><span class="upd-pr-s">${UPD_V ? 'v' + UPD_V + ' · ' : ''}10 soniyada o‘zi yangilanadi</span></span>
+    <button class="upd-pr-later" data-act="updlater">Keyinroq</button><button class="upd-pr-go" data-act="updnow">Yangilash (10)</button></div>`;
+  document.body.appendChild(d); updAuto(10);
 }
 // Yangi versiya tayyor bo'lsa: chatda emas, yozmayotgan paytda, sezdirmasdan yuklaymiz
 function quietUpdate(path) {
