@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.33.3'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.34.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -1709,6 +1709,21 @@ function search() {
   ${SEARCH_TAB === 'people' ? `<button class="btn ink full rnd-btn" data-act="rnduser">🎲 Random odam topish</button>` : ''}
   <div class="card" style="padding:4px 16px" id="results"></div></div></div>`;
 }
+// 🔍 Bo'sh qidiruv: eng taniqlilar, trend teglar, yangi a'zolar (hammasi telefondagi ma'lumotdan — serverga so'rov yo'q)
+function searchHome(u) {
+  const real = DB.users.filter(x => !x.system && !x.blocked);
+  const fc = {}; (DB.follows || []).forEach(f => { const k = f.followee ?? f[1] ?? f.to; if (k != null) fc[k] = (fc[k] || 0) + 1; });
+  const cnt = x => fc[x.id] != null ? fc[x.id] : followers(x.id).length;
+  const top = [...real].sort((a, b) => cnt(b) - cnt(a)).filter(x => cnt(x) > 0).slice(0, 5);
+  const fresh = [...real].filter(x => x.id !== u.id).sort((a, b) => (b.joined || 0) - (a.joined || 0)).slice(0, 5);
+  const tags = {}; DB.posts.filter(p => alive(p) && now() - p.t < 7 * DAY).forEach(p => (String(p.text || '').match(/#[\p{L}0-9_]{2,30}/gu) || []).forEach(t => { const k = t.slice(1).toLowerCase(); tags[k] = (tags[k] || 0) + 1; }));
+  const tt = Object.entries(tags).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const row = (x, i, medal) => `<div class="li"><a href="/@${esc(x.u)}" data-link class="row" style="flex:1;text-decoration:none;min-width:0">${medal ? `<span class="srank">${['🥇', '🥈', '🥉'][i] || i + 1}</span>` : ''}${avatar(x, 44)}<span style="min-width:0"><b>${NM(x)}</b>${founderPill(x)}<span class="muted" style="display:block">@${esc(x.u)} · ${cnt(x)} kuzatuvchi</span></span></a>${x.id !== u.id ? `<button class="btn ${isFollowing(u.id, x.id) ? 'ghost' : 'ink'}" style="height:38px;font-size:13px;border-radius:999px" data-act="follow" data-id="${x.id}">${isFollowing(u.id, x.id) ? 'Kuzatilmoqda' : 'Kuzatish'}</button>` : ''}</div>`;
+  return `${top.length ? `<h3 class="s-h">🏆 Eng taniqli</h3>${top.map((x, i) => row(x, i, true)).join('')}` : ''}
+    ${tt.length ? `<h3 class="s-h">🔥 Trenddagi teglar</h3><div class="s-tags">${tt.map(([t, n]) => `<a href="/t/${encodeURIComponent(t)}" data-link class="pchip">#${esc(t)} <span class="muted">${n}</span></a>`).join('')}</div>` : ''}
+    ${fresh.length ? `<h3 class="s-h">🆕 Yangi a’zolar</h3>${fresh.map(x => row(x, 0, false)).join('')}` : ''}
+    <p class="muted" style="padding:10px 0;text-align:center;font-size:13px">Ism yoki @username yozing, yoki 🎲 Random tugmasini bosing</p>`;
+}
 let RND = null;
 after.search = () => {
   const q = $('#q'), r = $('#results'), u = me();
@@ -1721,7 +1736,7 @@ after.search = () => {
     }
     // Bo'sh qidiruvda hamma ko'rsatilmaydi: faqat yozilganda yoki "Random" bosilganda
     const list = v ? DB.users.filter(x => x.id !== u.id && !x.blocked && (x.u.includes(v) || x.name.toLowerCase().includes(v))).slice(0, 30) : RND ? [user(RND)].filter(Boolean) : [];
-    if (!v && !list.length) { r.innerHTML = '<p class="muted" style="padding:12px 0;text-align:center">Ism yoki @username yozing, yoki 🎲 Random tugmasini bosing</p>'; return; }
+    if (!v && !list.length) { r.innerHTML = searchHome(u); return; }
     r.innerHTML = list.map(x => `<div class="li"><a href="/@${esc(x.u)}" data-link class="row" style="flex:1;text-decoration:none">${avatar(x, 44)}<span><b>${NM(x)}</b>${founderPill(x)}<span class="muted" style="display:block">@${esc(x.u)} · ${followers(x.id).length} kuzatuvchi</span></span></a>
       <button class="btn ${isFollowing(u.id, x.id) ? 'ghost' : 'ink'}" style="height:38px;font-size:13px;border-radius:999px" data-act="follow" data-id="${x.id}">${isFollowing(u.id, x.id) ? 'Kuzatilmoqda' : 'Kuzatish'}</button></div>`).join('') || '<p class="muted" style="padding:10px 0">Bunday odam topilmadi.</p>';
   };
