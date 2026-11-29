@@ -267,3 +267,7 @@ alter table posts add column if not exists img2 text, add column if not exists b
 alter table chats add column if not exists vanish boolean not null default false;
 alter table users add column if not exists boost_day date;
 alter table lv_posts add column if not exists retaken boolean not null default false;
+
+-- 😍 v1.33.0: Lahzam+ — bitta xabarga 3 tagacha reaksiya
+alter table reactions drop constraint if exists reactions_pkey;
+alter table reactions add primary key (message_id, user_id, emoji);
