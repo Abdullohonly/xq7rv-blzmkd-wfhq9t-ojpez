@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.32.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.32.3'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -148,11 +148,23 @@ function setHTML(el, html) {
     n.replaceWith(o);
   }
 }
+// 💬 Chat yangilanishi: butun ro'yxat qayta chizilmaydi — faqat o'zgargan/yangi xabarlar almashtiriladi yoki oxiriga qo'shiladi.
+// Shunda brauzer o'qilayotgan joyni yo'qotmaydi (ekran o'zidan siljimaydi), rasmlar qayta yuklanmaydi
+function morphMsgs(box, html) {
+  const t = document.createElement('div'); t.innerHTML = html;
+  const nw = [...t.childNodes], old = [...box.childNodes];
+  for (let i = 0; i < nw.length; i++) {
+    const o = old[i], n = nw[i];
+    if (o && o.isEqualNode(n)) continue;
+    if (o) box.replaceChild(n, o); else box.appendChild(n);
+  }
+  for (let j = nw.length; j < old.length; j++) old[j].remove();
+}
 function softRender() {
   const name = route()[0];
   if (name === 'chat') {
     const box = $('#msgs'), c = DB.chats.find(x => x.id === CH.cid);
-    if (box && c) { const near = innerHeight + scrollY >= document.body.scrollHeight - 160, typing = document.activeElement && document.activeElement.id === 'msg-in', fromBot = document.body.scrollHeight - scrollY, html = msgList(c), changed = html !== box._last; if (changed) { box._last = html; setHTML(box, html); if (typing) scrollTo(0, Math.max(0, document.body.scrollHeight - fromBot)); } const sb = $('#chat-sub'), u0 = me(); if (sb && u0) sb.innerHTML = typingText(c) ? `<span class="typing">${typingText(c)}</span>` : c.type === 'group' ? `${c.members.length} a‘zo` : isSaved(c) ? 'Faqat siz ko‘rasiz' : seenText(peer(c, u0)); if (near && !typing && changed) scrollTo(0, document.body.scrollHeight); markRead(c); if (!XOQ.t || XOQ.idle > 0) xoPoll(); return; }
+    if (box && c) { const near = innerHeight + scrollY >= document.body.scrollHeight - 160, html = msgList(c), changed = html !== box._last, lastId = c.msgs.length ? c.msgs[c.msgs.length - 1].id : '', newMsg = box._lastId !== undefined && lastId !== box._lastId; box._lastId = lastId; if (changed) { box._last = html; morphMsgs(box, html); } const sb = $('#chat-sub'), u0 = me(); if (sb && u0) sb.innerHTML = typingText(c) ? `<span class="typing">${typingText(c)}</span>` : c.type === 'group' ? `${c.members.length} a‘zo` : isSaved(c) ? 'Faqat siz ko‘rasiz' : seenText(peer(c, u0)); if (near && newMsg) scrollTo(0, document.body.scrollHeight); markRead(c); if (!XOQ.t || XOQ.idle > 0) xoPoll(); return; }
   }
   // Admin panel fonda o'zi qayta chizilmaydi (sakramasin); ↻ tugmasi bilan yangilanadi
   if (name === 'admin') return;
