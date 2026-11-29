@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.38.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.38.3'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -2343,9 +2343,9 @@ document.addEventListener('click', async e => {
     case 'inst-go': doInstall(); break;
     case 'inst-fab-x': FAB_OFF = true; instFab(); break;
     case 'inst-copy': { try { await navigator.clipboard.writeText(location.origin); toast('Havola nusxalandi'); } catch (err) { toast(location.origin); } break; }
-    case 'inst-close': closeSheet(); setTimeout(maybeAskPush, 800); break;
+    case 'inst-close': if (DEFER) { instLater(); closeSheet(); instMaybe(); } else closeSheet(); setTimeout(maybeAskPush, 800); break;
     case 'inst-yes': if (DEFER) doInstall(); else showInstall(true); break;
-    case 'inst-later': { try { localStorage.setItem(INST_LATER, String(Date.now() + 60e3)); } catch (err) {} closeSheet(); instMaybe(); setTimeout(maybeAskPush, 800); break; }
+    case 'inst-later': { instLater(); closeSheet(); instMaybe(); setTimeout(maybeAskPush, 800); break; }
     case 'inst-never': instDone(); closeSheet(); toast('Kerak bo‘lsa: Sozlamalar → “Ilovani o‘rnatish”'); setTimeout(maybeAskPush, 800); break;
     case 'adm-hide': { if (!isAdmin()) break; const p = P(); if (!p) break; p.hidden = !p.hidden; render(); server({ t: 'hide', post: id }); break; }
     case 'adm-warn': { if (!isAdmin()) break; server({ t: 'warn', user: +el.dataset.u }, 'Ogohlantirish yuborildi'); break; }
@@ -2832,9 +2832,11 @@ async function doInstall() {
   const d = DEFER; DEFER = null; instFab(); d.prompt();
   const ch = await d.userChoice.catch(() => ({}));
   if (ch.outcome === 'accepted') { instDone(); closeSheet(); toast('Lahzam o‘rnatilmoqda 📲'); }
-  else { closeSheet(); toast('Keyinroq Sozlamalar → “Ilovani o‘rnatish”dan o‘rnatsangiz bo‘ladi'); }
+  else { instLater(); closeSheet(); toast('1 daqiqadan keyin yana eslatamiz 📲'); }
 }
 const instKey = 'lahzam_inst_never', INST_LATER = 'lahzam_inst_later';
+// Keyinroq: 1 daqiqadan keyin (yoki saytga qayta kirganda) o'rnatish oynasi yana chiqadi. Brauzer o'zi o'rnatishga ruxsat bermaydi — faqat foydalanuvchi bosganda
+function instLater() { try { localStorage.setItem(INST_LATER, String(Date.now() + 60e3)); } catch (e) {} }
 function instDone() { try { localStorage.setItem(instKey, '1'); } catch (e) {} }
 const instSeen = () => { try { return localStorage.getItem(instKey) === '1'; } catch (e) { return true; } };
 const stp = (n, html) => `<li><span class="inst-n">${n}</span><span>${html}</span></li>`;
