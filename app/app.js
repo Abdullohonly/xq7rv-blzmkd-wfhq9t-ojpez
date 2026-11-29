@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.32.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.32.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -1528,6 +1528,7 @@ function tourBar(c) {
   return `<div class="tourbar"><span class="tb-i">${g ? g.ico(30) : ''}</span><span style="flex:1;min-width:0"><b>🏁 ${g ? g.name : ''} turniri · <span class="tb-t" data-ends="${T.ends}">${mm}:${String(ss).padStart(2, '0')}</span></b><span class="tb-s">${top || 'Hali hech kim o‘ynamadi: birinchi bo‘ling!'}</span></span><button class="btn acc tb-go" data-act="tplay" data-id="${c.id}">O‘ynash</button></div>`;
 }
 setInterval(() => document.querySelectorAll('.tb-t').forEach(e => { const l = Math.max(0, +e.dataset.ends - now()); e.textContent = `${Math.floor(l / 60000)}:${String(Math.floor(l % 60000 / 1000)).padStart(2, '0')}`; if (!l) e.textContent = 'tugadi'; }), 1000);
+const dmWarnOff = () => { try { return localStorage.getItem('lz_dmwarn_off') === '1'; } catch (e) { return false; } };
 function chat(id) {
   const u = me(), c = DB.chats.find(x => x.id === id);
   const peek = c && c.full && isAdmin() && c.type === 'group' && c.access === 'open';
@@ -1553,7 +1554,7 @@ function chat(id) {
     ${c.tour ? tourBar(c) : ''}
     ${pin ? `<button class="pinbar" data-act="jump" data-m="${pin.id}"><span>📌 <b>Qadalgan xabar</b><em>${esc(msgPreview(pin)).slice(0, 90)}</em></span></button>` : ''}
     <div class="msgs" id="msgs">${msgList(c)}</div>
-    <form class="chat-in" data-form="msg" data-id="${c.id}">${c.type === 'dm' && !isSaved(c) ? `<p class="dm-warn" role="note">${c.vanish ? '⏳ Yo‘qoladigan xabarlar yoqilgan: xabarlar 24 soatdan keyin o‘chadi · ' : ''}🔒 Shaxsiy ma’lumot (parol, karta, manzil) va shaxsiy rasmlarni ulashmang</p>` : ''}${bar}<div class="cin-row">
+    <form class="chat-in" data-form="msg" data-id="${c.id}">${c.type === 'dm' && !isSaved(c) ? (c.vanish ? '<p class="dm-warn" role="note">⏳ Yo‘qoladigan xabarlar yoqilgan: xabarlar 24 soatdan keyin o‘chadi</p>' : '') + (dmWarnOff() ? '' : `<p class="dm-warn dm-warn-x" role="note"><span>🔒 Shaxsiy ma’lumot (parol, karta, manzil) va shaxsiy rasmlarni ulashmang</span><button type="button" data-act="dmwarnx" aria-label="Ogohlantirishni yopish">✕</button></p>`) : ''}${bar}<div class="cin-row">
       <button type="button" class="attach" data-act="attach" data-id="${c.id}" aria-label="Biriktirish: rasm, so‘rovnoma, o‘yin">📎</button><button type="button" class="attach" data-act="stickers" data-id="${c.id}" aria-label="Stikerlar">🎨</button>
       <label style="flex:1;display:flex"><span class="sr">Xabar</span><input id="msg-in" maxlength="2000" autocomplete="off" placeholder="${editing ? 'Yangi matn' : 'Xabar yozing…'}" value="${editing ? esc(editing.text) : ''}"></label>
       <button class="round" aria-label="${editing ? 'Saqlash' : 'Yuborish'}">${editing ? '✓' : I.send.replace('<svg', '<svg width="18" height="18"')}</button></div>
@@ -2465,6 +2466,7 @@ document.addEventListener('click', async e => {
         bio: ['/@' + me1.u, '[data-act="editprofile"], .pmain p', '🔗 Profilni tahrirlab bio’ga havola yozing'], acc2: ['/', '.dock .dk-me, .side-me', '👥 Profil tugmasini bosib turing (kompyuterda o‘ng tugma)'] }[to];
       if (!T) break; const [path, sel, msg] = T; if (to === 'boost') { const mine = DB.posts.find(p => p.uid === me1.id && alive(p) && !p.lahza); if (!mine) { go('/'); toast('🚀 Avval post joylang, keyin ⋯ menyusidan Boost', false); break; } }
       go(path); if (msg) toast(msg); hlFlash(sel, to === 'boost' ? me1.id : null); break; }
+    case 'dmwarnx': { try { localStorage.setItem('lz_dmwarn_off', '1'); } catch (e) {} const w = el.closest('.dm-warn'); if (w) w.remove(); break; }
     case 'giftshop': { if (!GSHOP) loadShop(); giftShopSheet(id, el.dataset.m); break; }
     case 'giftown': { giftOwnSheet(+el.dataset.u, id); break; }
     case 'giftsendask': { sheet(`<h2>🎁 Do‘stga jo‘natish</h2><form class="stack" data-form="giftsend" data-id="${id}" style="gap:10px"><div class="field"><label for="gs-to">Do‘stingizning username’i</label><input class="inp" id="gs-to" required maxlength="30" placeholder="@username" autocomplete="off"></div><p class="muted" style="margin:0;font-size:13px">Jo‘natilgan sovg‘ani qaytarib bo‘lmaydi. 3-jo‘natishdan keyin sovg‘a oxirgi egasida umrbod qoladi.</p><button class="btn acc full">Jo‘natish</button></form>`); setTimeout(() => { const i = $('#gs-to'); if (i) i.focus(); }, 50); break; }
