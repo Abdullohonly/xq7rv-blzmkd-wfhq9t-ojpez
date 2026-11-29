@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.34.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.35.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -392,6 +392,7 @@ function route() {
   if (p === '/oyinlar') return ['games'];
   if (p === '/yulduz' || p === '/plus') return ['star'];
   if (p === '/sovgalar') return ['shop'];
+  if (p === '/arxiv') return ['arch'];
   if (p === '/statistika') return ['stats'];
   if (p === '/shartlar' || p === '/maxfiylik' || p === '/qoidalar') return ['doc', p.slice(1)];
   if ((m = p.match(/^\/@([a-z0-9._]+)$/i))) return ['profile', m[1]];
@@ -511,7 +512,7 @@ function render() {
   if (me() && me().blocked) { DB.me = null; save(); toast('Akkauntingiz bloklangan.', true); }
   if (!me() && !PUBLIC.includes(name)) { try { if (/^\/(g|p|@)/.test(location.pathname)) sessionStorage.setItem('lahzam_after', location.pathname); } catch (e) {} return go('/kirish', true); }
   if (me() && name === 'auth') return go('/', true);
-  const V = { home, auth, groups, dms, search, notifs, settings, admin, profile, post, chat, group, tag, updates, leaders, doc: docPage, games: gamesPage, star: starPage, shop: shopPage, stats: statsPage, '404': notFound }[name];
+  const V = { home, auth, groups, dms, search, notifs, settings, admin, profile, post, chat, group, tag, updates, leaders, doc: docPage, games: gamesPage, star: starPage, shop: shopPage, arch: archPage, stats: statsPage, '404': notFound }[name];
   const html = V(arg);
   const desk = DESK.matches && me() && !['auth', 'admin'].includes(name);
   document.body.classList.toggle('is-desk', !!desk);
@@ -574,7 +575,7 @@ function deskShell(name, html) {
       <p class="muted" style="text-align:center">Lahzam v${VERSION} · Lahza hammamizni birlashtiradi</p>
     </aside></div>`;
 }
-const TITLES = { stats: 'Statistika', star: 'Lahzam+', shop: 'Sovg‘alar', games: 'O‘yinlar', doc: 'Hujjatlar', auth: 'Kirish', groups: 'Guruhlar', dms: 'Shaxsiy', search: 'Qidiruv', notifs: 'Bildirishnomalar', settings: 'Sozlamalar', admin: 'Admin', updates: 'Lahzam Updates', leaders: 'Reyting', profile: 'Profil', post: 'Post', chat: 'Suhbat', group: 'Guruh', tag: 'Heshteg' };
+const TITLES = { stats: 'Statistika', star: 'Lahzam+', shop: 'Sovg‘alar', arch: 'Lahza arxivi', games: 'O‘yinlar', doc: 'Hujjatlar', auth: 'Kirish', groups: 'Guruhlar', dms: 'Shaxsiy', search: 'Qidiruv', notifs: 'Bildirishnomalar', settings: 'Sozlamalar', admin: 'Admin', updates: 'Lahzam Updates', leaders: 'Reyting', profile: 'Profil', post: 'Post', chat: 'Suhbat', group: 'Guruh', tag: 'Heshteg' };
 const after = {};
 
 
@@ -858,6 +859,29 @@ function applyIcon() {
   // manifest va iPhone ikonkasini server har foydalanuvchiga o'zi beradi; bu yerda faqat favicon
   set('link[rel=icon]', 'href', k ? `/icons/${k}-192.png` : '/icon.svg');
 }
+/* 🗓 Lahza arxivi: o'z lahzalaringiz kalendarda (faqat ochilganda yuklanadi) */
+let LVA = null;
+const UZ_MON = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'];
+function archPage() {
+  const u = me(); if (!u) return notFound();
+  if (!LVA || Date.now() - LVA.at > 120000) { if (!LVA || !LVA.loading) { LVA = Object.assign(LVA || { list: [] }, { loading: true }); api('act', { method: 'POST', body: { t: 'lvarch' } }).then(r => { LVA = { list: r.ok ? r.list : [], at: Date.now(), err: r.ok ? '' : (r.message || 'Yuklab bo‘lmadi') }; if (route()[0] === 'arch') render(); }); } }
+  if (!LVA.at) return `<div class="shell">${backBar('🗓 Lahza arxivi')}<div class="pad"><div class="card muted">Yuklanmoqda…</div></div></div>`;
+  const by = Object.fromEntries(LVA.list.map(x => [x.d, x]));
+  const days = LVA.list.map(x => x.d).sort(); let best = 0, run = 0, prev = null;
+  days.forEach(d => { const t = Date.parse(d + 'T00:00:00Z'); run = prev != null && t - prev === DAY ? run + 1 : 1; best = Math.max(best, run); prev = t; });
+  const t0 = new Date(Date.now() + 5 * 36e5), first = days.length ? new Date(days[0] + 'T00:00:00Z') : t0;
+  const months = []; let y = t0.getUTCFullYear(), mo = t0.getUTCMonth();
+  while (y > first.getUTCFullYear() || (y === first.getUTCFullYear() && mo >= first.getUTCMonth())) { months.push([y, mo]); if (--mo < 0) { mo = 11; y--; } if (months.length > 13) break; }
+  const pad = n => String(n).padStart(2, '0');
+  const cal = ([yy, mm]) => { const dim = new Date(Date.UTC(yy, mm + 1, 0)).getUTCDate(), lead = (new Date(Date.UTC(yy, mm, 1)).getUTCDay() + 6) % 7;
+    const cells = Array.from({ length: lead }, () => '<span class="la-c empty"></span>').join('') + Array.from({ length: dim }, (_, i) => { const d = `${yy}-${pad(mm + 1)}-${pad(i + 1)}`, x = by[d];
+      return x ? `<button class="la-c has" data-act="lvarchview" data-id="${x.id}" aria-label="${i + 1}-${UZ_MON[mm]} lahzasi"><img src="${esc(x.img)}" alt="" loading="lazy"><i>${i + 1}</i></button>` : `<span class="la-c"><i>${i + 1}</i></span>`; }).join('');
+    return `<div class="card la-m"><b>${UZ_MON[mm]} ${yy}</b><div class="la-w">${['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'].map(w => `<span>${w}</span>`).join('')}</div><div class="la-g">${cells}</div></div>`; };
+  return `<div class="shell">${backBar('🗓 Lahza arxivi', 'Faqat sizga ko‘rinadi')}<div class="pad stack">
+    ${LVA.err ? `<div class="card">${esc(LVA.err)}</div>` : ''}
+    <div class="st-grid">${[[LVA.list.length, 'ta lahza'], [best, 'kunlik eng uzun seriya'], [LVA.list.filter(x => !x.late).length, 'tasi o‘z vaqtida ⚡']].map(([v, l]) => `<div class="card st-tile"><b>${v}</b><span class="muted">${l}</span></div>`).join('')}</div>
+    ${LVA.list.length ? months.map(cal).join('') : '<div class="card muted" style="text-align:center">Hali lahza joylamagansiz. Lahza vaqti kelganda suratga oling 📸</div>'}</div></div>`;
+}
 let STATS = null;
 function statsPage() {
   const u = me(); if (!u || !u.star) return starPage();
@@ -1099,7 +1123,7 @@ function lvCard() {
     <label class="btn ${open ? 'acc' : 'dark'} full" for="lv-file" role="button" data-lvcam="${open ? 1 : ''}">📷 ${open ? 'Suratga olish' : 'Kechikib bo‘lsa ham joylash'}</label></section>`;
   const P = L.posts || [];
   const retake = open && me() && me().star && !LV_RETAKEN ? `<label class="btn ghost full" style="margin-bottom:10px" for="lv-file" role="button" data-lvcam="1" data-retake="1">🔁 Qayta olish <span class="tag" style="margin-left:6px">✦ Lahzam+ · 1 marta</span></label>` : '';
-  return `<section class="lv-card" aria-label="Bugungi lahzalar"><div class="lv-head"><b>📸 Bugungi lahzalar</b><span class="lv-time">${hm} · ${P.length} kishi</span></div>${retake}
+  return `<section class="lv-card" aria-label="Bugungi lahzalar"><div class="lv-head"><b>📸 Bugungi lahzalar</b><span class="lv-time">${hm} · ${P.length} kishi · <a href="/arxiv" data-link style="color:inherit">🗓 Arxiv</a></span></div>${retake}
     <div class="lv-grid">${P.map(p => { const w = user(p.uid); return `<button class="lv-item" data-act="lvview" data-id="${p.id}"><img src="${esc(p.img)}" alt="${esc(w.name)} lahzasi" loading="lazy">${(p.likes || []).length ? `<span class="lv-lk">❤️ ${p.likes.length}</span>` : ''}<span class="lv-who">${esc(String(w.name).split(' ')[0])} ${p.late ? `· ⏰ ${p.late} daq` : '· ⚡'}</span></button>`; }).join('')}</div></section>`;
 }
 setInterval(() => {
@@ -1164,6 +1188,16 @@ function openCompose(then) {
 }
 function closeCompose() { const L = document.getElementById('cmp-layer'); if (L) L.remove(); document.body.classList.remove('cmp-open'); }
 const cmpRefresh = () => document.getElementById('cmp-layer') ? renderCompose() : render();
+// 🎂 Kuzatgan odamingizning tug'ilgan kuni: tabriklash va Lahzam+ sovg'a qilish (bugunga yopilsa, ertagacha chiqmaydi)
+function bdBanner(u) {
+  const day = new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 10); let off = ''; try { off = localStorage.getItem('lz_bd_off') || ''; } catch (e) {}
+  if (off === day) return '';
+  const list = following(u.id).map(id => user(id)).filter(x => x && !x.system && !x.blocked && bdToday(x.bd)).slice(0, 3);
+  if (!list.length) return '';
+  return `<section class="bd-ban" aria-label="Tug‘ilgan kunlar"><button class="bd-x" data-act="bdoff" aria-label="Yopish">✕</button>
+    ${list.map(x => `<div class="bd-row">${avatar(x, 44)}<span style="flex:1;min-width:0"><b>🎂 Bugun ${esc(String(x.name || x.u).split(' ')[0])}ning tug‘ilgan kuni!</b><span class="muted" style="display:block">@${esc(x.u)} ni tabriklang 🎉</span></span></div>
+      <div class="row" style="gap:8px;margin-top:8px"><button class="btn ghost" style="flex:1;height:42px" data-act="bdwish" data-id="${x.id}">🎉 Tabriklash</button><a class="btn acc" style="flex:1;height:42px" href="${PLUS_BUY}?text=${encodeURIComponent(`Assalomu alaykum! Do‘stim @${x.u} ga tug‘ilgan kuni uchun Lahzam+ sovg‘a qilmoqchiman. Mening username: @${u.u}`)}" target="_blank" rel="noopener">🎁 Lahzam+ sovg‘a</a></div><p class="muted" style="margin:6px 0 0;font-size:12px;text-align:center">Lahzam+ ni @xarp01 orqali do‘stingizga sovg‘a qilasiz</p>`).join('')}</section>`;
+}
 function home() {
   const u = me();
   const tags = (SESSION && SESSION.tags) || [], tagRe = tags.length ? new RegExp('#(' + tags.map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?![\\p{L}0-9_])', 'iu') : null;
@@ -1172,6 +1206,7 @@ function home() {
   return `<div class="shell">${header('', 'Ochiq maydon 🌍')}
   <div class="pad stack">
     <p class="slogan">Lahza hammamizni birlashtiradi</p>
+    ${bdBanner(u)}
     ${lzRing()}
     ${lvCard()}
     ${qCard()}
@@ -1442,7 +1477,7 @@ function msgHtml(c, m, pos = { av: true, nm: true }) {
   else if (m.poll) body = pollHtml(c, m);
   else body = (m.img ? `<button class="mimg" data-act="viewimg" data-c="${c.id}" data-m="${m.id}"><img src="${esc(m.img)}" alt="Rasm" loading="lazy"></button>` : '') + (m.text ? `<span class="mtx">${linkify(m.text, canLink(a))}</span>` : '');
   const rd = mine && !isSaved(c) ? readersOf(c, m).length : 0;
-  const meta = m.sched ? `<span class="mt sched">⏰ ${dayLabel(m.t) === 'Bugun' ? '' : uzDate(m.t) + ' '}${clock(m.t)} da yuboriladi</span>` : `<span class="mt">${m.edited ? 'tahrirlandi · ' : ''}${clock(m.t)}${mine && !isSaved(c) ? (m.tmp ? '<i class="tick">🕓</i>' : `<i class="tick${rd ? ' read' : ''}" aria-label="${rd ? 'O‘qildi' : 'Yetkazildi'}">✓✓</i>`) : ''}</span>`;
+  const meta = m.sched ? `<span class="mt sched">⏰ ${dayLabel(m.t) === 'Bugun' ? '' : uzDate(m.t) + ' '}${clock(m.t)} da yuboriladi</span>` : `<span class="mt">${m.edited ? 'tahrirlandi · ' : ''}${clock(m.t)}${mine && !isSaved(c) ? (m.tmp ? '<i class="tick">🕓</i>' : `<i class="tick${rd ? ' read' : ''}" aria-label="${rd ? 'O‘qildi' : 'Yetkazildi'}">${rd ? '✓✓' : '✓'}</i>`) : ''}</span>`;
   const hit = CH.q && m.text && m.text.toLowerCase().includes(CH.q) ? ' hit' : '';
   // yangi xabar bir marta animatsiya bilan chiqadi (qayta chizilganda takrorlanmaydi)
   let fresh = '';
@@ -1517,10 +1552,10 @@ function srvSearch(c) {
 // Kim o'qidi: a'zoning oxirgi o'qigan vaqti xabar vaqtidan keyin bo'lsa
 const readersOf = (c, m) => c.members.filter(x => x !== m.uid && (c.read[x] || 0) >= m.t);
 function seenLine(c, m) {
-  if (m.tmp) return `<div class="seen">🕓 Yuborilmoqda…</div>`;
+  // ✓ yetkazildi / ✓✓ ko'k — o'qildi (xabar ichida). Guruhda kim o'qiganini ko'rish uchun kichik 👁 tugma
+  if (m.tmp || c.type === 'dm') return '';
   const r = readersOf(c, m);
-  if (c.type === 'dm') return r.length ? `<div class="seen on">👁 O‘qildi · ${clock(c.read[r[0]])}</div>` : `<div class="seen">✓ Yetkazildi, hali o‘qilmadi</div>`;
-  return r.length ? `<button class="seen on" data-act="readers" data-c="${c.id}" data-m="${m.id}">👁 ${r.length} kishi o‘qidi ›</button>` : `<div class="seen">✓ Yetkazildi, hali hech kim o‘qimadi</div>`;
+  return r.length ? `<button class="seen on" data-act="readers" data-c="${c.id}" data-m="${m.id}">👁 ${r.length} ›</button>` : '';
 }
 function msgList(c) {
   let last = '', out = '';
@@ -1660,6 +1695,7 @@ function profile(name) {
       ${p.bd || p.sk ? `<div class="row" style="justify-content:center;gap:6px;margin-top:8px;flex-wrap:wrap">${p.sk ? `<span class="pchip" title="Kun savoliga ketma-ket javob bergan kunlar">🔥 ${p.sk} kun</span>` : ''}${p.bd ? `<span class="pchip${bdToday(p.bd) ? ' bd-on' : ''}">${bdToday(p.bd) ? '🎉 Bugun tug‘ilgan kuni!' : '🎂 ' + bdText(p.bd)}</span>` : ''}</div>` : ''}
       ${p.bio ? `<p style="margin:10px 0 0;max-width:320px">${linkify(p.bio, canLink(p))}</p>` : ''}
       ${giftShelf(p)}
+      ${own ? '<a href="/arxiv" data-link class="pchip" style="margin-top:10px;text-decoration:none">🗓 Lahza arxivi</a>' : ''}
       ${own && (!p.bio || !p.photo) ? `<button class="link-btn" style="margin-top:8px" data-act="editprofile">+ ${!p.photo ? 'Rasm' : ''}${!p.photo && !p.bio ? ' va ' : ''}${!p.bio ? 'bio' : ''} qo‘shish</button>` : ''}
       ${p.blocked ? '<span class="tag red" style="margin-top:8px">Bloklangan</span>' : ''}</div>
     <div class="stats">
@@ -2500,6 +2536,9 @@ document.addEventListener('click', async e => {
       if (!T) break; const [path, sel, msg] = T; if (to === 'boost') { const mine = DB.posts.find(p => p.uid === me1.id && alive(p) && !p.lahza); if (!mine) { go('/'); toast('🚀 Avval post joylang, keyin ⋯ menyusidan Boost', false); break; } }
       go(path); if (msg) toast(msg); hlFlash(sel, to === 'boost' ? me1.id : null); break; }
     case 'dmwarnx': { try { localStorage.setItem('lz_dmwarn_off', '1'); } catch (e) {} const w = el.closest('.dm-warn'); if (w) w.remove(); break; }
+    case 'lvarchview': { const x = LVA && LVA.list.find(y => y.id === +id); if (!x) break; const d = new Date(x.d + 'T00:00:00Z'); sheet(`<img src="${esc(x.img)}" alt="Lahza" style="width:100%;max-height:65vh;object-fit:cover;border-radius:18px;display:block"><h2 style="padding:12px 0 0">${d.getUTCDate()}-${UZ_MON[d.getUTCMonth()].toLowerCase()}, ${d.getUTCFullYear()}</h2>${x.cap ? `<p style="margin:6px 0 0">${esc(x.cap)}</p>` : ''}<p class="muted" style="margin:6px 0 0">${x.late ? `⏰ ${x.late} daqiqa kechikib` : '⚡ O‘z vaqtida'}</p>`); break; }
+    case 'bdoff': { try { localStorage.setItem('lz_bd_off', new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 10)); } catch (e) {} const b = el.closest('.bd-ban'); if (b) b.remove(); break; }
+    case 'bdwish': { const x = user(+id); if (!x) break; const ex = DB.chats.find(c => c.type === 'dm' && c.members.includes(u.id) && c.members.includes(x.id) && c.members.length === 2); if (ex) go('/c/' + ex.id); else go('/@' + x.u); setTimeout(() => { const i = $('#msg-in'); if (i && !i.value) { i.value = `🎂 Tug‘ilgan kuningiz muborak, ${String(x.name || x.u).split(' ')[0]}! Alloh umringizni barakali qilsin 🤲`; i.focus(); } else if (!ex) toast('Profilidan “Xabar yozish” orqali tabriklang 🎉'); }, 400); break; }
     case 'giftshop': { if (!GSHOP) loadShop(); giftShopSheet(id, el.dataset.m); break; }
     case 'giftown': { giftOwnSheet(+el.dataset.u, id); break; }
     case 'giftsendask': { sheet(`<h2>🎁 Do‘stga jo‘natish</h2><form class="stack" data-form="giftsend" data-id="${id}" style="gap:10px"><div class="field"><label for="gs-to">Do‘stingizning username’i</label><input class="inp" id="gs-to" required maxlength="30" placeholder="@username" autocomplete="off"></div><p class="muted" style="margin:0;font-size:13px">Jo‘natilgan sovg‘ani qaytarib bo‘lmaydi. 3-jo‘natishdan keyin sovg‘a oxirgi egasida umrbod qoladi.</p><button class="btn acc full">Jo‘natish</button></form>`); setTimeout(() => { const i = $('#gs-to'); if (i) i.focus(); }, 50); break; }

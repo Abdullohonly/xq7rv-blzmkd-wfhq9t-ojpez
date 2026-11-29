@@ -695,6 +695,11 @@ export default async function handler(req, res) {
         }
         return send(res, 200, { ok: true });
       }
+      case 'lvarch': { // 🗓 Lahza arxivi: faqat o'zimniki, faqat bosilganda (sync'da emas)
+        const rows = await db`select id, day::text as day, case when img like 'https://%' then img end as img, caption, late_min from lv_posts where user_id = ${uid} and day > (now() at time zone 'Asia/Tashkent')::date - 400 order by day desc limit 400`;
+        const pub = u => u ? String(u).replace(/^https:\/\/pub-[a-z0-9]+\.r2\.dev\//, 'https://img.lahzam.uz/') : u;
+        return send(res, 200, { ok: true, list: rows.filter(r => /^https:/.test(r.img || '')).map(r => ({ id: Number(r.id), d: r.day, img: pub(r.img), cap: r.caption || undefined, late: r.late_min || undefined })) });
+      }
       case 'boost': { // ✦ Lahzam+: postni 1 soat Ochiq maydon tepasiga chiqarish — kuniga bir marta
         if (!isStar(me)) return send(res, 403, { error: 'star', message: 'Boost ✦ Lahzam+ a’zolari uchun' });
         const id = idOf(b.id, 'p'); if (!id) return bad(res, 'post');
