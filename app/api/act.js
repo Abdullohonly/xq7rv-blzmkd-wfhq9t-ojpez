@@ -339,7 +339,6 @@ export default async function handler(req, res) {
         await db`update chat_members set last_read = now() where chat_id = ${cid} and user_id = ${uid}`;
         // chat xabarlari bildirishnomalar ro'yxatiga tushmaydi, lekin telefonga push keladi
         const others = await db`select user_id, muted from chat_members where chat_id = ${cid} and status = 'member' and user_id <> ${uid}`;
-        await db`update chat_members set typing_at = null where chat_id = ${cid} and user_id = ${uid}`;
         if (others.length) {
           const st = /^\[s:[a-z0-9]+\]$/.test(body), pp = /^\[post:\d+\]\n?/.exec(body), prev = pp ? '📝 Post: ' + body.slice(pp[0].length) : poll ? '📊 ' + poll.q : img ? '📷 Rasm' + (body ? ': ' + body : '') : xo ? '❌⭕ X/O o‘yini' : game ? '🎮 O‘yin' : st ? '🎨 Stiker' : body;
           const grp = c.kind === 'group', who = me.name || '@' + me.username;
@@ -571,7 +570,8 @@ export default async function handler(req, res) {
         return send(res, 200, { ok: true });
       }
       case 'pushoff': { await db`delete from push_subs where user_id = ${uid} and endpoint = ${str(b.endpoint, 800)}`; return send(res, 200, { ok: true }); }
-      case 'typing': {
+      case 'typing': return send(res, 200, { ok: true }); // o'chirilgan (eski ilovalar uchun)
+      case 'typing_old': {
         const cid = idOf(b.chat, 'c'); if (!cid) return bad(res, 'chat');
         await db`update chat_members set typing_at = ${b.stop ? null : new Date()} where chat_id = ${cid} and user_id = ${uid} and status = 'member'`;
         return send(res, 200, { ok: true });

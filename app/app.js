@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.29.7'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.30.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -1417,6 +1417,7 @@ function chat(id) {
     ${CH.search ? `<label class="csearch"><span class="sr">Chatda qidirish</span><input id="cq" autocomplete="off" placeholder="Xabarlardan qidirish…" value="${esc(CH.q)}"></label>` : ''}
     ${c.tour ? tourBar(c) : ''}
     ${pin ? `<button class="pinbar" data-act="jump" data-m="${pin.id}"><span>📌 <b>Qadalgan xabar</b><em>${esc(msgPreview(pin)).slice(0, 90)}</em></span></button>` : ''}
+    ${c.type === 'dm' && !isSaved(c) ? `<p class="dm-warn" role="note">🔒 Parol, karta raqami, manzil kabi shaxsiy ma’lumotlar va shaxsiy rasmlarni ulashmang</p>` : ''}
     <div class="msgs" id="msgs">${msgList(c)}</div>
     <form class="chat-in" data-form="msg" data-id="${c.id}">${bar}<div class="cin-row">
       <button type="button" class="attach" data-act="attach" data-id="${c.id}" aria-label="Biriktirish: rasm, so‘rovnoma, o‘yin">📎</button><button type="button" class="attach" data-act="stickers" data-id="${c.id}" aria-label="Stikerlar">🎨</button>
@@ -1437,7 +1438,7 @@ after.chat = () => {
   const q = $('#cq');
   if (q) { q.addEventListener('input', () => { CH.q = q.value.trim().toLowerCase(); const c = DB.chats.find(x => x.id === CH.cid); $('#msgs').innerHTML = msgList(c); srvSearch(c); }); if (!CH.q) q.focus(); return; }
   const mi = $('#msg-in'), cc = DB.chats.find(x => x.id === CH.cid);
-  if (mi && cc && !isSaved(cc)) mi.addEventListener('input', () => { if (mi.value.trim() && now() - (CH.typedAt || 0) > 3500) { CH.typedAt = now(); api('act', { method: 'POST', body: { t: 'typing', chat: cc.id } }); } });
+  // "yozyapti…" o'chirildi: har harfda serverga so'rov ketardi (tejash)
   chatBottom();
   if (CH.reply || CH.edit) { const i = $('#msg-in'); i && i.focus(); }
   XOQ.idle = 0; xoPoll();
