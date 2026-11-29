@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.33.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.33.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -438,6 +438,8 @@ const TOUR = [
   { m: '.dock a[href="/shaxsiy"]', k: '.side a.snav[href="/shaxsiy"]', t: '💬 Shaxsiy chat', d: 'Do‘stlaringiz bilan yakkama-yakka yozishing.' },
   { m: '.top a[href="/qidiruv"]', k: '.side a.snav[href="/qidiruv"]', t: '🔍 Qidiruv', d: 'Odamlar, postlar va #teglarni toping.' },
   { m: '.top a[href="/bildirishnomalar"]', k: '.side a.snav[href="/bildirishnomalar"]', t: '🔔 Bildirishnomalar', d: 'Kim yoqtirdi, javob yozdi yoki sizni belgiladi — hammasi shu yerda.' },
+  { m: '.top .brand', k: '.side a.snav[href="/plus"]', t: '✦ Lahzam+', d: 'Boost, 2 ta rasm, ilova rangi, maxsus stikerlar va boshqa imkoniyatlar. Bosib ko‘ring!' },
+  { m: '', k: '.side a.snav[href="/sovgalar"]', t: '🎁 Sovg‘alar', d: 'Kolleksion sovg‘alar: soni cheklangan, profilingiz muqovasida yonib turadi, do‘stga ham jo‘natsa bo‘ladi. Telefonda: Boshqa → Sovg‘alar do‘koni.' },
   { m: '.dock [data-act="topmenu"]', k: '.side a.snav[href="/oyinlar"]', t: '☰ Boshqa', d: 'Lahzam+, Sovg‘alar, o‘yinlar, reyting va sozlamalar shu yerda.' },
   { m: '', k: '.side a.snav[href="/yangiliklar"]', t: '✨ Lahzam Updates', d: 'Ilovaga nima yangi qo‘shilganini “Boshqa” ichidagi Updates’dan bilib turasiz.' },
   { m: '.dock .dk-me', k: '.side-me', t: '🙂 Profilingiz', d: 'Rasm, bio va postlaringiz. Bosib tursangiz — akkauntlar: ✦ Lahzam+ bilan ikkinchi akkaunt qo‘shasiz.' },
