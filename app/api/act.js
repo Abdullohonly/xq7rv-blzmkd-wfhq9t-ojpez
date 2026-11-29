@@ -5,7 +5,7 @@ import { pushTo, pushHostOk } from './_push.js';
 import { clean } from './_clean.js';
 // POST /api/act — ilovadagi har bir amal: post, javob, layk, kuzatish, guruh, xabar, reaksiya, so'rovnoma...
 // Har bir amalda: kim qilayotgani (sessiya), ruxsati (a'zo/admin/egasi) va chegaralar serverda tekshiriladi.
-const REACTS = ['❤️', '👎', '⭐', '🫶', '😂', '😮', '😢', '🤲'];
+const REACTS = ['❤️', '👎', '⭐', '🫶', '😂', '😮', '😢', '🤲'].concat(['👍', '🔥', '🥰', '👏', '😁', '🤔', '🤯', '😱', '🤩', '🥳', '😍', '😎', '🙏', '💯', '⚡', '🎉', '💔', '😡', '🤝', '✅', '👀', '🙈', '😴', '🤗', '😇', '😅', '🫡', '💪', '🌙', '🕌', '📿', '🌹']); // app.js REACTS + REACTS_MORE bilan bir xil
 const CATS = ['Ta‘lim', 'Sport', 'Kitoblar', 'Biznes', 'IT', 'Oila', 'Boshqa'];
 const COLORS = ['#FFD9C7', '#C9E4FF', '#FFE3A3', '#BDEBD6', '#D9D0FF', '#FFC9DA', '#E8E2D8', '#CDEBF2'];
 const IMG_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;

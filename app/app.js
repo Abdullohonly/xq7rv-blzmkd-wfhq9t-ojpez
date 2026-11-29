@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.38.5'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.39.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -12,6 +12,16 @@ const OWNER_EMAIL = 'musoxonshovkatov@gmail.com'; // Lahzam egasi: admin huquqla
 const CATS = ['Ta‘lim', 'Sport', 'Kitoblar', 'Biznes', 'IT', 'Oila', 'Boshqa'];
 const ACCESS = { open: 'Hamma uchun', ask: 'Ruxsatli', closed: 'Yopiq' };
 const REACTS = ['❤️', '👎', '⭐', '🫶', '😂', '😮', '😢', '🤲'];
+// ➕ qo'shimcha reaksiyalar ("+" bosilganda ochiladi). Serverdagi ro'yxat bilan bir xil bo'lishi shart (api/act.js)
+const REACTS_MORE = ['👍', '🔥', '🥰', '👏', '😁', '🤔', '🤯', '😱', '🤩', '🥳', '😍', '😎', '🙏', '💯', '⚡', '🎉', '💔', '😡', '🤝', '✅', '👀', '🙈', '😴', '🤗', '😇', '😅', '🫡', '💪', '🌙', '🕌', '📿', '🌹'];
+// 😊 Chatdagi emoji tugmasi: matnga emoji qo'shish
+const EMOJIS = ['😀','😃','😄','😁','😆','😅','😂','🤣','🙂','😉','😊','😇','🥰','😍','🤩','😘','😋','😜','🤪','😎','🤗','🤭','🤫','🤔','🫡','😐','😑','😶','🙄','😏','😬','😌','😔','😴','🥱','😷','🤒','🤯','🥳','🥺','😢','😭','😤','😡','😱','😳','😮','🙈','🙉','🙊',
+  '👍','👎','👌','✌️','🤞','🤝','👏','🙌','🫶','🤲','🙏','💪','👋','👀','🫣','👑',
+  '❤️','🧡','💛','💚','💙','💜','🖤','🤍','💔','💯','✨','⭐','🌟','🔥','⚡','🎉','🎁','🏆','⚽','🎮','📚','✏️','💻','📱','⏰','✅','❌','❓','❗',
+  '🌙','🕌','📿','🤲','🌹','🌸','🌷','🌻','☀️','🌈','❄️','☕','🍵','🍉','🍎','🍰','🍕','🍔','🍟','🍫','🚗','✈️','🏠','🇺🇿'];
+let EMO_OPEN = false, EMO_POS = null;
+const rxMoreBtn = (c, m) => `<button type="button" class="rx-more" data-act="rxmore" data-c="${c}" data-m="${m}" aria-label="Ko‘proq reaksiya">➕</button>`;
+const emoPanel = () => `<div id="emo-pan" role="group" aria-label="Emojilar">${EMOJIS.map(x => `<button type="button" data-act="emoput" data-e="${x}" aria-label="${x}">${x}</button>`).join('')}</div>`;
 const now = () => Date.now();
 const uid = () => Math.random().toString(36).slice(2, 10);
 const $ = (s, r = document) => r.querySelector(s);
@@ -170,6 +180,7 @@ document.addEventListener('error', e => { const im = e.target; if (!im || im.tag
 // Kompyuterda Enter — yuborish, Shift+Enter — yangi qator; telefonda Enter — yangi qator, yuborish tugmasi bilan
 const growMsg = el => { if (!el || el.id !== 'msg-in') return; const atBot = innerHeight + scrollY >= document.body.scrollHeight - 40; el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 150) + 'px'; el.style.overflowY = el.scrollHeight > 150 ? 'auto' : 'hidden'; const f = el.form; if (f) document.documentElement.style.setProperty('--cin-h', f.offsetHeight + 'px'); if (atBot) scrollTo(0, document.body.scrollHeight); };
 document.addEventListener('input', e => growMsg(e.target), true);
+['focusout', 'keyup', 'mouseup', 'touchend'].forEach(t => document.addEventListener(t, e => { const el = e.target; if (el && el.id === 'msg-in') EMO_POS = [el.selectionStart, el.selectionEnd]; }, true)); // emoji kursor joyiga qo'yiladi
 document.addEventListener('keydown', e => { const el = e.target; if (!el || el.id !== 'msg-in' || e.key !== 'Enter' || e.shiftKey || e.isComposing) return; if (matchMedia('(pointer:coarse)').matches) return; e.preventDefault(); if (el.value.trim() && el.form) el.form.requestSubmit(); });
 const GONE = new Map(); // 🗑 o'chirilgan xabarlar: eski (yo'lda qolgan) sync javobi ularni qaytarib qo'ymasin
 function softRender() {
@@ -1520,7 +1531,7 @@ function msgCtx(mEl, px, py) {
     + (canDelMsg(c, m) ? B('delmsg', 'del', 'O‘chirish', true) : '');
   const dim = document.createElement('div'); dim.id = 'mctx-dim'; document.body.appendChild(dim);
   const box = document.createElement('div'); box.id = 'mctx';
-  box.innerHTML = `${m.tmp || m.sched ? '' : `<div class="mc-rx" role="group" aria-label="Reaksiya">${REACTS.map(r => `<button data-act="react" data-c="${c.id}" data-m="${m.id}" data-e="${r}" class="${(m.reacts && (m.reacts[r] || []).includes(u.id)) ? 'on' : ''}" aria-label="${r} reaksiya">${r}</button>`).join('')}</div>`}<div class="mc-list" role="menu" aria-label="Xabar amallari">${items}</div>`;
+  box.innerHTML = `${m.tmp || m.sched ? '' : `<div class="mc-rx" role="group" aria-label="Reaksiya">${REACTS.map(r => `<button data-act="react" data-c="${c.id}" data-m="${m.id}" data-e="${r}" class="${(m.reacts && (m.reacts[r] || []).includes(u.id)) ? 'on' : ''}" aria-label="${r} reaksiya">${r}</button>`).join('')}${rxMoreBtn(c.id, m.id)}</div>`}<div class="mc-list" role="menu" aria-label="Xabar amallari">${items}</div>`;
   document.body.appendChild(box); mEl.classList.add('ctx-on');
   const r = mEl.getBoundingClientRect(), W = innerWidth, H = innerHeight, bw = box.offsetWidth, bh = box.offsetHeight;
   let x = px != null ? px : (mine ? r.right - bw : r.left), y = py != null ? py : r.bottom + 8;
@@ -1624,8 +1635,8 @@ function chat(id) {
     ${c.tour ? tourBar(c) : ''}
     ${pin ? `<button class="pinbar" data-act="jump" data-m="${pin.id}"><span>📌 <b>Qadalgan xabar</b><em>${esc(msgPreview(pin)).slice(0, 90)}</em></span></button>` : ''}
     <div class="msgs" id="msgs">${msgList(c)}</div>
-    <form class="chat-in" data-form="msg" data-id="${c.id}">${c.type === 'dm' && !isSaved(c) ? (c.vanish ? '<p class="dm-warn" role="note">⏳ Yo‘qoladigan xabarlar yoqilgan: xabarlar 24 soatdan keyin o‘chadi</p>' : '') + (dmWarnOff() ? '' : `<p class="dm-warn dm-warn-x" role="note"><span>🔒 Shaxsiy ma’lumot (parol, karta, manzil) va shaxsiy rasmlarni ulashmang</span><button type="button" data-act="dmwarnx" aria-label="Ogohlantirishni yopish">✕</button></p>`) : ''}${bar}<div class="cin-row">
-      <button type="button" class="attach" data-act="attach" data-id="${c.id}" aria-label="Biriktirish: rasm, so‘rovnoma, o‘yin">📎</button><button type="button" class="attach" data-act="stickers" data-id="${c.id}" aria-label="Stikerlar">🎨</button>
+    <form class="chat-in" data-form="msg" data-id="${c.id}">${c.type === 'dm' && !isSaved(c) ? (c.vanish ? '<p class="dm-warn" role="note">⏳ Yo‘qoladigan xabarlar yoqilgan: xabarlar 24 soatdan keyin o‘chadi</p>' : '') + (dmWarnOff() ? '' : `<p class="dm-warn dm-warn-x" role="note"><span>🔒 Shaxsiy ma’lumot (parol, karta, manzil) va shaxsiy rasmlarni ulashmang</span><button type="button" data-act="dmwarnx" aria-label="Ogohlantirishni yopish">✕</button></p>`) : ''}${bar}${EMO_OPEN ? emoPanel() : ''}<div class="cin-row">
+      <button type="button" class="attach" data-act="attach" data-id="${c.id}" aria-label="Biriktirish: rasm, so‘rovnoma, o‘yin">📎</button><button type="button" class="attach" data-act="stickers" data-id="${c.id}" aria-label="Stikerlar">🎨</button><button type="button" class="attach emo-btn${EMO_OPEN ? ' on' : ''}" data-act="emojis" aria-label="Emoji">😊</button>
       <label style="flex:1;display:flex"><span class="sr">Xabar</span><textarea id="msg-in" rows="1" maxlength="2000" autocomplete="off" enterkeyhint="send" placeholder="${editing ? 'Yangi matn' : 'Xabar yozing…'}">${editing ? esc(editing.text) : ''}</textarea></label>
       <button class="round" aria-label="${editing ? 'Saqlash' : 'Yuborish'}">${editing ? '✓' : I.send.replace('<svg', '<svg width="18" height="18"')}</button></div>
       <input type="file" id="img-file" accept="image/*" class="sr" tabindex="-1"></form></div>`;
@@ -2057,7 +2068,7 @@ document.addEventListener('click', async e => {
   if (Date.now() - SW_AT < 350 && e.target.closest('#msgs')) return;
   // bosib turishdan keyin barmoq qo'yib yuborilganda keladigan "click" yangi ochilgan menyuni yopib qo'ymasin
   if (Date.now() - LP_FIRED < 600 && e.target.closest('.scrim, #mctx-dim') && !e.target.closest('.sheet, #mctx')) return;
-  if (document.getElementById('mctx')) { if (Date.now() - LP_FIRED < 600 && !e.target.closest('#mctx')) return; if (e.target.closest('#mctx, #mctx-dim')) { const it = e.target.closest('#mctx [data-act]'); setTimeout(() => { if (it && it.dataset.sure && it.isConnected) return; ctxClose(); }); } }
+  if (document.getElementById('mctx')) { if (Date.now() - LP_FIRED < 600 && !e.target.closest('#mctx')) return; if (e.target.closest('#mctx, #mctx-dim')) { const it = e.target.closest('#mctx [data-act]'); setTimeout(() => { if (it && (it.dataset.act === 'rxmore' || (it.dataset.sure && it.isConnected))) return; ctxClose(); }); } }
   const a = e.target.closest('a[data-link]');
   if (a && (a.classList.contains('dk-me') || a.dataset.chat) && Date.now() - DK_LP < 800) { e.preventDefault(); return; }
   if (a && !e.metaKey && !e.ctrlKey) { e.preventDefault(); closeSheet(); go(a.getAttribute('href')); return; }
@@ -2177,9 +2188,31 @@ document.addEventListener('click', async e => {
     case 'rxbar': {
       document.querySelectorAll('.rx-bar').forEach(b => b.remove());
       const box = el.closest('.m'); const bar = document.createElement('div'); bar.className = 'rx-bar';
-      bar.innerHTML = REACTS.map(r => `<button data-act="react" data-c="${el.dataset.c}" data-m="${el.dataset.m}" data-e="${r}" aria-label="${r}">${r}</button>`).join('');
+      bar.innerHTML = REACTS.map(r => `<button data-act="react" data-c="${el.dataset.c}" data-m="${el.dataset.m}" data-e="${r}" aria-label="${r}">${r}</button>`).join('') + rxMoreBtn(el.dataset.c, el.dataset.m);
       if (box.getBoundingClientRect().top < 150) bar.classList.add('below');
       box.appendChild(bar); break;
+    }
+    case 'rxmore': { // ➕: barcha reaksiyalar ochiladi
+      const row = el.parentElement; if (!row) break; const c = DB.chats.find(x => x.id === el.dataset.c), m = c && c.msgs.find(x => x.id === el.dataset.m);
+      row.classList.add('all');
+      row.innerHTML = [...REACTS, ...REACTS_MORE].map(r => `<button data-act="react" data-c="${el.dataset.c}" data-m="${el.dataset.m}" data-e="${r}" class="${m && m.reacts && (m.reacts[r] || []).includes(u.id) ? 'on' : ''}" aria-label="${r} reaksiya">${r}</button>`).join('');
+      const box = document.getElementById('mctx'); if (box && row.closest('#mctx')) { const r = box.getBoundingClientRect(); if (r.bottom > innerHeight - 10) box.style.top = Math.max(10, innerHeight - r.height - 10) + 'px'; if (r.right > innerWidth - 10) box.style.left = Math.max(10, innerWidth - r.width - 10) + 'px'; }
+      break;
+    }
+    case 'emojis': { // 😊 emoji paneli
+      EMO_OPEN = !EMO_OPEN; const f = el.closest('form'), old = document.getElementById('emo-pan');
+      if (old) old.remove(); el.classList.toggle('on', EMO_OPEN);
+      if (EMO_OPEN && f) { f.querySelector('.cin-row').insertAdjacentHTML('beforebegin', emoPanel()); if (innerHeight + scrollY >= document.body.scrollHeight - 320) scrollTo(0, document.body.scrollHeight); }
+      break;
+    }
+    case 'emoput': {
+      const t = $('#msg-in'); if (!t) break; const e2 = el.dataset.e;
+      const a = EMO_POS && EMO_POS[0] <= t.value.length ? EMO_POS[0] : t.value.length, z = EMO_POS && EMO_POS[1] <= t.value.length ? EMO_POS[1] : a;
+      if ((t.value.length - (z - a) + e2.length) > 2000) break;
+      t.value = t.value.slice(0, a) + e2 + t.value.slice(z); EMO_POS = [a + e2.length, a + e2.length];
+      t.dispatchEvent(new Event('input', { bubbles: true }));
+      if (matchMedia('(hover:hover)').matches) { t.focus({ preventScroll: true }); t.setSelectionRange(EMO_POS[0], EMO_POS[0]); } // kompyuterda kursor joyida qoladi, telefonda klaviatura ochilib panelni yopmaydi
+      break;
     }
     case 'react': {
       const c = DB.chats.find(x => x.id === el.dataset.c), m = c && c.msgs.find(x => x.id === el.dataset.m), e2 = el.dataset.e; if (!m) break;
