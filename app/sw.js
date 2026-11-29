@@ -1,12 +1,18 @@
 /* Lahzam service worker: avval internetdan oladi (har doim yangi versiya), internet yo'q bo'lsa keshdan */
-const CACHE = 'lahzam-1.29.3';
-const SHELL = ['/', '/index.html', '/app.js?v=115', '/boot.js?v=115', '/flappy.js?v=115', '/tetris.js?v=115', '/game2048.js?v=115', '/mines.js?v=115', '/xo.js?v=115', '/stickers.js?v=115', '/docs.js?v=115', '/icon-192.png', '/styles.css?v=115', '/icon.svg'];
+const CACHE = 'lahzam-1.29.4';
+const SHELL = ['/', '/index.html', '/app.js?v=116', '/boot.js?v=116', '/flappy.js?v=116', '/tetris.js?v=116', '/game2048.js?v=116', '/mines.js?v=116', '/xo.js?v=116', '/stickers.js?v=116', '/docs.js?v=116', '/icon-192.png', '/styles.css?v=116', '/icon.svg'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/') || url.pathname === '/manifest.webmanifest' || url.pathname === '/apple-touch-icon.png') return;
+  if (url.pathname === '/version.json') return; // versiya tekshiruvi: to'g'ridan-to'g'ri
   const nav = e.request.mode === 'navigate', key = nav ? '/index.html' : e.request;
+  // ⚡ CDN so'rovlarini tejash: versiyali fayllar (?v=), rasmlar, shriftlar — avval keshdan (o'zgarmaydi, yangi versiyada URL o'zgaradi)
+  if (!nav && (url.searchParams.has('v') || /\.(png|jpe?g|webp|svg|ico|woff2?|ttf|gif)$/i.test(url.pathname))) {
+    e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request).then(r => { if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); } return r; })));
+    return;
+  }
   e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => {
     if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(key, copy)); }
     return r;
