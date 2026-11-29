@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.38.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.38.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -2055,7 +2055,7 @@ document.addEventListener('click', async e => {
   if (Date.now() - SW_AT < 350 && e.target.closest('#msgs')) return;
   // bosib turishdan keyin barmoq qo'yib yuborilganda keladigan "click" yangi ochilgan menyuni yopib qo'ymasin
   if (Date.now() - LP_FIRED < 600 && e.target.closest('.scrim, #mctx-dim') && !e.target.closest('.sheet, #mctx')) return;
-  if (document.getElementById('mctx')) { if (Date.now() - LP_FIRED < 600 && !e.target.closest('#mctx')) return; if (e.target.closest('#mctx, #mctx-dim')) setTimeout(ctxClose); }
+  if (document.getElementById('mctx')) { if (Date.now() - LP_FIRED < 600 && !e.target.closest('#mctx')) return; if (e.target.closest('#mctx, #mctx-dim')) { const it = e.target.closest('#mctx [data-act]'); setTimeout(() => { if (it && it.dataset.sure && it.isConnected) return; ctxClose(); }); } }
   const a = e.target.closest('a[data-link]');
   if (a && (a.classList.contains('dk-me') || a.dataset.chat) && Date.now() - DK_LP < 800) { e.preventDefault(); return; }
   if (a && !e.metaKey && !e.ctrlKey) { e.preventDefault(); closeSheet(); go(a.getAttribute('href')); return; }
