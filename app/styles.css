@@ -1031,3 +1031,13 @@ label.cam{cursor:pointer}
 .la-c.has img{width:100%;height:100%;object-fit:cover;display:block}
 .la-c.has i{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7);font-weight:700}
 .bd-ban .btn{font-size:14px;white-space:nowrap;padding:0 10px}
+/* 🔔 yangi versiya oynasi */
+#upd-pr{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));width:min(520px,calc(100% - 24px));z-index:90;animation:updIn .35s ease-out}
+.is-desk #upd-pr{bottom:24px}
+.upd-pr-in{display:flex;align-items:center;gap:10px;padding:12px 12px 12px 14px;border-radius:20px;background:#121212;color:#fff;box-shadow:0 12px 32px rgba(0,0,0,.35)}
+.upd-pr-ic{width:38px;height:38px;border-radius:12px;background:var(--acc);display:inline-flex;align-items:center;justify-content:center;font-size:18px;flex:none}
+.upd-pr-in b{display:block;font-size:15px}.upd-pr-s{display:block;font-size:12px;opacity:.7}
+.upd-pr-later{color:#bbb;font-size:13px;padding:8px 6px}
+.upd-pr-go{background:var(--acc);color:#fff;font-weight:700;font-size:14px;padding:10px 14px;border-radius:999px;flex:none}
+@keyframes updIn{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.upd-pr-in b,.upd-pr-s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

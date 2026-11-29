@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.35.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.36.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -374,7 +374,7 @@ function guard(kind, text) {
 
 /* ---------------- router ---------------- */
 const app = $('#app');
-function go(path, replace) { if (typeof quietUpdate === 'function' && !replace && quietUpdate(path)) return; if (replace) history.replaceState({}, '', path); else history.pushState({}, '', path); render(); if (route()[0] === 'chat') chatBottom(); else window.scrollTo(0, 0); }
+function go(path, replace) { if (replace) history.replaceState({}, '', path); else history.pushState({}, '', path); render(); if (route()[0] === 'chat') chatBottom(); else window.scrollTo(0, 0); }
 window.addEventListener('popstate', render);
 function route() {
   const p = decodeURI(location.pathname).replace(/\/+$/, '') || '/';
@@ -2540,6 +2540,8 @@ document.addEventListener('click', async e => {
     case 'lvarchview': { const x = LVA && LVA.list.find(y => y.id === +id); if (!x) break; const d = new Date(x.d + 'T00:00:00Z'); sheet(`<img src="${esc(x.img)}" alt="Lahza" style="width:100%;max-height:65vh;object-fit:cover;border-radius:18px;display:block"><h2 style="padding:12px 0 0">${d.getUTCDate()}-${UZ_MON[d.getUTCMonth()].toLowerCase()}, ${d.getUTCFullYear()}</h2>${x.cap ? `<p style="margin:6px 0 0">${esc(x.cap)}</p>` : ''}<p class="muted" style="margin:6px 0 0">${x.late ? `⏰ ${x.late} daqiqa kechikib` : '⚡ O‘z vaqtida'}</p>`); break; }
     case 'bdoff': { try { localStorage.setItem('lz_bd_off', new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 10)); } catch (e) {} const b = el.closest('.bd-ban'); if (b) b.remove(); break; }
     case 'bdwish': { const x = user(+id); if (!x) break; const ex = DB.chats.find(c => c.type === 'dm' && c.members.includes(u.id) && c.members.includes(x.id) && c.members.length === 2); if (ex) go('/c/' + ex.id); else go('/@' + x.u); setTimeout(() => { const i = $('#msg-in'); if (i && !i.value) { i.value = `🎂 Tug‘ilgan kuningiz muborak, ${String(x.name || x.u).split(' ')[0]}! Alloh umringizni barakali qilsin 🤲`; i.focus(); } else if (!ex) toast('Profilidan “Xabar yozish” orqali tabriklang 🎉'); }, 400); break; }
+    case 'updnow': { const pr = document.getElementById('upd-pr'); if (pr) pr.remove(); buildReload = false; updScreen(); break; }
+    case 'updlater': { try { sessionStorage.setItem('lz_upd_later', String(Date.now())); } catch (e) {} const pr = document.getElementById('upd-pr'); if (pr) pr.remove(); break; }
     case 'giftshop': { if (!GSHOP) loadShop(); giftShopSheet(id, el.dataset.m); break; }
     case 'giftown': { giftOwnSheet(+el.dataset.u, id); break; }
     case 'giftsendask': { sheet(`<h2>🎁 Do‘stga jo‘natish</h2><form class="stack" data-form="giftsend" data-id="${id}" style="gap:10px"><div class="field"><label for="gs-to">Do‘stingizning username’i</label><input class="inp" id="gs-to" required maxlength="30" placeholder="@username" autocomplete="off"></div><p class="muted" style="margin:0;font-size:13px">Jo‘natilgan sovg‘ani qaytarib bo‘lmaydi. 3-jo‘natishdan keyin sovg‘a oxirgi egasida umrbod qoladi.</p><button class="btn acc full">Jo‘natish</button></form>`); setTimeout(() => { const i = $('#gs-to'); if (i) i.focus(); }, 50); break; }
@@ -2914,7 +2916,17 @@ let CFG_AT = 0;
 async function checkBuild() {
   if (buildReload) return;
   if (!SESSION && Date.now() - CFG_AT > 180e3) { CFG_AT = Date.now(); const r = await api('auth/config?m=1'); if (r.ok) setMaint(r.maint); } // mehmonlar uchun texnik rejim: 3 daqiqada bir
-  try { const r = await fetch('/version.json?t=' + Date.now(), { cache: 'no-store' }); const j = await r.json(); if (j && j.v && verGt(j.v, VERSION)) buildReload = true; } catch (e) {} // jimgina: keyingi sahifa almashishida yangilanadi
+  try { const r = await fetch('/version.json?t=' + Date.now(), { cache: 'no-store' }); const j = await r.json(); if (j && j.v && verGt(j.v, VERSION)) { buildReload = true; updPrompt(j.v); } } catch (e) {} // 🔔 yangi versiya: “Yangilash” oynasi chiqadi
+}
+// 🔔 Yangi versiya chiqsa: sahifalar o'zi yangilanmaydi — pastda “Yangilash” oynasi chiqadi, bosilsa hammasi bir martada yuklanadi
+let UPD_V = '';
+function updPrompt(v) {
+  if (v) UPD_V = v; let later = ''; try { later = sessionStorage.getItem('lz_upd_later') || ''; } catch (e) {}
+  if (document.getElementById('upd-pr') || (later && Date.now() - Number(later) < 30 * 60e3)) return;
+  const d = document.createElement('div'); d.id = 'upd-pr'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Yangi versiya');
+  d.innerHTML = `<div class="upd-pr-in"><span class="upd-pr-ic">✨</span><span style="flex:1;min-width:0"><b>Yangi versiya tayyor</b><span class="upd-pr-s">${UPD_V ? 'v' + UPD_V + ' · ' : ''}yangi imkoniyatlar</span></span>
+    <button class="upd-pr-later" data-act="updlater">Keyinroq</button><button class="upd-pr-go" data-act="updnow">Yangilash</button></div>`;
+  document.body.appendChild(d);
 }
 // Yangi versiya tayyor bo'lsa: chatda emas, yozmayotgan paytda, sezdirmasdan yuklaymiz
 function quietUpdate(path) {
@@ -2942,17 +2954,17 @@ setTimeout(() => { const o = document.getElementById('upd-ov'); let v = null; tr
   if (o) { o.classList.add('done'); setTimeout(() => o.remove(), 500); if (v && v.length > 1) toast(`Lahzam v${v} ga yangilandi ✨`); } }, 600);
 setTimeout(() => { let f = null; try { f = sessionStorage.getItem('lahzam_icon_done'); sessionStorage.removeItem('lahzam_icon_done'); } catch (e) {} if (f && SESSION) iconHelp(); }, 1200);
 checkBuild(); setInterval(() => document.visibilityState === "visible" && Date.now() - LAST_ACT < 60e3 && checkBuild(), 180e3); // 3 daqiqada bir
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') quietUpdate(); else checkBuild(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkBuild(); });
 // Avtomatik yangilanish: yangi versiya chiqsa, telefon o'zi aniqlaydi va sahifani yangilaydi
 if ('serviceWorker' in navigator) addEventListener('load', () => {
   const hadSW = !!navigator.serviceWorker.controller; let reloading = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadSW || reloading) return; reloading = true;
-    buildReload = true; // yangi servis-worker: sezdirmasdan, keyingi sahifa almashishida yangilanadi
+    buildReload = true; updPrompt(''); // yangi servis-worker: “Yangilash” oynasi
   });
   navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(reg => {
     const check = () => reg.update().catch(() => {});
-    setInterval(check, 60e3);
+    setInterval(check, 600e3); // 10 daqiqada bir (so'rovlarni tejash)
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
   }).catch(() => {});
 });
