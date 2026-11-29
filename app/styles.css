@@ -929,4 +929,5 @@ label.cam{cursor:pointer}
 @media (hover:hover){#msgs .m.sw-on{user-select:none;cursor:grabbing}}
 
 /* 🔒 Shaxsiy chat ogohlantirishi */
-.dm-warn{margin:10px auto 0;max-width:520px;padding:8px 14px;border-radius:14px;background:var(--soft);color:var(--mute);font-size:12.5px;line-height:1.4;text-align:center}
+.dm-warn{margin:0 0 8px;padding:7px 12px;border-radius:12px;background:#FFF1D6;color:#7A4A00;font-size:12.5px;font-weight:600;line-height:1.35;text-align:center}
+[data-theme=dark] .dm-warn{background:#3A2A10;color:#FFD28A}
