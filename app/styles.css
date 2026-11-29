@@ -1052,3 +1052,27 @@ label.cam{cursor:pointer}
 .or-line{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:13px}.or-line::before,.or-line::after{content:'';flex:1;height:1px;background:var(--line)}
 img.img-fb{object-fit:contain!important;background:var(--soft);padding:12%;box-sizing:border-box;opacity:.85}
 .av img.img-fb,.g-cv img.img-fb,.g-mini img.img-fb{padding:0;background:none}
+
+/* 💬 chat yozish maydoni: yuqoriga o'sadi */
+.cin-row{align-items:flex-end}
+.chat-in textarea{flex:1;min-height:48px;max-height:150px;resize:none;border-radius:24px;border:1px solid #333;background:#1E1E1E;color:#f2f2f2;padding:13px 18px;font:inherit;font-size:16px;line-height:1.35;outline:none;overflow-y:hidden;display:block;width:100%;box-sizing:border-box}
+.chat-in textarea::placeholder{color:#8a8a8a}
+.msgs{padding-bottom:calc(var(--cin-h,104px) + 16px)}
+.center .msgs{padding-bottom:20px}
+
+/* 🖼 postdagi rasm: Instagramdek kartaning chetidan chetigacha */
+.card[data-post]>.pimg,.card[data-post]>.pimg2{margin:2px -14px 0;width:calc(100% + 28px);border-radius:0}
+.card[data-post]>.pimg img{max-height:none;aspect-ratio:auto;max-height:80vh;object-fit:cover;width:100%}
+.card[data-post]>.pimg2{gap:2px}.card[data-post]>.pimg2 .pimg{border-radius:0}
+
+/* ⏳ rasm yuklanguncha o'rnida Lahzam logotipi */
+.pimg img,.pimg2 img,.lv-item img,.la-c.has img{background:var(--soft) url(/icon.svg) center/44px no-repeat}
+.lv-item img{background-color:#1E1E1E}
+
+/* 📱 pastki panel: Instagramdek pastga yopishgan */
+@media (max-width:1079px){
+  .dock{left:0;right:0;bottom:0;transform:none;max-width:none;width:100%;border-radius:0;padding:6px 6px calc(6px + env(safe-area-inset-bottom));justify-content:space-around;box-shadow:0 -1px 0 rgba(255,255,255,.08),0 -6px 20px rgba(0,0,0,.12)}
+  .shell{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  #upd-pr{bottom:calc(80px + env(safe-area-inset-bottom))}
+}
+img.ld{background-image:none!important}

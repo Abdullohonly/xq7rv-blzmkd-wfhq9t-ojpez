@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.37.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.38.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -162,7 +162,13 @@ function morphMsgs(box, html) {
 }
 let RX_HINT = 0;
 // 🖼 Rasm ochilmasa (internet, o'chirilgan fayl): o'rniga Lahzam logotipi
+document.addEventListener('load', e => { const im = e.target; if (im && im.tagName === 'IMG' && !im.dataset.fb) im.classList.add('ld'); }, true); // yuklangach logotip foni olinadi
 document.addEventListener('error', e => { const im = e.target; if (!im || im.tagName !== 'IMG' || im.dataset.fb) return; im.dataset.fb = '1'; im.classList.add('img-fb'); im.removeAttribute('srcset'); im.src = '/icon.svg'; }, true);
+// 💬 Chat yozish maydoni: ko'p yozilsa yuqoriga qarab o'sadi (6 qatorgacha), keyin ichida aylanadi.
+// Kompyuterda Enter — yuborish, Shift+Enter — yangi qator; telefonda Enter — yangi qator, yuborish tugmasi bilan
+const growMsg = el => { if (!el || el.id !== 'msg-in') return; const atBot = innerHeight + scrollY >= document.body.scrollHeight - 40; el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 150) + 'px'; el.style.overflowY = el.scrollHeight > 150 ? 'auto' : 'hidden'; const f = el.form; if (f) document.documentElement.style.setProperty('--cin-h', f.offsetHeight + 'px'); if (atBot) scrollTo(0, document.body.scrollHeight); };
+document.addEventListener('input', e => growMsg(e.target), true);
+document.addEventListener('keydown', e => { const el = e.target; if (!el || el.id !== 'msg-in' || e.key !== 'Enter' || e.shiftKey || e.isComposing) return; if (matchMedia('(pointer:coarse)').matches) return; e.preventDefault(); if (el.value.trim() && el.form) el.form.requestSubmit(); });
 const GONE = new Map(); // 🗑 o'chirilgan xabarlar: eski (yo'lda qolgan) sync javobi ularni qaytarib qo'ymasin
 function softRender() {
   const name = route()[0];
@@ -1618,7 +1624,7 @@ function chat(id) {
     <div class="msgs" id="msgs">${msgList(c)}</div>
     <form class="chat-in" data-form="msg" data-id="${c.id}">${c.type === 'dm' && !isSaved(c) ? (c.vanish ? '<p class="dm-warn" role="note">⏳ Yo‘qoladigan xabarlar yoqilgan: xabarlar 24 soatdan keyin o‘chadi</p>' : '') + (dmWarnOff() ? '' : `<p class="dm-warn dm-warn-x" role="note"><span>🔒 Shaxsiy ma’lumot (parol, karta, manzil) va shaxsiy rasmlarni ulashmang</span><button type="button" data-act="dmwarnx" aria-label="Ogohlantirishni yopish">✕</button></p>`) : ''}${bar}<div class="cin-row">
       <button type="button" class="attach" data-act="attach" data-id="${c.id}" aria-label="Biriktirish: rasm, so‘rovnoma, o‘yin">📎</button><button type="button" class="attach" data-act="stickers" data-id="${c.id}" aria-label="Stikerlar">🎨</button>
-      <label style="flex:1;display:flex"><span class="sr">Xabar</span><input id="msg-in" maxlength="2000" autocomplete="off" placeholder="${editing ? 'Yangi matn' : 'Xabar yozing…'}" value="${editing ? esc(editing.text) : ''}"></label>
+      <label style="flex:1;display:flex"><span class="sr">Xabar</span><textarea id="msg-in" rows="1" maxlength="2000" autocomplete="off" enterkeyhint="send" placeholder="${editing ? 'Yangi matn' : 'Xabar yozing…'}">${editing ? esc(editing.text) : ''}</textarea></label>
       <button class="round" aria-label="${editing ? 'Saqlash' : 'Yuborish'}">${editing ? '✓' : I.send.replace('<svg', '<svg width="18" height="18"')}</button></div>
       <input type="file" id="img-file" accept="image/*" class="sr" tabindex="-1"></form></div>`;
 }
@@ -1634,7 +1640,7 @@ after.chat = () => {
   markRead(DB.chats.find(x => x.id === CH.cid));
   const q = $('#cq');
   if (q) { q.addEventListener('input', () => { CH.q = q.value.trim().toLowerCase(); const c = DB.chats.find(x => x.id === CH.cid); $('#msgs').innerHTML = msgList(c); srvSearch(c); }); if (!CH.q) q.focus(); return; }
-  const mi = $('#msg-in'), cc = DB.chats.find(x => x.id === CH.cid);
+  const mi = $('#msg-in'), cc = DB.chats.find(x => x.id === CH.cid); setTimeout(() => growMsg($('#msg-in')), 0);
   // "yozyapti…" o'chirildi: har harfda serverga so'rov ketardi (tejash)
   chatBottom();
   if (CH.reply || CH.edit) { const i = $('#msg-in'); i && i.focus(); }
