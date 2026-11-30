@@ -1166,3 +1166,10 @@ html[data-glass=liquid] .m.out{box-shadow:inset 1.5px 1.5px 0 rgba(255,255,255,.
 
 /* 1.45.0: 💧 liquid menyu — qalinroq shisha chekka va yaltirash */
 html[data-glass=liquid] .dock{box-shadow:inset 1.5px 1.5px 0 rgba(255,255,255,.5),inset -1px -1px 0 rgba(255,255,255,.14),inset 0 0 22px rgba(255,255,255,.08),0 16px 44px rgba(0,0,0,.34);background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,0) 52%),linear-gradient(115deg,transparent 30%,rgba(255,255,255,.12) 42%,transparent 50%,transparent 64%,rgba(255,255,255,.07) 70%,transparent 76%),rgba(18,18,18,.38)}
+
+/* 1.45.1: 📍 muqovada sovg'ani surish */
+.g-cover.mine .g-cv{touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.g-cover.editing{pointer-events:auto}
+.g-cv.drag{animation:none!important;transform:scale(1.18);z-index:9;filter:drop-shadow(0 10px 18px rgba(0,0,0,.35));cursor:grabbing}
+.g-cv.hint{animation:ghint .6s ease-in-out 3!important}
+@keyframes ghint{0%,100%{transform:scale(1)}50%{transform:scale(1.22)}}

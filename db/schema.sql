@@ -280,3 +280,5 @@ create table if not exists deleted_users (id bigserial primary key, user_id bigi
 
 -- 1.45.0: 🎁 profil muqovasidagi sovg'alar tartibi
 alter table gifts add column if not exists pos int;
+-- 1.45.1: 📍 muqovadagi sovg'aning joyi
+alter table gifts add column if not exists cx real, add column if not exists cy real;

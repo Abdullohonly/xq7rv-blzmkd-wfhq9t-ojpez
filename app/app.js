@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.45.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.45.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -232,6 +232,7 @@ document.addEventListener('keydown', e => { const el = e.target; if (!el || el.i
 const RXP = new Map(); // 😍 yangi qo'yilgan reaksiya: server tasdiqlaguncha (15 s) eski sync javobi uni o'chirib yubormasin
 const GONE = new Map(); // 🗑 o'chirilgan xabarlar: eski (yo'lda qolgan) sync javobi ularni qaytarib qo'ymasin
 function softRender() {
+  if (dragBusy()) { RENDER_PEND = true; return; }
   const name = route()[0];
   if (name === 'chat') {
     const box = $('#msgs'), c = DB.chats.find(x => x.id === CH.cid);
@@ -694,7 +695,10 @@ function tourEnd() {
   if (TR.el) { TR.el.remove(); TR.el = null; }
   setTimeout(instMaybe, 1200);
 }
+let RENDER_PEND = false; const dragBusy = () => !!document.querySelector('.g-cv.drag, .go-t.lift'); // surilayotganda sahifa qayta chizilmaydi
+function renderPend() { if (RENDER_PEND) { RENDER_PEND = false; const y = scrollY; render(); scrollTo(0, y); } }
 function render() {
+  if (dragBusy()) { RENDER_PEND = true; return; }
   ctxClose();
   document.documentElement.dataset.theme = DB.theme; glassApply();
   document.documentElement.dataset.fs = DB.fs || 'md';
@@ -1035,10 +1039,45 @@ const giftLight = x => GIFT_LIGHT[x.k + (x.m ? '-' + x.m : '')] || GIFT_LIGHT[x.
 const GSLOT = [[-102, 142, 56], [102, 142, 56], [-158, 104, 42], [158, 104, 42], [-160, 164, 34], [160, 164, 34]];
 function giftCover(p) {
   if (!me()) return ''; const c = loadGifts(p.id); if (!c || !c.list || !c.list.length) return '';
-  return `<div class="g-cover" aria-label="Sovg‘alar">${c.list.slice(0, 6).map((x, i) => { const [dx, y, sz] = GSLOT[i];
-    return `<button class="g-cv s${i + 1}"${GIFTS[x.k] && GIFTS[x.k].special ? ' data-sp' : ''} style="left:calc(50% + ${dx}px - ${sz / 2}px);top:${y - sz / 2}px;width:${sz}px;height:${sz}px;--gl:${giftLight(x)};animation-delay:${-i * .9}s" data-act="giftown" data-u="${p.id}" data-id="${x.id}" aria-label="${esc((GIFTS[x.k] || {}).n || 'Sovg‘a')} #${x.s}"><img src="${giftImg(x.k, x.m)}" alt="" width="${sz}" height="${sz}"></button>`; }).join('')}</div>`;
+  const mine = me().id === p.id;
+  return `<div class="g-cover${mine ? ' mine' : ''}" aria-label="Sovg‘alar">${c.list.slice(0, 6).map((x, i) => { let [dx, y, sz] = GSLOT[i]; if (x.cx != null && x.cy != null) { dx = x.cx; y = x.cy; }
+    return `<button class="g-cv s${i + 1}"${GIFTS[x.k] && GIFTS[x.k].special ? ' data-sp' : ''} style="left:calc(50% + ${dx}px - ${sz / 2}px);top:${y - sz / 2}px;width:${sz}px;height:${sz}px;--gl:${giftLight(x)};animation-delay:${-i * .9}s" data-act="giftown" data-u="${p.id}" data-id="${x.id}" data-sz="${sz}" aria-label="${esc((GIFTS[x.k] || {}).n || 'Sovg‘a')} #${x.s}"><img src="${giftImg(x.k, x.m)}" alt="" width="${sz}" height="${sz}" draggable="false"></button>`; }).join('')}</div>`;
 }
-// 🎁 Sovg'alar joylashuvi: bosib turib surasiz, boshqasining ustiga qo'yib yuborsangiz joyi almashadi. Birinchi 6 tasi muqovada.
+// 🎁 Muqovadagi sovg'ani bosib turib (0,4 s) istalgan joyga surib qo'yasiz — joyi saqlanadi (faqat o'z profilingizda)
+(() => {
+  let D = null, LP = 0, SUP = false;
+  document.addEventListener('pointerdown', e => {
+    let b = e.target.closest && e.target.closest('.g-cover.mine .g-cv'); if (!b) return;
+    const x0 = e.clientX, y0 = e.clientY; clearTimeout(LP);
+    const gid = b.dataset.id;
+    LP = setTimeout(() => {
+      if (!b.isConnected) b = document.querySelector(`.g-cover.mine .g-cv[data-id="${gid}"]`); if (!b) return;
+      const cov = b.closest('.g-cover'), r = cov.getBoundingClientRect(), k = cov.offsetWidth / (r.width || 1), br = b.getBoundingClientRect();
+      D = { b, cov, k, ox: (x0 - br.left) * k, oy: (y0 - br.top) * k, moved: false }; b.classList.add('drag'); cov.classList.add('editing'); navigator.vibrate && navigator.vibrate(12);
+      try { b.setPointerCapture(e.pointerId); } catch (er) {}
+    }, 400);
+    b._mv = ev => { if (!D && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8) clearTimeout(LP); };
+  }, true);
+  document.addEventListener('pointermove', e => {
+    const b = e.target.closest && e.target.closest('.g-cv'); if (b && b._mv) b._mv(e);
+    if (!D) return; e.preventDefault(); D.moved = true;
+    if (!D.b.isConnected) { const nb = document.querySelector(`.g-cover.mine .g-cv[data-id="${D.b.dataset.id}"]`); if (!nb) return; nb.classList.add('drag'); D.b = nb; D.cov = nb.closest('.g-cover'); D.cov.classList.add('editing'); }
+    const r = D.cov.getBoundingClientRect(), sz = +D.b.dataset.sz, W = D.cov.offsetWidth, H = D.cov.offsetHeight;
+    const L = Math.max(-sz * .3, Math.min(W - sz * .7, (e.clientX - r.left) * D.k - D.ox)), T = Math.max(-sz * .2, Math.min(H - sz * .8, (e.clientY - r.top) * D.k - D.oy));
+    D.b.style.left = L + 'px'; D.b.style.top = T + 'px';
+  }, { capture: true, passive: false });
+  const end = () => {
+    clearTimeout(LP); if (!D) return; const d = D; D = null; d.b.classList.remove('drag'); d.cov.classList.remove('editing'); SUP = true; setTimeout(() => { SUP = false; }, 350);
+    if (!d.moved) { renderPend(); return; }
+    const sz = +d.b.dataset.sz, W = d.cov.offsetWidth, cx = Math.round(parseFloat(d.b.style.left) + sz / 2 - W / 2), cy = Math.round(parseFloat(d.b.style.top) + sz / 2), id = +d.b.dataset.id;
+    const u = me(), c = u && GOWN[u.id], x = c && c.list.find(y => y.id === id); if (x) { x.cx = cx; x.cy = cy; }
+    server({ t: 'giftpos', id, x: cx, y: cy }); toast('📍 Sovg‘a joyi saqlandi'); renderPend();
+  };
+  document.addEventListener('pointerup', end, true); document.addEventListener('pointercancel', end, true);
+  document.addEventListener('click', e => { if (SUP && e.target.closest && e.target.closest('.g-cv')) { e.preventDefault(); e.stopPropagation(); SUP = false; } }, true);
+  document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.g-cover.mine .g-cv')) e.preventDefault(); }, true);
+})();
+// 🎁 Sovg'alar tartibi: bosib turib surasiz, boshqasining ustiga qo'yib yuborsangiz joyi almashadi. Birinchi 6 tasi muqovada.
 let GORD = null;
 function giftOrderSheet() {
   const u = me(); if (!u) return; const c = loadGifts(u.id);
@@ -1076,7 +1115,7 @@ function giftOrderTiles() {
       const u = me(), c = GOWN[u.id]; if (c) c.list.sort((p, q) => GORD.indexOf(p.id) - GORD.indexOf(q.id));
       const g = $('#go-grid'); if (g) g.innerHTML = giftOrderTiles();
       server({ t: 'giftorder', ids: GORD.slice(0, 60) }); }
-    document.querySelectorAll('.go-t.over').forEach(el => el.classList.remove('over'));
+    document.querySelectorAll('.go-t.over').forEach(el => el.classList.remove('over')); renderPend();
   };
   document.addEventListener('pointerup', end, true); document.addEventListener('pointercancel', end, true);
   document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.go-t')) e.preventDefault(); }, true);
@@ -2067,7 +2106,8 @@ function settings() {
       <div class="li set-row" style="flex-wrap:wrap"><span style="flex:1;min-width:160px"><b>🔤 Yozuv</b><span class="muted" style="display:block">Post va xabarlarni lotin yoki kirillda o‘qish</span></span>
         <div class="seg" style="grid-template-columns:repeat(3,64px)">${[['', 'Asl'], ['lat', 'Lotin'], ['cyr', 'Кирилл']].map(([k, l]) => `<button type="button" class="${(DB.script || '') === k ? 'on' : ''}" data-act="setscript" data-v="${k}" aria-pressed="${(DB.script || '') === k}">${l}</button>`).join('')}</div></div>
       ${row('🌙 Tungi rejim', 'Qorong‘i ko‘rinish, ko‘zni charchatmaydi', sw('theme', DB.theme === 'dark', 'Tungi rejim'))}
-      <button class="li set-row" style="width:100%;text-align:left" data-act="giftorder"><span style="flex:1"><b>🎁 Sovg‘alar joylashuvi</b><span class="muted" style="display:block">Profil muqovasida qaysi sovg‘a qayerda turishini tanlang</span></span><span class="muted">›</span></button>
+      <button class="li set-row" style="width:100%;text-align:left" data-act="giftplace"><span style="flex:1"><b>📍 Sovg‘alar joylashuvi</b><span class="muted" style="display:block">Muqovadagi sovg‘ani bosib turib, istalgan joyga suring</span></span><span class="muted">›</span></button>
+      <button class="li set-row" style="width:100%;text-align:left" data-act="giftorder"><span style="flex:1"><b>🔀 Sovg‘alar tartibi</b><span class="muted" style="display:block">Qaysi sovg‘alar muqovada, qaysilari bio ostida turishi</span></span><span class="muted">›</span></button>
       ${GLASS_OK && IS_PWA ? `<div class="li set-row" style="flex-wrap:wrap"><span style="flex:1;min-width:160px"><b>💧 Liquid glass</b><span class="muted" style="display:block">${glassPref() === 'auto' ? (glassTier() === 'liquid' ? 'Avto: Liquid — eng kuchli daraja yoqilgan ✨' : glassOn() ? 'Avto: yoqilgan — qurilmangiz bemalol tortadi' : 'Avto: o‘chirilgan — qurilmani sekinlashtirmaslik uchun') : glassPref() === 'on' ? 'Panel va menyular shaffof shishadek ko‘rinadi' : 'Oddiy ko‘rinish'}</span></span>
         <div class="seg" style="grid-template-columns:repeat(3,64px)">${[['auto', 'Avto'], ['on', 'Liquid'], ['off', 'Oddiy']].map(([k, l]) => `<button type="button" class="${glassPref() === k ? 'on' : ''}" data-act="glass" data-v="${k}" aria-pressed="${glassPref() === k}">${l}</button>`).join('')}</div></div>` : ''}
       <div class="li set-row" style="flex-wrap:wrap"><span style="flex:1;min-width:160px"><b>🔠 Matn o‘lchami</b><span class="muted" style="display:block">Postlar va xabarlar</span></span>
@@ -2406,6 +2446,7 @@ document.addEventListener('click', async e => {
     case 'tour': { try { localStorage.removeItem(tourKey()); } catch (e) {} go('/'); setTimeout(() => tourOpen(0), 500); break; }
     case 'themes': themeSheet(); break;
     case 'giftorder': giftOrderSheet(); break;
+    case 'giftplace': { go('/@' + u.u); setTimeout(() => { toast('📍 Muqovadagi sovg‘ani bosib turing va istalgan joyga suring'); const b = document.querySelector('.g-cover.mine .g-cv'); b && b.classList.add('hint'); setTimeout(() => b && b.classList.remove('hint'), 2400); }, 500); break; }
     case 'closesheet': closeSheet(); loadGifts(me().id, true); break;
     case 'settheme': { if (DB.theme !== el.dataset.v) { DB.theme = el.dataset.v; save(); const y = scrollY; render(); scrollTo(0, y); } themeSheet(); break; }
     case 'setglass': { try { localStorage.setItem('lz_glass', el.dataset.v); localStorage.removeItem('lz_glass_slow'); } catch (e) {} glassApply(); const y = scrollY; render(); scrollTo(0, y); themeSheet(); break; }
