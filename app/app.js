@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.50.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.50.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -927,6 +927,14 @@ function gsend(g, s) {
   api('act', { method: 'POST', body: { t: 'gscore', game: g, score: Math.floor(s) } }).then(() => { GLB.at = 0; });
 }
 // ❌⭕ Kompyuterga qarshi g'alaba ham X/O reytingiga qo'shiladi
+// 🔢 Eski xato tuzatildi: 2048 dan keyin "Davom etish" bosilgan o'yinlar reytingga yozilmagan edi.
+// Telefonda saqlangan eng yaxshi natija bir marta reytingga yuboriladi.
+function g48Fix() {
+  if (!SESSION) return; let done = null, best = 0, o = {};
+  try { done = localStorage.getItem('lz_g48fix'); best = Number(localStorage.getItem('lahzam_2048_best')) || 0; o = JSON.parse(localStorage.getItem('lahzam_wk_2048')) || {}; } catch (e) { return; }
+  if (done) return; try { localStorage.setItem('lz_g48fix', '1'); } catch (e) {}
+  if (best > (o.s || 0) && o.wk === wkKey()) gsend('2048', best);
+}
 function xoSyncOld() { // avval qurilmada yig'ilgan g'alabalar bir marta serverga
   if (!SESSION) return; try { if (localStorage.getItem('lahzam_xo_synced')) return; const n = (JSON.parse(localStorage.getItem('lahzam_xo_best')) || {}).w | 0;
     localStorage.setItem('lahzam_xo_synced', '1'); if (n > 0) api('act', { method: 'POST', body: { t: 'xobotsync', n } }).then(() => { GLB.at = 0; }); } catch (e) {}
@@ -3540,7 +3548,7 @@ api('auth/me').then(async r => {
   if (DB.me !== before) render();
   if (SESSION) await sync(true); else render();
   if (G_WELCOME !== null && SESSION) { go(afterLogin()); toast(`Xush kelibsiz${G_WELCOME ? ', ' + G_WELCOME : ''} 👋`); if (isAdminSession()) refreshAdm(); } G_WELCOME = null;
-  if (SESSION) { applyIcon(); setTimeout(() => { if (standalone() || instSeen()) maybeAskPush(); }, 3000); }
+  if (SESSION) { applyIcon(); g48Fix(); setTimeout(() => { if (standalone() || instSeen()) maybeAskPush(); }, 3000); }
 });
 // Jonli yangilanish (CPU tejamkor): chat 3 s, boshqa sahifalar 20 s, fonda 30 s
 // 💤 1 daqiqa hech narsa qilinmasa so'rovlar to'xtaydi; qimirlashi bilan darhol yangilanadi

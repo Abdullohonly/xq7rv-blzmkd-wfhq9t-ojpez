@@ -92,7 +92,7 @@
     wrap.addEventListener('click', e => {
       if (e.target === wrap || e.target.closest('[data-close]')) return close();
       if (e.target.closest('[data-new]')) { if (score && !ended) finish(); reset(); }
-      if (e.target.closest('[data-cont]')) { keepGoing = true; draw(); }
+      if (e.target.closest('[data-cont]')) { keepGoing = true; ended = false; draw(); } // davom etsa, yakuniy (kattaroq) natija ham reyting va rekordga yoziladi
       if (e.target.closest('[data-sound]')) { try { localStorage.setItem(SOUND_KEY, soundOn() ? '0' : '1'); } catch (err) {} setSnd(); }
     });
     reset(); boardEl.focus();
