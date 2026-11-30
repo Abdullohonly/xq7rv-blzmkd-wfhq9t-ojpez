@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.40.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.41.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -20,6 +20,37 @@ const EMOJIS = ['😀','😃','😄','😁','😆','😅','😂','🤣','🙂','
   '❤️','🧡','💛','💚','💙','💜','🖤','🤍','💔','💯','✨','⭐','🌟','🔥','⚡','🎉','🎁','🏆','⚽','🎮','📚','✏️','💻','📱','⏰','✅','❌','❓','❗',
   '🌙','🕌','📿','🤲','🌹','🌸','🌷','🌻','☀️','🌈','❄️','☕','🍵','🍉','🍎','🍰','🍕','🍔','🍟','🍫','🚗','✈️','🏠','🇺🇿'];
 let EMO_OPEN = false, EMO_POS = null;
+// ✨ Shisha (glass) ko'rinish: iPhone/Mac'da avtomatik. GPU zaif bo'lsa (eski Intel grafikali Mac) yoki lenta sekin aylansa (kadrlar tushib ketsa) o'zi o'chadi.
+// Sozlamalar → Ko'rinish: Avto / Yoqiq / O'chiq. Blur faqat yopishqoq panellarda (tepa, menyu, chat qutisi, oynalar) — kartalar oddiy shaffof, shuning uchun yengil.
+const APPLE_DEV = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+const GLASS_OK = typeof CSS !== 'undefined' && (CSS.supports('backdrop-filter', 'blur(2px)') || CSS.supports('-webkit-backdrop-filter', 'blur(2px)'));
+const glassPref = () => { try { return localStorage.getItem('lz_glass') || 'auto'; } catch (e) { return 'auto'; } };
+function gpuWeak() {
+  let g; try { g = localStorage.getItem('lz_gpu'); } catch (e) {}
+  if (g == null) { g = ''; try { const c = document.createElement('canvas').getContext('webgl'); const x = c && c.getExtension('WEBGL_debug_renderer_info'); g = x ? String(c.getParameter(x.UNMASKED_RENDERER_WEBGL)) : ''; c && c.getExtension('WEBGL_lose_context') && c.getExtension('WEBGL_lose_context').loseContext(); } catch (e) {} try { localStorage.setItem('lz_gpu', g); } catch (e) {} }
+  return /Intel.*(HD|Iris)( Graphics)?( [2-6]\d{2,3}| \d{3,4}\b|$)|Intel\(R\) HD|PowerVR|SwiftShader|llvmpipe/i.test(g); // eski Intel / dasturiy grafika
+}
+function glassOn() {
+  if (!GLASS_OK) return false; const p = glassPref(); if (p === 'on') return true; if (p === 'off') return false;
+  let slow = false; try { slow = localStorage.getItem('lz_glass_slow') === '1'; } catch (e) {}
+  return APPLE_DEV && !slow && !matchMedia('(prefers-reduced-transparency: reduce)').matches && !gpuWeak();
+}
+function glassApply() { const on = glassOn(); document.documentElement.toggleAttribute('data-glass', on); if (on && glassPref() === 'auto') glassWatch(); }
+// Avto rejimda: aylantirish paytida kadr tezligini o'lchaymiz. 3 ta o'lchovdan 2 tasi 40 fps dan past bo'lsa — o'chiramiz.
+let GW = null;
+function glassWatch() {
+  if (GW) return; GW = { n: 0, low: 0, busy: false };
+  const meas = () => {
+    if (GW.busy || GW.n >= 3 || !document.documentElement.hasAttribute('data-glass')) return; GW.busy = true;
+    let f = 0; const t0 = performance.now(); const tick = t => { f++; if (t - t0 < 1500) requestAnimationFrame(tick); else done(f / ((t - t0) / 1000)); }; requestAnimationFrame(tick);
+  };
+  const done = fps => {
+    GW.busy = false; GW.n++; if (fps < 40) GW.low++;
+    if (GW.low >= 2) { try { localStorage.setItem('lz_glass_slow', '1'); } catch (e) {} document.documentElement.removeAttribute('data-glass'); removeEventListener('scroll', meas); toast('✨ Shisha ko‘rinish qurilmani sekinlashtirgani uchun o‘chirildi. Sozlamalarda qayta yoqish mumkin'); }
+    else if (GW.n >= 3) removeEventListener('scroll', meas);
+  };
+  addEventListener('scroll', meas, { passive: true });
+}
 const rxMoreBtn = (c, m) => `<button type="button" class="rx-more" data-act="rxmore" data-c="${c}" data-m="${m}" aria-label="Ko‘proq reaksiya">➕</button>`;
 const emoPanel = () => `<div id="emo-pan" role="group" aria-label="Emojilar">${EMOJIS.map(x => `<button type="button" data-act="emoput" data-e="${x}" aria-label="${x}">${x}</button>`).join('')}</div>`;
 const now = () => Date.now();
@@ -526,7 +557,7 @@ function tourEnd() {
 }
 function render() {
   ctxClose();
-  document.documentElement.dataset.theme = DB.theme;
+  document.documentElement.dataset.theme = DB.theme; glassApply();
   document.documentElement.dataset.fs = DB.fs || 'md';
   { let a = '', cb = ''; try { a = localStorage.getItem('lz_acc') || ''; cb = localStorage.getItem('lz_cbg') || ''; } catch (e) {} const pl = !!(me() && me().star); document.documentElement.dataset.acc = pl ? a : ''; document.documentElement.dataset.cbg = pl ? cb : ''; }
   const [name, arg] = route();
@@ -1848,6 +1879,8 @@ function settings() {
       <div class="li set-row" style="flex-wrap:wrap"><span style="flex:1;min-width:160px"><b>🔤 Yozuv</b><span class="muted" style="display:block">Post va xabarlarni lotin yoki kirillda o‘qish</span></span>
         <div class="seg" style="grid-template-columns:repeat(3,64px)">${[['', 'Asl'], ['lat', 'Lotin'], ['cyr', 'Кирилл']].map(([k, l]) => `<button type="button" class="${(DB.script || '') === k ? 'on' : ''}" data-act="setscript" data-v="${k}" aria-pressed="${(DB.script || '') === k}">${l}</button>`).join('')}</div></div>
       ${row('🌙 Tungi rejim', 'Qorong‘i ko‘rinish, ko‘zni charchatmaydi', sw('theme', DB.theme === 'dark', 'Tungi rejim'))}
+      ${GLASS_OK ? `<div class="li set-row" style="flex-wrap:wrap"><span style="flex:1;min-width:160px"><b>✨ Shisha ko‘rinish</b><span class="muted" style="display:block">${glassPref() === 'auto' ? (glassOn() ? 'Avto: yoqilgan — qurilmangiz bemalol tortadi' : (APPLE_DEV ? 'Avto: o‘chirilgan — qurilmani sekinlashtirmaslik uchun' : 'Avto: iPhone va Mac’da yoqiladi')) : 'Panel va menyular shaffof shishadek ko‘rinadi'}</span></span>
+        <div class="seg" style="grid-template-columns:repeat(3,64px)">${[['auto', 'Avto'], ['on', 'Yoqiq'], ['off', 'O‘chiq']].map(([k, l]) => `<button type="button" class="${glassPref() === k ? 'on' : ''}" data-act="glass" data-v="${k}" aria-pressed="${glassPref() === k}">${l}</button>`).join('')}</div></div>` : ''}
       <div class="li set-row" style="flex-wrap:wrap"><span style="flex:1;min-width:160px"><b>🔠 Matn o‘lchami</b><span class="muted" style="display:block">Postlar va xabarlar</span></span>
         <div class="seg" style="grid-template-columns:repeat(3,64px)">${[['sm', 'A-'], ['md', 'A'], ['lg', 'A+']].map(([k, l]) => `<button type="button" class="${fs === k ? 'on' : ''}" data-act="fs" data-v="${k}" aria-pressed="${fs === k}">${l}</button>`).join('')}</div></div>
     </div>
@@ -2174,6 +2207,7 @@ document.addEventListener('click', async e => {
       loadQR(url); break;
     }
     case 'tour': { try { localStorage.removeItem(tourKey()); } catch (e) {} go('/'); setTimeout(() => tourOpen(0), 500); break; }
+    case 'glass': { try { localStorage.setItem('lz_glass', el.dataset.v); if (el.dataset.v !== 'auto') localStorage.removeItem('lz_glass_slow'); } catch (e) {} glassApply(); const y = scrollY; render(); scrollTo(0, y); break; }
     case 'theme': { DB.theme = DB.theme === 'dark' ? 'light' : 'dark'; save(); closeSheet(); const y = scrollY; render(); scrollTo(0, y); break; }
     case 'logout': $('#modal-root').innerHTML = ''; el.disabled = true; try { localStorage.setItem('lahzam_noauto', '1'); window.google && google.accounts && google.accounts.id.disableAutoSelect(); } catch (e) {} const lo = await api(el.dataset.all ? 'auth/me?all=1' : 'auth/me', { method: 'DELETE' }); ADM = { checked: false, configured: false, verified: false }; if (lo.user) { adoptSession(lo.user); ALT = null; save(); location.href = '/'; break; } adoptSession(null); AUTH = { step: 'start' }; save(); $('#modal-root').innerHTML = ''; go('/kirish'); toast('Akkauntdan chiqdingiz 👋'); break;
     case 'reset': { const keep = DB; DB = Object.assign(fresh(keep), { me: keep.me, sess: keep.sess, users: keep.users.filter(x => x.id === keep.me) }); SYNC.sig = ''; SYNC.fs = ''; save(); toast('Yangilanmoqda…'); await sync(true); render(); break; }
