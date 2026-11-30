@@ -1243,5 +1243,10 @@ html[data-glass=liquid] .sheet{background:color-mix(in srgb,var(--bg) 72%,transp
   .side.dragging .snav{cursor:grabbing}
   .side.dragging .nav-ind{transition:none}
   .side.dragging .snav.hov{color:var(--acc)}
-  html[data-glass=liquid] .side.dragging .nav-ind{scale:1.06 1.12;box-shadow:inset 1.5px 1.5px 0 #fff,inset 0 0 18px rgba(255,255,255,.8),0 14px 32px rgba(60,30,10,.22)}
 }
+/* 💧 Kompyuter: chap menyu pufagi WebGL shisha linza */
+.side{position:sticky}
+.side-gl{position:absolute;left:0;top:0;pointer-events:none;z-index:2}
+.side.gl > .nav-ind{opacity:0}
+.side .nav-ind{transform-origin:center}
+html[data-glass=liquid] .side .nav-ind.go{animation:none}
