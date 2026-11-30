@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.46.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.46.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -2340,7 +2340,7 @@ const padHTML = (act, title, sub, bio) => `<div class="lk-box"><img src="/icon-1
 let LKS = null; // { mode: 'set1'|'set2'|'unlock', pin, first }
 function lockDots(n, bad) { const d = $('#lk-dots'); if (!d) return; [...d.children].forEach((x, i) => x.classList.toggle('on', i < n)); d.classList.toggle('bad', !!bad); if (bad) { navigator.vibrate && navigator.vibrate([40, 40, 40]); setTimeout(() => { d.classList.remove('bad'); lockDots(0); }, 450); } }
 function lockSetSheet() { LKS = { mode: 'set1', pin: '' }; sheet(`<div class="lk-sheet">${padHTML('lkkey', 'Parol o‘ylab toping', '4 ta raqam', false)}</div>`); }
-let LOCKED = false, HIDDEN_AT = 0;
+let LOCKED = false, HIDDEN_AT = 0, BIO_BUSY = 0; // Face ID oynasi ochilganda iOS sahifani "yashirin" deb biladi — bu paytda qayta qulflamaymiz
 function lockShow() {
   const L = LK.get(); if (!L || !IS_PWA || document.getElementById('lk-scr')) return;
   LOCKED = true; LKS = { mode: 'unlock', pin: '' };
@@ -2350,7 +2350,7 @@ function lockShow() {
   if (L.bio && !/iPhone|iPad/.test(navigator.userAgent)) setTimeout(() => lockBio(), 250); // Android: barmoq izi oynasi o'zi chiqadi; iPhone'da tugmani bosish kerak (Safari talabi)
 }
 function lockHide() { const d = document.getElementById('lk-scr'); if (d) { d.classList.add('out'); setTimeout(() => d.remove(), 260); } LOCKED = false; LKS = null; document.documentElement.classList.remove('lk-on'); }
-async function lockBio() { const L = LK.get(); if (!L || !L.bio) return; try { if (await bioCheck(L.bio)) lockHide(); } catch (e) { const s = $('#lk-s'); if (s) s.textContent = 'Parolni kiriting'; } }
+function lockBio() { const L = LK.get(); if (!L || !L.bio) return; BIO_BUSY = Date.now(); bioCheck(L.bio).then(ok => { if (ok) lockHide(); }).catch(e => { const s = $('#lk-s'); if (s) s.textContent = e && e.name === 'NotAllowedError' ? 'Parolni kiriting yoki ' + BIO_NAME + ' belgisini bosing' : 'Parolni kiriting'; }).finally(() => { BIO_BUSY = Date.now(); }); }
 async function lockKey(v) {
   if (!LKS) return; const L = LK.get();
   if (LKS.wait && Date.now() < LKS.wait) { const s = $('#lk-s'); if (s) s.textContent = `Biroz kuting: ${Math.ceil((LKS.wait - Date.now()) / 1000)} s`; return; }
@@ -2378,8 +2378,9 @@ async function lockKey(v) {
 }
 document.addEventListener('visibilitychange', () => {
   const L = LK.get(); if (!L || !IS_PWA) return;
+  if (Date.now() - BIO_BUSY < 4000 || document.getElementById('lk-scr')) { HIDDEN_AT = 0; return; }
   if (document.hidden) HIDDEN_AT = Date.now();
-  else if (HIDDEN_AT && Date.now() - HIDDEN_AT >= (L.after || 0) * 1000 + 800) lockShow();
+  else if (HIDDEN_AT && Date.now() - HIDDEN_AT >= Math.max(2000, (L.after || 0) * 1000)) { HIDDEN_AT = 0; lockShow(); }
 });
 if (LK.get() && IS_PWA) { if (document.body) lockShow(); else document.addEventListener('DOMContentLoaded', lockShow); }
 function sheet(html) {
@@ -2530,7 +2531,10 @@ document.addEventListener('click', async e => {
     case 'closesheet0': closeSheet(); { const y = scrollY; render(); scrollTo(0, y); } break;
     case 'lockbio': { const L = LK.get(); if (!L) break;
       if (L.bio) { L.bio = null; LK.set(L); closeSheet(); toast(BIO_NAME + ' o‘chirildi'); const y = scrollY; render(); scrollTo(0, y); break; }
-      (async () => { try { if (!(await bioAvailable())) { toast(`Bu telefonda ${BIO_NAME} topilmadi`, true); return; } const id = await bioRegister(); const L2 = LK.get(); if (L2) { L2.bio = id; LK.set(L2); } closeSheet(); toast(`✅ ${BIO_NAME} qo‘shildi`); const y = scrollY; render(); scrollTo(0, y); } catch (e) { toast(`${BIO_NAME} qo‘shilmadi`, true); } })();
+      { if (!window.PublicKeyCredential) { toast(`Bu telefonda ${BIO_NAME} ishlamaydi`, true); break; }
+        BIO_BUSY = Date.now(); const pr = bioRegister(); // Safari: create() bosish ichida darhol chaqirilishi shart (oldidan await bo'lmasin)
+        pr.then(id => { const L2 = LK.get(); if (L2) { L2.bio = id; LK.set(L2); } closeSheet(); toast(`✅ ${BIO_NAME} qo‘shildi`); const y = scrollY; render(); scrollTo(0, y); })
+          .catch(e => toast(`${BIO_NAME} qo‘shilmadi${e && e.name === 'NotAllowedError' ? ' (bekor qilindi)' : e && e.name ? ': ' + e.name : ''}`, true)).finally(() => { BIO_BUSY = Date.now(); }); }
       break; }
     case 'giftorder': giftOrderSheet(); break;
     case 'giftplace': { go('/@' + u.u); setTimeout(() => { toast('📍 Muqovadagi sovg‘ani bosib turing va istalgan joyga suring'); const b = document.querySelector('.g-cover.mine .g-cv'); b && b.classList.add('hint'); setTimeout(() => b && b.classList.remove('hint'), 2400); }, 500); break; }
