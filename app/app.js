@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.46.3'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.46.4'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -2311,7 +2311,7 @@ function themeSheet() {
 // 🔒 Ilova qulfi — faqat o'rnatilgan ilovada, hammasi telefon xotirasida (serverga hech narsa ketmaydi).
 // 4 xonali parol (to'g'ri yozilsa o'zi ochiladi) + iPhone'da Face ID / Android'da barmoq izi (WebAuthn, platforma autentifikatori).
 const LK = { key: 'lz_lock', get() { try { return JSON.parse(localStorage.getItem(this.key) || 'null'); } catch (e) { return null; } }, set(v) { try { v ? localStorage.setItem(this.key, JSON.stringify(v)) : localStorage.removeItem(this.key); } catch (e) {} } };
-const BIO_NAME = /iPhone|iPad|Macintosh/.test(navigator.userAgent) ? 'Face ID' : 'Barmoq izi';
+const BIO_NAME = /iPhone|iPad|Macintosh/.test(navigator.userAgent) ? 'Face ID' : 'Yuz yoki barmoq izi'; // Android: telefonda o'rnatilgan biometrika (yuz yoki barmoq) — tizim o'zi tanlaydi
 async function pinHash(pin, salt) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + pin + ':lahzam')); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
