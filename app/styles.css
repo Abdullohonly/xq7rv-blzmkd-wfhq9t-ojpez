@@ -1250,3 +1250,18 @@ html[data-glass=liquid] .sheet{background:color-mix(in srgb,var(--bg) 72%,transp
 .side.gl > .nav-ind{opacity:0}
 .side .nav-ind{transform-origin:center}
 html[data-glass=liquid] .side .nav-ind.go{animation:none}
+/* ❄️ Qish rejimi: "lahzam" yozuvi ustida qor qalpoq, ostida mayda qor yog'adi */
+html.snowy .top .brand{overflow:visible}
+html.snowy .brand b,html.snowy .side-brand b,html.snowy .brand-t{position:relative}
+html.snowy .brand b::before,html.snowy .side-brand b::before{content:"";position:absolute;left:-3%;right:-2%;top:.05em;height:.34em;pointer-events:none;z-index:1;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 14' preserveAspectRatio='none'%3E%3Cpath fill='%23fff' d='M0 9C3 4 8 2 14 4 19 1 27 0 33 4 40 1 47 0 55 3 63 0 71 1 77 4 84 1 92 2 100 8V10C96 12 93 10 90 11 89 14 86 14 85 11 79 13 73 10 67 12 63 11 59 13 55 11 54 14 51 14 50 11 44 13 38 10 32 12 27 10 22 13 17 11 16 13.5 13 13.5 12 11 7 12 3 10 0 11Z'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat;
+  filter:drop-shadow(0 1px 1px rgba(40,70,120,.35))}
+html.snowy .brand b::before{top:-.1em}
+html.snowy .side-brand b::after,html.snowy .brand-t::after{content:"";position:absolute;left:4%;right:4%;top:92%;height:26px;pointer-events:none;z-index:1;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='46' height='34'%3E%3Cg fill='%23fff'%3E%3Ccircle cx='15.2' cy='5.8' r='1.22' opacity='0.58'/%3E%3Ccircle cx='24.6' cy='12.7' r='0.75' opacity='0.78'/%3E%3Ccircle cx='2.6' cy='14.9' r='0.76' opacity='0.59'/%3E%3Ccircle cx='19.7' cy='27.5' r='0.80' opacity='0.65'/%3E%3Ccircle cx='28.6' cy='31.3' r='1.16' opacity='0.73'/%3E%3C/g%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='41'%3E%3Cg fill='%23fff'%3E%3Ccircle cx='27.4' cy='2.8' r='0.93' opacity='0.68'/%3E%3Ccircle cx='4.9' cy='5.6' r='0.65' opacity='0.92'/%3E%3Ccircle cx='5.9' cy='23.7' r='0.82' opacity='0.72'/%3E%3C/g%3E%3C/svg%3E");background-size:46px 34px,29px 41px;background-position:0 0,13px 7px;
+  -webkit-mask:linear-gradient(#000 0,#000 30%,transparent);mask:linear-gradient(#000 0,#000 30%,transparent);
+  animation:brsnow 3.2s linear infinite}
+html.snowy .brand-t::after{top:100%;height:16px;left:0;right:0}
+html.snowy:not([data-theme=dark]) .side-brand b::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='46' height='34'%3E%3Cg fill='%238eaed6'%3E%3Ccircle cx='15.2' cy='5.8' r='1.22' opacity='0.58'/%3E%3Ccircle cx='24.6' cy='12.7' r='0.75' opacity='0.78'/%3E%3Ccircle cx='2.6' cy='14.9' r='0.76' opacity='0.59'/%3E%3Ccircle cx='19.7' cy='27.5' r='0.80' opacity='0.65'/%3E%3Ccircle cx='28.6' cy='31.3' r='1.16' opacity='0.73'/%3E%3C/g%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='41'%3E%3Cg fill='%238eaed6'%3E%3Ccircle cx='27.4' cy='2.8' r='0.93' opacity='0.68'/%3E%3Ccircle cx='4.9' cy='5.6' r='0.65' opacity='0.92'/%3E%3Ccircle cx='5.9' cy='23.7' r='0.82' opacity='0.72'/%3E%3C/g%3E%3C/svg%3E")}
+@keyframes brsnow{to{background-position:0 34px,13px 48px}}
+@media (prefers-reduced-motion:reduce){html.snowy .side-brand b::after,html.snowy .brand-t::after{animation:none}}

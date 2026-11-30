@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.49.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.49.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -1805,6 +1805,7 @@ function xoPoll() {
   if (!live.length) return;
   const waiting = live.some(m => { const G = m.xo; return G.t === 'x' ? G.x !== u.id : G.o == null ? G.x === u.id : G.o !== u.id; });
   XOQ.t = setTimeout(async () => {
+    if (Date.now() - LAST_ACT > 60e3) return; // 💤 1 daqiqa qimirlamasa XO so'rovlari ham to'xtaydi (qimirlasa wake() qayta yoqadi)
     if (document.visibilityState !== 'visible' || XOQ.busy) return xoPoll();
     const r = await api('act', { method: 'POST', body: { t: 'xoget', msgs: live.map(m => m.id) } }).catch(() => null);
     let changed = false, ended = false;
@@ -2367,7 +2368,7 @@ const admWhen = t => { const d = new Date(t); return isNaN(d) ? '' : `${d.toLoca
 const snowOn = () => { let v = null; try { v = localStorage.getItem('lz_snow'); } catch (e) {} if (v) return v === 'on'; try { return !matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return true; } };
 const SN = { cv: null, raf: 0, F: null };
 function snowApply() {
-  const on = snowOn();
+  const on = snowOn(); document.documentElement.classList.toggle('snowy', on); // ❄️ Lahzam yozuvi ustida qor qalpoq + ostida mayda qor
   if (!on) { cancelAnimationFrame(SN.raf); SN.raf = 0; if (SN.cv) { SN.cv.remove(); SN.cv = null; } return; }
   if (!SN.cv) { SN.cv = document.createElement('canvas'); SN.cv.id = 'snow'; SN.cv.setAttribute('aria-hidden', 'true'); document.body.appendChild(SN.cv); }
   if (!SN.raf && !document.hidden) SN.raf = requestAnimationFrame(snowFrame);
@@ -3519,7 +3520,7 @@ api('auth/me').then(async r => {
 // Jonli yangilanish (CPU tejamkor): chat 3 s, boshqa sahifalar 20 s, fonda 30 s
 // 💤 1 daqiqa hech narsa qilinmasa so'rovlar to'xtaydi; qimirlashi bilan darhol yangilanadi
 let LAST_ACT = Date.now();
-const wake = () => { const idle = Date.now() - LAST_ACT > 60e3; LAST_ACT = Date.now(); if (idle && SESSION && document.visibilityState === 'visible') sync(); }; // uyg'onganda: faqat o'zgargan bo'limlar keladi (to'liq yuklash emas)
+const wake = () => { const idle = Date.now() - LAST_ACT > 60e3; LAST_ACT = Date.now(); if (idle && SESSION && document.visibilityState === 'visible') { sync(); XOQ.idle = 0; xoPoll(); } }; // uyg'onganda: faqat o'zgargan bo'limlar keladi (to'liq yuklash emas)
 ['pointerdown', 'keydown', 'touchstart', 'wheel', 'scroll'].forEach(ev => addEventListener(ev, wake, { passive: true, capture: true }));
 let MM = 0; addEventListener('mousemove', () => { const t = Date.now(); if (t - MM > 2000) { MM = t; wake(); } }, { passive: true });
 setInterval(() => {
