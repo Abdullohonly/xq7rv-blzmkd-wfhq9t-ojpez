@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.46.5'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.47.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -24,6 +24,7 @@ let EMO_OPEN = false, EMO_POS = null;
 // Sozlamalar → Ko'rinish: Avto / Yoqiq / O'chiq. Blur faqat yopishqoq panellarda (tepa, menyu, chat qutisi, oynalar) — kartalar oddiy shaffof, shuning uchun yengil.
 const APPLE_DEV = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
 // Shisha rejimlari faqat ilova sifatida o'rnatilganda (asosiy ekrandan ochilganda) ishlaydi
+const IS_DESK = (() => { try { return matchMedia('(min-width:1080px) and (hover:hover)').matches; } catch (e) { return false; } })(); // 💻 kompyuter
 const IS_PWA = (() => { try { return matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true; } catch (e) { return false; } })();
 const GLASS_OK = typeof CSS !== 'undefined' && (CSS.supports('backdrop-filter', 'blur(2px)') || CSS.supports('-webkit-backdrop-filter', 'blur(2px)'));
 const glassPref = () => { try { return localStorage.getItem('lz_glass') || 'auto'; } catch (e) { return 'auto'; } };
@@ -37,7 +38,7 @@ const SAFARI_V = (() => { const m = /Version\/(\d+)[.\d]* (Mobile\/\S+ )?Safari/
 const glassSlow = () => { try { return +localStorage.getItem('lz_glass_slow') || 0; } catch (e) { return 0; } }; // 1: liquid sekin, 2: shisha ham sekin
 function gpuStrong() { let g = ''; try { g = localStorage.getItem('lz_gpu') || ''; } catch (e) {} return /Apple M\d|Apple A1[7-9]|Apple A[2-9]\d|Adreno \(TM\) ([6-9]\d{2})|Adreno.*\b(6[4-9]\d|[7-9]\d{2})\b|Mali-G(7[1-9]|[89]\d|[67]\d\d)|Immortalis|Xclipse/i.test(g); }
 function glassTier() {
-  if (!GLASS_OK || !IS_PWA) return ''; const p = glassPref(); if (p === 'off') return '';
+  if (!GLASS_OK || !(IS_PWA || IS_DESK)) return ''; const p = glassPref(); if (p === 'off') return '';
   const weak = gpuWeak(), liquidOk = !weak && (SAFARI_V >= 26 || gpuStrong());
   if (p === 'on') return weak ? 'glass' : 'liquid'; // foydalanuvchi o'zi tanladi: Liquid
   if (matchMedia('(prefers-reduced-transparency: reduce)').matches || weak || !(APPLE_DEV || gpuStrong())) return '';
@@ -2108,7 +2109,7 @@ function settings() {
       ${row('🌙 Tungi rejim', 'Qorong‘i ko‘rinish, ko‘zni charchatmaydi', sw('theme', DB.theme === 'dark', 'Tungi rejim'))}
       <button class="li set-row" style="width:100%;text-align:left" data-act="giftplace"><span style="flex:1"><b>📍 Sovg‘alar joylashuvi</b><span class="muted" style="display:block">Muqovadagi sovg‘ani bosib turib, istalgan joyga suring</span></span><span class="muted">›</span></button>
       <button class="li set-row" style="width:100%;text-align:left" data-act="giftorder"><span style="flex:1"><b>🔀 Sovg‘alar tartibi</b><span class="muted" style="display:block">Qaysi sovg‘alar muqovada, qaysilari bio ostida turishi</span></span><span class="muted">›</span></button>
-      ${GLASS_OK && IS_PWA ? `<div class="li set-row" style="flex-wrap:wrap"><span style="flex:1;min-width:160px"><b>💧 Liquid glass</b><span class="muted" style="display:block">${glassPref() === 'auto' ? (glassTier() === 'liquid' ? 'Avto: Liquid — eng kuchli daraja yoqilgan ✨' : glassOn() ? 'Avto: yoqilgan — qurilmangiz bemalol tortadi' : 'Avto: o‘chirilgan — qurilmani sekinlashtirmaslik uchun') : glassPref() === 'on' ? 'Panel va menyular shaffof shishadek ko‘rinadi' : 'Oddiy ko‘rinish'}</span></span>
+      ${GLASS_OK && (IS_PWA || IS_DESK) ? `<div class="li set-row" style="flex-wrap:wrap"><span style="flex:1;min-width:160px"><b>💧 Liquid glass</b><span class="muted" style="display:block">${glassPref() === 'auto' ? (glassTier() === 'liquid' ? 'Avto: Liquid — eng kuchli daraja yoqilgan ✨' : glassOn() ? 'Avto: yoqilgan — qurilmangiz bemalol tortadi' : 'Avto: o‘chirilgan — qurilmani sekinlashtirmaslik uchun') : glassPref() === 'on' ? 'Panel va menyular shaffof shishadek ko‘rinadi' : 'Oddiy ko‘rinish'}</span></span>
         <div class="seg" style="grid-template-columns:repeat(3,64px)">${[['auto', 'Avto'], ['on', 'Liquid'], ['off', 'Oddiy']].map(([k, l]) => `<button type="button" class="${glassPref() === k ? 'on' : ''}" data-act="glass" data-v="${k}" aria-pressed="${glassPref() === k}">${l}</button>`).join('')}</div></div>` : ''}
       <div class="li set-row" style="flex-wrap:wrap"><span style="flex:1;min-width:160px"><b>🔠 Matn o‘lchami</b><span class="muted" style="display:block">Postlar va xabarlar</span></span>
         <div class="seg" style="grid-template-columns:repeat(3,64px)">${[['sm', 'A-'], ['md', 'A'], ['lg', 'A+']].map(([k, l]) => `<button type="button" class="${fs === k ? 'on' : ''}" data-act="fs" data-v="${k}" aria-pressed="${fs === k}">${l}</button>`).join('')}</div></div>
@@ -2300,13 +2301,51 @@ after.admin = async () => {
 
 const admWhen = t => { const d = new Date(t); return isNaN(d) ? '' : `${d.toLocaleDateString('uz-UZ', { day: '2-digit', month: '2-digit', year: 'numeric' })} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 /* ---------------- modals ---------------- */
+// ❄️ Qor: telefon/planshetda orqa fonda qor parchalari yog'adi (kompyuterda yo'q). Ko'rinish oynasidan o'chiriladi.
+// Hammasi telefonda chiziladi; ilova yashirin bo'lsa yoki "harakatni kamaytirish" yoqilgan bo'lsa to'xtaydi.
+const snowOn = () => { if (IS_DESK) return false; let v = null; try { v = localStorage.getItem('lz_snow'); } catch (e) {} if (v) return v === 'on'; try { return !matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return true; } };
+const SN = { cv: null, raf: 0, F: null };
+function snowApply() {
+  const on = snowOn();
+  if (!on) { cancelAnimationFrame(SN.raf); SN.raf = 0; if (SN.cv) { SN.cv.remove(); SN.cv = null; } return; }
+  if (!SN.cv) { SN.cv = document.createElement('canvas'); SN.cv.id = 'snow'; SN.cv.setAttribute('aria-hidden', 'true'); document.body.appendChild(SN.cv); }
+  if (!SN.raf && !document.hidden) SN.raf = requestAnimationFrame(snowFrame);
+}
+function snowInit(W, H) {
+  const mk = z => { const r = z === 0 ? 1.6 + Math.random() * 1.2 : z === 1 ? 2.8 + Math.random() * 1.8 : 5 + Math.random() * 4; return { z, x: Math.random() * W, y: Math.random() * H, r, v: [16, 28, 44][z] * (.8 + Math.random() * .4), a: Math.random() * 6.28, w: .3 + Math.random() * .9, sw: [6, 10, 16][z] * (.5 + Math.random()), rot: Math.random() * 6.28, rv: (Math.random() - .5) * 1.2, o: [.5, .75, .9][z] }; };
+  const n = Math.round(W * H / 9000); SN.F = [...Array.from({ length: Math.round(n * .56) }, () => mk(0)), ...Array.from({ length: Math.round(n * .32) }, () => mk(1)), ...Array.from({ length: Math.max(3, Math.round(n * .12)) }, () => mk(2))];
+}
+let SN_LAST = 0;
+function snowFrame(now) {
+  SN.raf = 0; const cv = SN.cv; if (!cv || document.hidden) return;
+  const dpr = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); snowInit(W, H); }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const dt = Math.min(.05, SN_LAST ? (now - SN_LAST) / 1000 : .016); SN_LAST = now;
+  const dark = DB.theme === 'dark';
+  g.lineCap = 'round';
+  for (const f of SN.F) {
+    f.y += f.v * dt; f.a += f.w * dt; f.rot += f.rv * dt; const x = f.x + Math.sin(f.a) * f.sw;
+    if (f.y > H + 12) { f.y = -12; f.x = Math.random() * W; }
+    g.save(); g.translate(x, f.y); g.rotate(f.rot); const R = f.r * 1.6;
+    g.strokeStyle = `rgba(255,255,255,${f.o})`; g.lineWidth = f.z === 2 ? 1.5 : f.z === 1 ? 1.1 : .8;
+    if (dark) { g.shadowColor = 'rgba(190,215,255,.55)'; g.shadowBlur = f.z === 2 ? 6 : 2; } else { g.shadowColor = 'rgba(40,60,95,.6)'; g.shadowBlur = f.z === 2 ? 4 : 2; }
+    g.beginPath();
+    for (let i = 0; i < 6; i++) { g.rotate(Math.PI / 3); g.moveTo(0, 0); g.lineTo(0, -R); g.moveTo(0, -R * .5); g.lineTo(-R * .3, -R * .72); g.moveTo(0, -R * .5); g.lineTo(R * .3, -R * .72); if (f.z > 0) { g.moveTo(0, -R * .78); g.lineTo(-R * .17, -R * .93); g.moveTo(0, -R * .78); g.lineTo(R * .17, -R * .93); } }
+    g.stroke(); g.restore();
+  }
+  SN.raf = requestAnimationFrame(snowFrame);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && SN.cv && !SN.raf) { SN_LAST = 0; SN.raf = requestAnimationFrame(snowFrame); } });
+if (document.body) setTimeout(snowApply, 600); else addEventListener('DOMContentLoaded', () => setTimeout(snowApply, 600));
 // 🌗 Ko'rinish tanlash: Kunduzgi / Tungi, ilovada esa yana Liquid glass / Oddiy
 function themeSheet() {
   const t = DB.theme === 'dark' ? 'dark' : 'light', gl = glassPref() === 'off' ? 'off' : glassTier() ? 'on' : 'off';
   const opt = (act, v, on, ico, lb, sub) => `<button type="button" class="th-opt${on ? ' on' : ''}" data-act="${act}" data-v="${v}" aria-pressed="${on}"><span class="th-ico" aria-hidden="true">${ico}</span><b>${lb}</b>${sub ? `<small>${sub}</small>` : ''}</button>`;
   sheet(`<h2>Ko‘rinish</h2>
     <div class="th-grid">${opt('settheme', 'light', t === 'light', '☀️', 'Kunduzgi')}${opt('settheme', 'dark', t === 'dark', '🌙', 'Tungi')}</div>
-    ${GLASS_OK && IS_PWA ? `<div class="th-grid" style="margin-top:10px">${opt('setglass', 'on', gl === 'on', '💧', 'Liquid glass', 'shaffof shisha')}${opt('setglass', 'off', gl === 'off', '▢', 'Oddiy', 'tejamkor')}</div>` : (GLASS_OK ? '<p class="muted" style="margin:12px 2px 0;font-size:13px">💧 Liquid glass faqat Lahzam ilovasida: brauzer menyusidan “Asosiy ekranga qo‘shish”ni bosing</p>' : '')}`);
+    ${GLASS_OK && (IS_PWA || IS_DESK) ? `<div class="th-grid" style="margin-top:10px">${opt('setglass', 'on', gl === 'on', '💧', 'Liquid glass', 'shaffof shisha')}${opt('setglass', 'off', gl === 'off', '▢', 'Oddiy', 'tejamkor')}</div>` : (GLASS_OK ? '<p class="muted" style="margin:12px 2px 0;font-size:13px">💧 Liquid glass faqat Lahzam ilovasida: brauzer menyusidan “Asosiy ekranga qo‘shish”ni bosing</p>' : '')}
+    ${IS_DESK ? '' : `<button type="button" class="th-snow${snowOn() ? ' on' : ''}" data-act="setsnow" aria-pressed="${snowOn()}"><span class="th-ico" aria-hidden="true">❄️</span><span style="flex:1;text-align:left"><b>Qor yog‘sin</b><small>Orqa fonda sekin qor tushadi</small></span><i class="switch${snowOn() ? ' on' : ''}" aria-hidden="true"><i></i></i></button>`}`);
 }
 // 🔒 Ilova qulfi — faqat o'rnatilgan ilovada, hammasi telefon xotirasida (serverga hech narsa ketmaydi).
 // 4 xonali parol (to'g'ri yozilsa o'zi ochiladi) + iPhone'da Face ID / Android'da barmoq izi (WebAuthn, platforma autentifikatori).
@@ -2542,6 +2581,7 @@ document.addEventListener('click', async e => {
     case 'giftplace': { go('/@' + u.u); setTimeout(() => { toast('📍 Muqovadagi sovg‘ani bosib turing va istalgan joyga suring'); const b = document.querySelector('.g-cover.mine .g-cv'); b && b.classList.add('hint'); setTimeout(() => b && b.classList.remove('hint'), 2400); }, 500); break; }
     case 'closesheet': closeSheet(); loadGifts(me().id, true); break;
     case 'settheme': { if (DB.theme !== el.dataset.v) { DB.theme = el.dataset.v; save(); const y = scrollY; render(); scrollTo(0, y); } themeSheet(); break; }
+    case 'setsnow': { try { localStorage.setItem('lz_snow', snowOn() ? 'off' : 'on'); } catch (e) {} snowApply(); themeSheet(); break; }
     case 'setglass': { try { localStorage.setItem('lz_glass', el.dataset.v); localStorage.removeItem('lz_glass_slow'); } catch (e) {} glassApply(); const y = scrollY; render(); scrollTo(0, y); themeSheet(); break; }
     case 'glass': { try { localStorage.setItem('lz_glass', el.dataset.v); if (el.dataset.v !== 'auto') localStorage.removeItem('lz_glass_slow'); } catch (e) {} glassApply(); const y = scrollY; render(); scrollTo(0, y); break; }
     case 'theme': { DB.theme = DB.theme === 'dark' ? 'light' : 'dark'; save(); closeSheet(); const y = scrollY; render(); scrollTo(0, y); break; }

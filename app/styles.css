@@ -1205,3 +1205,23 @@ html[data-glass=liquid] .sheet{background:color-mix(in srgb,var(--bg) 72%,transp
 .dock.gl .on > *{opacity:0;transition:opacity .15s}
 .dock.gl.dragging .on > *{opacity:1}
 .dock.gl.dragging .hov > *{opacity:0}
+
+/* 1.47.0: ❄️ qor */
+#snow{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:15}
+.th-snow{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;padding:14px 16px;border-radius:20px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.th-snow.on{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent)}
+.th-snow b{display:block;font-size:15px}.th-snow small{font-size:12px;color:var(--mute)}.th-snow .th-ico{font-size:24px}
+/* 1.47.0: 💻 kompyuterda liquid glass — suzuvchi shisha yon menyu va suzib o'tadigan pufak (kunduzgi + tungi) */
+@media (min-width:1080px){
+  html[data-glass=liquid] .side{top:16px;height:calc(100vh - 32px);margin:16px 0;padding:20px 12px;border-radius:30px;background:rgba(255,255,255,.3);-webkit-backdrop-filter:blur(18px) saturate(190%);backdrop-filter:blur(18px) saturate(190%);border:1px solid rgba(255,255,255,.45);box-shadow:inset 1px 1px 0 rgba(255,255,255,.85),inset -1px -1px 0 rgba(255,255,255,.25),0 16px 44px rgba(40,20,10,.14)}
+  html[data-glass=liquid][data-theme=dark] .side{background:rgba(24,24,27,.42);border-color:rgba(255,255,255,.08);box-shadow:inset 1px 1px 0 rgba(255,255,255,.16),inset -1px -1px 0 rgba(255,255,255,.04),0 16px 44px rgba(0,0,0,.4)}
+  html[data-glass=liquid] .side .nav-ind{border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,.62) 55%,rgba(255,255,255,.82));box-shadow:inset 1.5px 1.5px 0 #fff,inset -1px -1px 0 rgba(255,255,255,.6),inset 0 0 14px rgba(255,255,255,.7),0 8px 22px rgba(60,30,10,.16),0 0 0 1px rgba(255,255,255,.55)}
+  html[data-glass=liquid][data-theme=dark] .side .nav-ind{background:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,.08) 55%,rgba(255,255,255,.16));box-shadow:inset 1.5px 1.5px 0 rgba(255,255,255,.45),inset -1px -1px 0 rgba(255,255,255,.12),inset 0 0 14px rgba(255,255,255,.1),0 8px 22px rgba(0,0,0,.35)}
+  html[data-glass=liquid] .side .snav{border-radius:999px}
+  html[data-glass=liquid] .side.has-ind .snav.on{color:var(--acc)}
+  html[data-glass=liquid] .side .nav-ind.go{transition:transform .5s cubic-bezier(.3,1.45,.45,1),width .4s ease,height .4s ease;animation:lqst .5s ease}
+  html[data-glass=liquid] .side-me:hover{background:rgba(255,255,255,.25)}
+  html[data-glass=liquid][data-theme=dark] .side-me:hover{background:rgba(255,255,255,.06)}
+}
+@keyframes lqst{30%{scale:.95 1.18}65%{scale:1.02 .96}100%{scale:1 1}}
+.th-snow .switch{display:block}
