@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { sql, currentUser, isOwnerEmail, isAdminEmail, hasAdminPass, send, OWNER_EMAILS, vpnBlocked, vpnRes, lvDay, lvAt, LV_WIN } from './_lib.js';
+import { sql, currentUser, isOwnerEmail, isAdminEmail, hasAdminPass, send, OWNER_EMAILS, vpnBlocked, vpnRes, lvDay, lvAt, LV_WIN, readCookie, isStar, unsign } from './_lib.js';
+import { gver, cget, cset, bump, skey, touch, cacheOn } from './_cache.js';
 import { pushTo } from './_push.js';
 // 🔔 Aqlli bildirishnomalar: cron kerak emas — vaqti kelgach birinchi sync bajaradi (kuniga bir marta, bazadagi qulf bilan)
 const JOBS_DONE = new Set();
@@ -19,11 +20,11 @@ const memo = (k, ttl, fn) => {
   if (MEMO.size > 60) for (const [kk, v] of MEMO) if (t - v.t > 90e3) MEMO.delete(kk);
   const p = Promise.resolve(fn()); MEMO.set(k, { t, p }); p.catch(() => MEMO.delete(k)); return p;
 };
-let TOUR_AT = 0; // tugagan turnirlarni tekshirish: 30 soniyada bir
+let TOUR_AT = 0, LOGGED = false; // tugagan turnirlarni tekshirish: 30 soniyada bir
 async function once(db, job, day) {
   const k = job + day; if (JOBS_DONE.has(k)) return false;
   const [r] = await db`insert into daily_jobs (job, day) values (${job}, ${day}::date) on conflict do nothing returning job`;
-  JOBS_DONE.add(k); return !!r;
+  JOBS_DONE.add(k); if (r) await bump(); return !!r; // yangi bildirishnomalar → hamma telefon yangilansin
 }
 async function dailyJobs(db, day, lvState) {
   const hour = new Date(Date.now() + 5 * 36e5).getUTCHours();
@@ -69,15 +70,40 @@ const photoUrl = (id, hash) => hash ? `/api/img?u=${id}&v=${hash}` : null;
 export default async function handler(req, res) {
   if (req.method !== 'GET') return send(res, 405, { error: 'method' });
   try {
+    // ⚡🐘 TEZKOR YO'L (Runtime Cache): oxirgi sync'dan beri hech kim hech narsa yozmagan bo'lsa — bazaga umuman tegmaymiz, Neon uxlab turadi.
+    // Kalit = umumiy versiya (har yozishda yangilanadi) + kun + lahza holati + admin. Rejalashtirilgan post/xabar vaqti kelsa ham to'liq yo'lga o'tadi.
+    const q = req.query || {}, token = readCookie(req), gv = await gver();
+    const lvD0 = lvDay(), lvT0 = lvAt(lvD0), n0 = Date.now(), lvS0 = n0 < lvT0 ? 0 : n0 < lvT0 + LV_WIN ? 1 : 2;
+    const gkey = adm => gv ? [gv, lvD0, lvS0, adm ? 1 : 0, Math.floor(n0 / 1800e3)].join('.') : undefined; // + 30 daqiqalik xavfsizlik oralig'i
+    if (gv && token && q.g && q.s) {
+      const sc = await cget(skey(token));
+      const tp = sc && sc.id ? unsign(token) : null; // imzo tekshiriladi (bazasiz, tez)
+      if (tp && tp.k === 's' && Number(tp.uid) === Number(sc.id)) {
+        if (!isOwnerEmail(sc.email) && vpnBlocked(req)) return vpnRes(res);
+        const adm0 = isAdminEmail(sc.email) && hasAdminPass(req, { id: sc.id }), key = gkey(adm0), nt = await cget('nt');
+        if (q.g === key && !(nt && n0 >= nt)) {
+          const on = await touch(Number(sc.id), !!sc.hid);
+          res.setHeader('Cache-Control', 'private, no-store');
+          res.setHeader('X-Lz-C', 'hit');
+          return send(res, 200, { same: 1, fs: String(q.s), g: key, on: on || undefined });
+        }
+      }
+    }
+    res.setHeader('X-Lz-C', gv ? 'miss' : 'off');
+    if (!LOGGED) { LOGGED = true; console.log('lzcache', gv ? 'on' : 'off'); }
     const me = await currentUser(req);
     if (!me) return send(res, 401, { error: 'auth' });
+    const hid = isStar(me) && !!me.hide_online;
+    if (gv && token) cset(skey(token), { id: Number(me.id), email: me.email, hid }, 300); // fonda; javobni kutmaydi
     if (!isOwnerEmail(me.email) && vpnBlocked(req)) return vpnRes(res);
     const db = sql(), uid = Number(me.id);
     const admin = isAdminEmail(me.email) && hasAdminPass(req, me);
 
     // onlayn holat: har sync'da "oxirgi marta ko'rildi" yangilanadi (10 soniyada bir martadan ko'p emas)
     // onlayn belgisi: bazaga yozish faqat 30 soniyada bir marta (Neon'ni tejash)
-    const seenQ = me.last_seen && Date.now() - new Date(me.last_seen).getTime() < 30e3 ? Promise.resolve() : db`update users set last_seen = now() where id = ${uid}`;
+    const onQ = gv ? touch(uid, hid) : Promise.resolve(null);
+    // 🐘 kesh ishlasa onlayn holat keshda — bazaga faqat 15 daqiqada bir zaxira uchun yoziladi
+    const seenQ = me.last_seen && Date.now() - new Date(me.last_seen).getTime() < (gv ? 900e3 : 30e3) ? Promise.resolve() : db`update users set last_seen = now() where id = ${uid}`;
     // ⚡ Yengil tekshiruv: bitta kichik so'rov bilan "biror narsa o'zgardimi?" barmoq izi (fingerprint).
     // O'zgarmagan bo'lsa og'ir so'rovlar umuman ishlamaydi — server CPU'si ~10 baravar kam sarflanadi.
     // ⚡ Qisman sync: ma'lumot 7 bo'limga bo'lingan, har birining o'z barmoq izi bor. Telefon o'zidagi izlarni yuboradi,
@@ -100,17 +126,19 @@ export default async function handler(req, res) {
       concat_ws(':', (select count(*) from daily_answers), (select count(*) from daily_likes), (select coalesce(max(body), '') from daily_q where day = (now() at time zone 'Asia/Tashkent')::date)) as d,
       (select count(*) || '.' || coalesce(max(id), 0) || '.' || (select count(*) from lv_likes k join lv_posts q on q.id = k.post_id where q.day = ${lvDay()}::date) from lv_posts where day = ${lvDay()}::date) as l,
       (select count(*) from reactions where emoji = '⭐') as s,
-      (select max(value) from app_flags where key = 'maint') as maint`;
+      (select max(value) from app_flags where key = 'maint') as maint,
+      least((select min(created_at) from posts where created_at > now()), (select min(created_at) from messages where created_at > now()), (select min(ends_at) from tournaments where not done)) as nt`;
     // 🛠 Texnik ishlar: egasidan boshqa hamma uchun sayt yopiq
     if (fpRow.maint && !isAdminEmail(me.email)) { res.setHeader('Cache-Control', 'no-store'); return send(res, 503, { error: 'maint', maint: fpRow.maint }); }
     // 📸 Lahza vaqti: vaqti kelganda birinchi sync hammaga bildirishnoma yuboradi (bir kunda bir marta)
     const lvD = lvDay(), lvT = lvAt(lvD), lvNow = Date.now(), lvState = lvNow < lvT ? 0 : lvNow < lvT + LV_WIN ? 1 : 2;
     if (lvState === 1) {
       const [first] = await db`insert into lv_sent (day) values (${lvD}::date) on conflict do nothing returning day`;
-      if (first) { const all = await db`select id from users where not is_system and not is_blocked`;
+      if (first) { await bump(); const all = await db`select id from users where not is_system and not is_blocked`;
         await pushTo(db, all.map(r => Number(r.id)), { title: '📸 Lahza vaqti!', body: '2 daqiqa ichida hozirgi lahzangizni suratga oling. Hamma bir vaqtda!', url: '/', tag: 'lv' + lvD, always: true }).catch(() => {}); }
     }
     await dailyJobs(db, lvD, lvState).catch(() => {});
+    if (gv) cset('nt', fpRow.nt ? new Date(fpRow.nt).getTime() : 0, 7 * 86400); // keyingi rejalashtirilgan post/xabar vaqti
     const H = x => createHash('sha1').update(String(x)).digest('base64url').slice(0, 8);
     const SALT = 'img1'; // o'zgartirilsa — hamma telefon bo'limlarni qaytadan oladi
     const F = { u: H(fpRow.u + admin + SALT), p: H(fpRow.p + admin + fpRow.day + SALT), c: H(fpRow.c + fpRow.u + admin + SALT), m: H(fpRow.m + admin + SALT), n: H(fpRow.n), d: H(fpRow.d + fpRow.day), l: H(fpRow.l + ':' + lvState + fpRow.day), s: H(fpRow.s) };
@@ -118,7 +146,7 @@ export default async function handler(req, res) {
     const cs = String((req.query && req.query.s) || '').split('.'), cl = cs.length === KEYS.length ? Object.fromEntries(KEYS.map((k, i) => [k, cs[i]])) : null;
     const need = k => !cl || cl[k] !== F[k];
     const needC = need('c') || need('m'); // chatlar ro'yxati; xabarlarning o'zi faqat need('m') da (o'qildi belgisi o'zgarsa xabarlar qayta yuklanmaydi)
-    if ((req.query && req.query.fp === fp) || (cl && !KEYS.some(need))) { await seenQ.catch(() => {}); res.setHeader('Cache-Control', 'private, no-store'); return send(res, 200, { same: 1, fs }); }
+    if ((req.query && req.query.fp === fp) || (cl && !KEYS.some(need))) { await seenQ.catch(() => {}); res.setHeader('Cache-Control', 'private, no-store'); const on = await onQ.catch(() => null); return send(res, 200, { same: 1, fs, g: gkey(admin), on: on || undefined }); }
     const [users, follows, posts0, likes, replies, myReports, chats, members, notifs, stars, daily, dq, pvotes] = await Promise.all([
       need('u') ? memo('u' + F.u, 60000, () => db`select id, username, name, bio, color, is_system, is_blocked, created_at, dm_from, rr_off, warns, lower(email) = any(${OWNER_EMAILS}) as is_owner, coalesce(star_until > now(), false) or lower(email) = any(${OWNER_EMAILS}) as is_star, star_color, cover, pinned_post, hide_online, hide_read, bday,
            case when streak_day >= (now() at time zone 'Asia/Tashkent')::date - 1 then streak else 0 end as sk,
@@ -168,6 +196,7 @@ export default async function handler(req, res) {
     await seenQ.catch(() => {});
     // 🏁 Vaqti tugagan turnirlar yakunlanadi: g'olib chatga e'lon qilinadi (faqat bir marta)
     const ended = (needC || Date.now() - TOUR_AT > 30e3) ? (TOUR_AT = Date.now(), await db`update tournaments set done = true where not done and ends_at <= now() returning id, chat_id, game`) : [];
+    if (ended.length) await bump();
     for (const tn of ended) {
       const top = await db`select u.username, s.score from tourney_scores s join users u on u.id = s.user_id where s.tid = ${tn.id} order by s.score desc limit 3`;
       const g = { flappy: 'Flappy', tetris: 'Tetris', '2048': '2048', mines: 'Mina' }[tn.game];
@@ -234,7 +263,7 @@ export default async function handler(req, res) {
     }
     const payload = {
       lv: need('l') ? (lv || null) : undefined,
-      me: Number(me.id), admin, maint: fpRow.maint || undefined, fs,
+      me: Number(me.id), admin, maint: fpRow.maint || undefined, fs, g: gkey(admin), on: (await onQ.catch(() => null)) || undefined,
       users: !need('u') ? undefined : users.filter(u => !u.is_blocked || admin || Number(u.id) === uid).map(u => ({
         id: Number(u.id), u: u.username, name: u.name, bio: u.bio, color: u.color, system: u.is_system || undefined,
         blocked: u.is_blocked || undefined, joined: ms(u.created_at), photo: PUB(u.purl) || photoUrl(u.id, u.ph), // R2/Google rasmi — to'g'ridan-to'g'ri (server orqali emas: tezroq, CPU sarflanmaydi)

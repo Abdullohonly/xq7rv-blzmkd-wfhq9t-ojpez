@@ -76,6 +76,8 @@ export default async function handler(req, res) {
       await db`update users set terms_ver = ${TERMS_VER}, terms_at = now() where id = ${uid}`;
       return send(res, 200, { ok: true });
     }
+    // 🐘 faqat o'qiydigan yoki faqat o'zingizga tegishli amallar umumiy versiyani yangilamaydi (boshqalarning telefoni behuda to'liq sync qilmasin)
+    if (['xoget', 'msearch', 'lboard', 'gifts', 'mctx', 'typing', 'pushsub', 'pushoff', 'views'].includes(t)) res._noBump = true;
     switch (t) {
       /* ---------- Ochiq maydon ---------- */
       case 'post': {

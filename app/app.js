@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.49.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.50.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -127,10 +127,15 @@ async function sync(force) {
     // ⚡ Qisman sync: telefondagi bo'lim izlarini yuboramiz — server faqat o'zgargan bo'limlarni qaytaradi.
     // Onlayn holatlar uchun odamlar bo'limi 2 daqiqada bir majburan yangilanadi.
     let fs = !force && SYNC.fs ? SYNC.fs : '';
-    if (fs && now() - (SYNC.uAt || 0) > 120e3) fs = 'x' + fs.slice(fs.indexOf('.'));
-    const res = await fetch('/api/sync' + (fs ? '?s=' + encodeURIComponent(fs) : ''), { credentials: 'same-origin', headers: { 'X-Lz-Tz': TZ } });
+    // onlayn holat keshdan kelmasa (kesh ishlamasa), odamlar bo'limi 2 daqiqada bir majburan yangilanadi
+    if (fs && !SYNC.onAt && now() - (SYNC.uAt || 0) > 120e3) fs = 'x' + fs.slice(fs.indexOf('.'));
+    // 🐘 g — serverdagi umumiy versiya: o'zgarmagan bo'lsa server bazaga umuman tegmaydi
+    const qs = fs ? '?s=' + encodeURIComponent(fs) + (SYNC.g && !force ? '&g=' + encodeURIComponent(SYNC.g) : '') : '';
+    const res = await fetch('/api/sync' + qs, { credentials: 'same-origin', headers: { 'X-Lz-Tz': TZ } });
     SYNC.busy = false; SYNC.last = now();
     r = { ok: res.ok, status: res.status, ...(await res.json().catch(() => ({}))) };
+    if (res.ok) SYNC.g = r.g || null;
+    if (!r.on) SYNC.onAt = 0; else if (r.same) presenceApply(r.on);
     if (r.same) { if (r.fs) SYNC.fs = r.fs; return; }
     if (res.ok) { SYNC.fs = r.fs || ''; if (r.users) SYNC.uAt = now(); }
   } catch (e) { SYNC.busy = false; SYNC.last = now(); return; }
@@ -147,7 +152,22 @@ async function sync(force) {
   if (Object.keys(upd).length === 1 && DB.me === r.me && !force) return;
   Object.assign(DB, upd);
   if (isAdminSession() && ADM.checked && r.admin !== ADM.verified) ADM.verified = r.admin;
+  if (r.on) presenceApply(r.on, true);
   save(); softRender();
+}
+// 🟢 Onlayn holat keshdan keladi: ilovani ochgan zahoti "onlayn", 2 daqiqa faolsiz — "oflayn", "oxirgi marta" daqiqasigacha aniq.
+// Faqat o'zgargan bo'lsa ekrandagi kerakli joylar yangilanadi.
+function presenceApply(on, quiet) {
+  SYNC.onAt = now(); const t = Date.now(), my = DB.me; let ch = false;
+  (DB.users || []).forEach(u => {
+    const ts = on[u.id]; if (ts == null) { if (u.on) { u.on = undefined; ch = true; } return; }
+    const o = u.id !== my && t - ts < 120e3 || undefined;
+    if (o !== u.on) { u.on = o; ch = true; }
+    if (u.ls !== ts && Math.floor(ts / 60e3) !== Math.floor((u.ls || 0) / 60e3)) { u.ls = ts; ch = true; }
+  });
+  if (!ch || quiet) return;
+  if (route()[0] === 'chat') { const c = DB.chats.find(x => x.id === CH.cid), sb = $('#chat-sub'), u0 = me(); if (c && sb && u0 && c.type !== 'group' && !isSaved(c) && !typingText(c)) sb.innerHTML = seenText(peer(c, u0)); document.querySelectorAll('.avw').forEach(a => { const o = c && peer(c, u0); if (o) a.classList.toggle('online', !!o.on); }); return; }
+  if (!busy()) softRender();
 }
 // 🌐 VPN: server soat mintaqasi va IP davlatini solishtiradi; mos kelmasa "VPN ni o'chiring" ekrani
 const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } })();
@@ -1985,8 +2005,12 @@ after.chat = () => {
   if (q) { q.addEventListener('input', () => { CH.q = q.value.trim().toLowerCase(); const c = DB.chats.find(x => x.id === CH.cid); $('#msgs').innerHTML = msgList(c); srvSearch(c); }); if (!CH.q) q.focus(); return; }
   const mi = $('#msg-in'), cc = DB.chats.find(x => x.id === CH.cid); setTimeout(() => growMsg($('#msg-in')), 0);
   // "yozyapti…" o'chirildi: har harfda serverga so'rov ketardi (tejash)
-  chatBottom();
-  if (CH.reply || CH.edit) { const i = $('#msg-in'); i && i.focus(); }
+  // ↕️ Pastga faqat kerak bo'lganda tushamiz: chat yangi ochilganda, yangi xabar qo'shilganda yoki allaqachon pastda bo'lsangiz.
+  // (Avval har qayta chizishda — masalan, eski xabarga javob tanlanganda — chat pastga sakrab, qayta-qayta surilib ketardi)
+  const lastId = cc && cc.msgs.length ? cc.msgs[cc.msgs.length - 1].id : '';
+  if (CH.botCid !== CH.cid || CH.botLast !== lastId || MSG_BOT) chatBottom();
+  CH.botCid = CH.cid; CH.botLast = lastId;
+  if (CH.reply || CH.edit) { const i = $('#msg-in'); i && i.focus({ preventScroll: true }); }
   XOQ.idle = 0; xoPoll();
 };
 function compressImage(file, max = 1080) {

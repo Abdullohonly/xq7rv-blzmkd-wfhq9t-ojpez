@@ -1,3 +1,4 @@
+import { bump } from './_cache.js';
 // Lahzam server yordamchilari: sessiya, Google tekshiruvi, parol xeshi
 import { neon } from '@neondatabase/serverless';
 import { createHmac, timingSafeEqual, scrypt as _scrypt, randomBytes } from 'node:crypto';
@@ -215,7 +216,14 @@ export async function checkPassword(pw, stored) {
   return timingSafeEqual(got, want);
 }
 
-export function send(res, status, data) { res.setHeader('Cache-Control', 'no-store'); res.status(status).json(data); }
+// 🔁 Har muvaffaqiyatli yozishdan (POST/DELETE…) keyin umumiy versiya yangilanadi → boshqa telefonlar keyingi sync'da yangisini oladi.
+// Avval kesh yangilanadi, keyin javob ketadi: shunda yozgan odamning o'zi ham darhol yangi ma'lumotni ko'radi. Faqat o'qiydigan amallarda res._noBump = true.
+export function send(res, status, data) {
+  const out = () => { res.setHeader('Cache-Control', 'no-store'); res.status(status).json(data); };
+  const m = res.req && res.req.method;
+  if (m && m !== 'GET' && m !== 'HEAD' && m !== 'OPTIONS' && status < 400 && !res._noBump) return bump().catch(() => {}).then(out);
+  out();
+}
 export function onlyMethod(req, res, ...methods) {
   if (methods.includes(req.method)) return true;
   res.setHeader('Allow', methods.join(', ')); send(res, 405, { error: 'method' }); return false;
