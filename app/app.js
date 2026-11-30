@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.50.3'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.50.4'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -119,6 +119,9 @@ function adoptSession(su) {
 }
 /* Server bilan sinxronlash: har bir necha soniyada yangi postlar va xabarlar o'zi keladi */
 let SYNC = { busy: false, sig: '', last: 0, readSent: {} };
+// ⚡ Amaldan keyin tez yangilash: faqat o'zgargan bo'limlar keladi (hammasini qayta yuklash emas). Oldingi sync tugashini kutadi.
+async function syncNow(ok) { for (let i = 0; SYNC.busy && i < 60; i++) await new Promise(r => setTimeout(r, 50)); await sync(); if (ok && !ok()) await sync(true); } // ok() — kerakli narsa kelmagan bo'lsa to'liq yuklaymiz
+const hasChat = id => (DB.chats || []).some(c => c.id === id);
 async function sync(force) {
   if (!SESSION || (SYNC.busy && !force)) return;
   SYNC.busy = true;
@@ -1303,7 +1306,7 @@ function starSettings(u) {
       <a href="/plus" data-link class="li set-row"><span style="flex:1"><b>✦ Obuna</b><span class="muted" style="display:block">${S.starUntil && !isOwnerSession() ? uzDate(new Date(S.starUntil).getTime(), true) + ' gacha' : 'Faol'}</span></span>›</a></div>`;
 }
 async function patchMe(body, ok) {
-  const r = await api('auth/me', { method: 'PATCH', body }); if (r.user) { SESSION = r.user; DB.sess = SESSION; if (ok) toast(ok); await sync(true); } else toast(r.message || 'Saqlab bo‘lmadi', true);
+  const r = await api('auth/me', { method: 'PATCH', body }); if (r.user) { SESSION = r.user; DB.sess = SESSION; if (ok) toast(ok); await syncNow(); } else toast(r.message || 'Saqlab bo‘lmadi', true);
   const y = scrollY; render(); scrollTo(0, y); return r;
 }
 function docPage(k) {
@@ -2714,8 +2717,8 @@ document.addEventListener('click', async e => {
     case 'dm': {
       const t = +id, ex = DB.chats.find(x => x.type === 'dm' && x.members.includes(u.id) && x.members.includes(t));
       if (ex) { go('/c/' + ex.id); break; }
-      el.disabled = true; const r = await server({ t: 'dm', user: t }); el.disabled = false;
-      if (r.chat) { await sync(true); go('/c/' + r.chat); }
+      el.disabled = true; const lbl = el.innerHTML; el.innerHTML = 'Ochilmoqda…'; const r = await server({ t: 'dm', user: t });
+      if (r.chat) { await syncNow(() => hasChat(r.chat)); go('/c/' + r.chat); } else if (el.isConnected) { el.disabled = false; el.innerHTML = lbl; }
       break;
     }
     case 'allposts': SHOW_ALL = true; render(); break;
@@ -2779,7 +2782,7 @@ document.addEventListener('click', async e => {
     case 'join': {
       el.disabled = true; const r = await server({ t: 'join', chat: id }); el.disabled = false;
       if (r.status === 'pending') { toast('So‘rov yuborildi ✅'); render(); }
-      else if (r.status === 'member') { await sync(true); go('/c/' + id); }
+      else if (r.status === 'member') { await syncNow(() => hasChat(id)); go('/c/' + id); }
       break;
     }
     case 'approve': { const c = DB.chats.find(x => x.id === id), p = +el.dataset.u; if (!c) break; c.pending = c.pending.filter(x => x !== p); c.members.push(p); render(); server({ t: 'approve', chat: id, user: p }, 'Qabul qilindi'); break; }
@@ -2873,11 +2876,11 @@ document.addEventListener('click', async e => {
     }
     case 'opensaved': {
       const ex = DB.chats.find(c => isSaved(c) && c.members.includes(u.id)); if (ex) { go('/c/' + ex.id); break; }
-      const r = await api('act', { method: 'POST', body: { t: 'saved' } }); if (r.chat) { await sync(true); go('/c/' + r.chat); } else toast(r.message || 'Ochib bo‘lmadi', true); break;
+      const r = await api('act', { method: 'POST', body: { t: 'saved' } }); if (r.chat) { await syncNow(() => hasChat(r.chat)); go('/c/' + r.chat); } else toast(r.message || 'Ochib bo‘lmadi', true); break;
     }
     case 'm-save': {
       closeSheet(); let sv = DB.chats.find(c => isSaved(c) && c.members.includes(u.id));
-      if (!sv) { const r = await api('act', { method: 'POST', body: { t: 'saved' } }); if (!r.chat) { toast(r.message || 'Saqlab bo‘lmadi', true); break; } await sync(true); sv = DB.chats.find(c => c.id === r.chat); }
+      if (!sv) { const r = await api('act', { method: 'POST', body: { t: 'saved' } }); if (!r.chat) { toast(r.message || 'Saqlab bo‘lmadi', true); break; } await syncNow(() => hasChat(r.chat)); sv = DB.chats.find(c => c.id === r.chat); }
       if (sv) await server({ t: 'fwd', msg: el.dataset.m, chat: sv.id }, 'Saqlandi 🔖'); break;
     }
     case 'oldmsg': {
@@ -2987,7 +2990,7 @@ document.addEventListener('click', async e => {
       const r = await api('admin/users', { method: 'POST', body: { action: t.blocked ? 'unblock' : 'block', id: t.id } });
       if (r.status === 401) { ADM.verified = false; render(); break; }
       if (!r.ok) { toast(r.message || 'Serverda bajarilmadi', true); break; }
-      toast(t.blocked ? 'Blokdan chiqarildi' : 'Bloklandi: Gmail ham bloklandi'); await sync(true); render(); break;
+      toast(t.blocked ? 'Blokdan chiqarildi' : 'Bloklandi: Gmail ham bloklandi'); await syncNow(); render(); break;
     }
     case 'adm-unban': { if (!isAdmin()) break; const r = await api('admin/users', { method: 'POST', body: { action: 'unban', email: el.dataset.e } }); if (!r.ok) { toast('Serverda bajarilmadi', true); break; } toast('Gmail blokdan chiqarildi'); await sync(true); render(); break; }
     case 'adm-del': {
@@ -2995,7 +2998,7 @@ document.addEventListener('click', async e => {
       if (!confirmInline(el, 'Rostdan? Yana bosing')) break;
       const r = await api('admin/users', { method: 'POST', body: { action: 'delete', id: t.id } });
       if (!r.ok) { toast(r.message || 'Serverda bajarilmadi', true); break; }
-      toast(`@${t.u} o‘chirildi`); await sync(true);
+      toast(`@${t.u} o‘chirildi`); await syncNow();
       if (route()[0] === 'profile') go('/musoojon'); else render(); break;
     }
     case 'srv': {
@@ -3004,7 +3007,7 @@ document.addEventListener('click', async e => {
       const r = await api('admin/users', { method: 'POST', body: { action: a2, id: +id } });
       if (r.status === 401) { ADM.verified = false; render(); break; }
       if (!r.ok) { toast(r.message || 'Serverda bajarilmadi', true); break; }
-      toast(a2 === 'delete' ? 'O‘chirildi' : a2 === 'block' ? 'Bloklandi: Gmail ham bloklandi' : 'Blokdan chiqarildi'); await sync(true); render(); break;
+      toast(a2 === 'delete' ? 'O‘chirildi' : a2 === 'block' ? 'Bloklandi: Gmail ham bloklandi' : 'Blokdan chiqarildi'); await syncNow(); render(); break;
     }
     case 'msgmenu': {
       const c = DB.chats.find(x => x.id === el.dataset.c), m = c && c.msgs.find(x => x.id === el.dataset.m); if (!m) break;
@@ -3034,7 +3037,7 @@ document.addEventListener('click', async e => {
     case 'fwdto': {
       const to = DB.chats.find(x => x.id === el.dataset.to); if (!to || !guard('msg', 'uzatish')) break;
       closeSheet(); const r = await server({ t: 'fwd', msg: el.dataset.m, chat: to.id }, 'Uzatildi ↪️');
-      if (r.ok) { await sync(true); go('/c/' + to.id); } break;
+      if (r.ok) { await syncNow(() => hasChat(to.id)); go('/c/' + to.id); } break;
     }
     case 'jump': {
       if (CH.q) { CH.q = ''; CH.search = false; render(); }
@@ -3280,7 +3283,7 @@ document.addEventListener('submit', async e => {
   }
   if (kind === 'tnew') {
     const game = (f.querySelector('input[name=tg]:checked') || {}).value, mins = +(f.querySelector('input[name=tm]:checked') || {}).value;
-    const r = await server({ t: 'tstart', chat: f.dataset.id, game, mins }, 'Turnir boshlandi! 🏁'); if (r.ok) { closeSheet(); await sync(true); render(); } return;
+    const r = await server({ t: 'tstart', chat: f.dataset.id, game, mins }, 'Turnir boshlandi! 🏁'); if (r.ok) { closeSheet(); await syncNow(); render(); } return;
   }
   if (kind === 'qans') {
     const v = $('#q-in').value.trim(); if (v.length < 2) return toast('Javob juda qisqa');
@@ -3302,7 +3305,7 @@ document.addEventListener('submit', async e => {
     if (!c || !text) return; if (!(ts > Date.now() + 50e3)) { h.textContent = '❌ Kelajakdagi vaqtni tanlang'; return; }
     const r = await api('act', { method: 'POST', body: { t: 'msg', chat: c.id, body: text, at: ts } });
     if (!r.ok) { h.textContent = '❌ ' + (r.message || 'Bo‘lmadi'); return; }
-    closeSheet(); const mi = $('#msg-in'); if (mi) mi.value = ''; toast(`⏰ ${clock(ts)} da yuboriladi`); await sync(true); render(); return;
+    closeSheet(); const mi = $('#msg-in'); if (mi) mi.value = ''; toast(`⏰ ${clock(ts)} da yuboriladi`); await syncNow(); render(); return;
   }
   if (kind === 'chun') {
     const v = $('#cu').value.trim().toLowerCase(), h = $('#cu-h'); if (v === me().u) { closeSheet(); return; }
@@ -3390,7 +3393,7 @@ document.addEventListener('submit', async e => {
     const btn = f.querySelector('button.btn.acc'); btn.disabled = true;
     const r = await server({ t: 'group', name, desc: $('#gd').value.trim(), cat: $('#gc').value, access: f.querySelector('.seg .on').dataset.v });
     btn.disabled = false;
-    if (r.chat) { closeSheet(); await sync(true); go('/c/' + r.chat); }
+    if (r.chat) { closeSheet(); await syncNow(() => hasChat(r.chat)); go('/c/' + r.chat); }
     return;
   }
 });
