@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.45.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.46.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -530,7 +530,7 @@ void main(){
   float edge = smoothstep(-2., 0., d), inner = smoothstep(-6., -1.2, d) * (1. - edge);
   col = mix(col, vec3(1.), clamp(edge * (.35 + .65 * a1 + .45 * b1) + inner * .25 * a1, 0., 1.));
   col += vec3(1.) * smoothstep(-9., -2., d) * max(n.y, 0.) * (1. - edge) * .22; // pastki ichki yorug'lik (kaustika)
-  float alpha = (.8 + .18 * edge + .1 * max(ia.g, 0.)) * (1. - smoothstep(-.6, .6, d));
+  float alpha = (.66 + .3 * edge + .2 * max(ia.g, 0.)) * (1. - smoothstep(-.6, .6, d));
   float sh = (1. - smoothstep(0., 9., d - 2.)) * step(0., d) * .22;
   gl_FragColor = vec4(col * alpha, max(alpha, sh));
 }`;
@@ -2128,6 +2128,7 @@ function settings() {
       ${row('📧 Gmail', esc(S.email || '—'), '<span class="tag green">Google ✓</span>')}
       ${row('🏅 Raqamingiz', `Lahzamdagi #${realUsers().findIndex(x => x.id === u.id) + 1}-foydalanuvchi`, u.owner ? OWNER_PILL : isFounder(u) ? '<span class="founder" title="Lahzamning birinchi 50 a’zosidan biri">OG</span>' : '')}
       ${row('📅 Qo‘shilgan sana', uzDate(u.joined, true), '')}
+      ${IS_PWA ? lockRows() : ''}
       ${isOwnerSession() ? '' : `<button class="li set-row" id="set-pw" style="width:100%;text-align:left" data-act="pwchange"><span style="flex:1"><b>🔑 ${S.hasPassword ? 'Parolni almashtirish' : 'Parol qo‘yish'}</b><span class="muted" style="display:block">Username va parol bilan kirish uchun</span></span>›</button>
       <div class="li set-row" id="set-gonly"><span style="flex:1;min-width:0"><b>🔒 Faqat Gmail bilan kirish ${u.star ? '' : '<span class="tag" style="margin-left:4px">✦ Lahzam+</span>'}</b><span class="muted" style="display:block">Yoqilsa, akkauntga username va parol bilan kirib bo‘lmaydi — faqat Google orqali. Parolingiz o‘g‘irlansa ham xavfsiz</span></span><button class="switch${S.googleOnly ? ' on' : ''}" data-act="gonly" role="switch" aria-checked="${!!S.googleOnly}" aria-label="Faqat Gmail bilan kirish"><i></i></button></div>`}
       ${isOwnerSession() ? '' : `<button class="li set-row" style="width:100%;text-align:left" data-act="delme"><span style="flex:1"><b style="color:var(--danger,#E8423A)">🗑 Akkauntni o‘chirish</b><span class="muted" style="display:block">Hamma ma’lumotlaringiz butunlay o‘chadi</span></span>›</button>`}
@@ -2307,6 +2308,80 @@ function themeSheet() {
     <div class="th-grid">${opt('settheme', 'light', t === 'light', '☀️', 'Kunduzgi')}${opt('settheme', 'dark', t === 'dark', '🌙', 'Tungi')}</div>
     ${GLASS_OK && IS_PWA ? `<div class="th-grid" style="margin-top:10px">${opt('setglass', 'on', gl === 'on', '💧', 'Liquid glass', 'shaffof shisha')}${opt('setglass', 'off', gl === 'off', '▢', 'Oddiy', 'tejamkor')}</div>` : (GLASS_OK ? '<p class="muted" style="margin:12px 2px 0;font-size:13px">💧 Liquid glass faqat Lahzam ilovasida: brauzer menyusidan “Asosiy ekranga qo‘shish”ni bosing</p>' : '')}`);
 }
+// 🔒 Ilova qulfi — faqat o'rnatilgan ilovada, hammasi telefon xotirasida (serverga hech narsa ketmaydi).
+// 4 xonali parol (to'g'ri yozilsa o'zi ochiladi) + iPhone'da Face ID / Android'da barmoq izi (WebAuthn, platforma autentifikatori).
+const LK = { key: 'lz_lock', get() { try { return JSON.parse(localStorage.getItem(this.key) || 'null'); } catch (e) { return null; } }, set(v) { try { v ? localStorage.setItem(this.key, JSON.stringify(v)) : localStorage.removeItem(this.key); } catch (e) {} } };
+const BIO_NAME = /iPhone|iPad|Macintosh/.test(navigator.userAgent) ? 'Face ID' : 'Barmoq izi';
+async function pinHash(pin, salt) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + pin + ':lahzam')); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+async function bioAvailable() { try { return !!(window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch (e) { return false; } }
+async function bioRegister() {
+  const cred = await navigator.credentials.create({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { name: 'Lahzam', id: location.hostname }, user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'lahzam-qulf', displayName: 'Lahzam qulfi' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000, attestation: 'none' } });
+  return b64u(cred.rawId);
+}
+async function bioCheck(id) {
+  const r = await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rpId: location.hostname, allowCredentials: [{ type: 'public-key', id: unb64u(id), transports: ['internal'] }], userVerification: 'required', timeout: 60000 } });
+  return !!(r && r.response && r.response.authenticatorData && (new Uint8Array(r.response.authenticatorData)[32] & 4)); // UV bayrog'i: egasi tasdiqladi
+}
+function lockRows() {
+  const L = LK.get();
+  return `<div class="li set-row" style="flex-wrap:wrap"><span style="flex:1;min-width:160px"><b>🔒 Ilova qulfi</b><span class="muted" style="display:block">${L ? 'Yoqilgan' + (L.bio ? ` · ${BIO_NAME}` : '') + ' · ' + ({ 0: 'darhol', 60: '1 daqiqadan keyin', 300: '5 daqiqadan keyin' }[L.after] || 'darhol') + ' qulflanadi' : 'Ilovani parol va ' + BIO_NAME + ' bilan ochish'}</span></span>
+    ${L ? '<button type="button" class="pill" data-act="lockoff">O‘chirish</button>' : '<button type="button" class="pill acc" data-act="lockset">Parol qo‘shish</button>'}</div>
+    ${L ? `<div class="li set-row" style="flex-wrap:wrap"><span style="flex:1;min-width:160px"><b>⏱ Qachon qulflansin</b><span class="muted" style="display:block">Ilovadan chiqqandan keyin</span></span><div class="seg" style="grid-template-columns:repeat(3,64px)">${[[0, 'Darhol'], [60, '1 daq'], [300, '5 daq']].map(([v, l]) => `<button type="button" class="${(L.after || 0) === v ? 'on' : ''}" data-act="lockafter" data-v="${v}">${l}</button>`).join('')}</div></div>
+    <div class="li set-row"><span style="flex:1"><b>${BIO_NAME === 'Face ID' ? '🙂' : '👆'} ${BIO_NAME} bilan ochish</b></span>${`<button type="button" class="switch${L.bio ? ' on' : ''}" role="switch" aria-checked="${!!L.bio}" data-act="lockbio" aria-label="${BIO_NAME}"><i></i></button>`}</div>` : ''}`;
+}
+// Parol tugmalari (qulf ekrani va parol o'rnatish uchun bir xil)
+const padHTML = (act, title, sub, bio) => `<div class="lk-box"><img src="/icon-192.png" alt="" width="56" height="56" class="lk-logo"><b class="lk-t">${title}</b><span class="lk-s" id="lk-s">${sub}</span>
+  <div class="lk-dots" id="lk-dots" aria-live="polite"><i></i><i></i><i></i><i></i></div>
+  <div class="lk-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-act="${act}" data-v="${n}" aria-label="${n}">${n}</button>`).join('')}
+  ${bio ? `<button type="button" class="lk-bio" data-act="lkbio" aria-label="${BIO_NAME}">${BIO_NAME === 'Face ID' ? '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 9v1M15 9v1M12 9v4h-1M9 15.5c1.7 1.3 4.3 1.3 6 0"/></svg>' : '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 11v3M8.5 7.5A5 5 0 0 1 17 11v1.5M7 11a5 5 0 0 1 .3-1.7M7 14c0 2.5.8 4.5 2 6M15 15.5c-.2 1.7-.7 3.3-1.5 4.5M10 12v1.5c0 2.3.5 4.4 1.3 6M12 3a8 8 0 0 1 8 8M4 11a8 8 0 0 1 3-6.2"/></svg>'}</button>` : '<span></span>'}
+  <button type="button" data-act="${act}" data-v="0" aria-label="0">0</button><button type="button" class="lk-del" data-act="${act}" data-v="del" aria-label="O‘chirish">⌫</button></div></div>`;
+let LKS = null; // { mode: 'set1'|'set2'|'unlock', pin, first }
+function lockDots(n, bad) { const d = $('#lk-dots'); if (!d) return; [...d.children].forEach((x, i) => x.classList.toggle('on', i < n)); d.classList.toggle('bad', !!bad); if (bad) { navigator.vibrate && navigator.vibrate([40, 40, 40]); setTimeout(() => { d.classList.remove('bad'); lockDots(0); }, 450); } }
+function lockSetSheet() { LKS = { mode: 'set1', pin: '' }; sheet(`<div class="lk-sheet">${padHTML('lkkey', 'Parol o‘ylab toping', '4 ta raqam', false)}</div>`); }
+let LOCKED = false, HIDDEN_AT = 0;
+function lockShow() {
+  const L = LK.get(); if (!L || !IS_PWA || document.getElementById('lk-scr')) return;
+  LOCKED = true; LKS = { mode: 'unlock', pin: '' };
+  const d = document.createElement('div'); d.id = 'lk-scr'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Ilova qulflangan');
+  d.innerHTML = padHTML('lkkey', 'Lahzam qulflangan', 'Parolni kiriting', !!L.bio) + '<button type="button" class="lk-forgot" data-act="lkforgot">Parolni unutdim</button>';
+  document.body.appendChild(d); document.documentElement.classList.add('lk-on');
+  if (L.bio && !/iPhone|iPad/.test(navigator.userAgent)) setTimeout(() => lockBio(), 250); // Android: barmoq izi oynasi o'zi chiqadi; iPhone'da tugmani bosish kerak (Safari talabi)
+}
+function lockHide() { const d = document.getElementById('lk-scr'); if (d) { d.classList.add('out'); setTimeout(() => d.remove(), 260); } LOCKED = false; LKS = null; document.documentElement.classList.remove('lk-on'); }
+async function lockBio() { const L = LK.get(); if (!L || !L.bio) return; try { if (await bioCheck(L.bio)) lockHide(); } catch (e) { const s = $('#lk-s'); if (s) s.textContent = 'Parolni kiriting'; } }
+async function lockKey(v) {
+  if (!LKS) return; const L = LK.get();
+  if (LKS.wait && Date.now() < LKS.wait) { const s = $('#lk-s'); if (s) s.textContent = `Biroz kuting: ${Math.ceil((LKS.wait - Date.now()) / 1000)} s`; return; }
+  if (v === 'del') { LKS.pin = LKS.pin.slice(0, -1); lockDots(LKS.pin.length); return; }
+  if (LKS.pin.length >= 4) return; LKS.pin += v; lockDots(LKS.pin.length);
+  if (LKS.pin.length < 4) return;
+  const pin = LKS.pin;
+  if (LKS.mode === 'set1') { LKS = { mode: 'set2', pin: '', first: pin }; setTimeout(() => { lockDots(0); const t = document.querySelector('.lk-sheet .lk-t'), s = $('#lk-s'); if (t) t.textContent = 'Yana bir marta kiriting'; if (s) s.textContent = 'Tasdiqlash uchun'; }, 200); return; }
+  if (LKS.mode === 'set2') {
+    if (pin !== LKS.first) { lockDots(4, true); LKS = { mode: 'set1', pin: '' }; const t = document.querySelector('.lk-sheet .lk-t'), s = $('#lk-s'); if (t) t.textContent = 'Parol o‘ylab toping'; if (s) s.textContent = 'Mos kelmadi, qaytadan'; return; }
+    const salt = b64u(crypto.getRandomValues(new Uint8Array(12)));
+    LK.set({ salt, h: await pinHash(pin, salt), after: 0, bio: null }); LKS = null; closeSheet();
+    toast('🔒 Ilova qulfi yoqildi');
+    if (await bioAvailable()) { sheet(`<h2>${BIO_NAME === 'Face ID' ? '🙂' : '👆'} ${BIO_NAME} ham qo‘shilsinmi?</h2><p class="muted">Ilovani parol yozmasdan ${BIO_NAME === 'Face ID' ? 'yuzingiz' : 'barmog‘ingiz'} bilan ochasiz. Ma’lumot faqat telefoningizda qoladi.</p><button class="btn acc full" data-act="lockbio">Ha, qo‘shish</button><button class="btn ghost full" style="margin-top:8px" data-act="closesheet0">Keyinroq</button>`); }
+    else { const y = scrollY; render(); scrollTo(0, y); }
+    return;
+  }
+  if (LKS.mode === 'unlock' || LKS.mode === 'off') {
+    const ok = L && (await pinHash(pin, L.salt)) === L.h;
+    if (ok) { if (LKS.mode === 'off') { LK.set(null); LKS = null; closeSheet(); toast('🔓 Ilova qulfi o‘chirildi'); const y = scrollY; render(); scrollTo(0, y); } else lockHide(); return; }
+    LKS.bad = (LKS.bad || 0) + 1; LKS.pin = ''; lockDots(4, true);
+    if (LKS.bad >= 5) { LKS.wait = Date.now() + 30000; LKS.bad = 0; const s = $('#lk-s'); if (s) s.textContent = 'Ko‘p xato. 30 soniya kuting'; }
+    else { const s = $('#lk-s'); if (s) s.textContent = 'Noto‘g‘ri parol'; }
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  const L = LK.get(); if (!L || !IS_PWA) return;
+  if (document.hidden) HIDDEN_AT = Date.now();
+  else if (HIDDEN_AT && Date.now() - HIDDEN_AT >= (L.after || 0) * 1000 + 800) lockShow();
+});
+if (LK.get() && IS_PWA) { if (document.body) lockShow(); else document.addEventListener('DOMContentLoaded', lockShow); }
 function sheet(html) {
   const root = $('#modal-root');
   root.innerHTML = `<div class="scrim" data-act="close-sheet"><div class="sheet" role="dialog" aria-modal="true"><button type="button" class="sheet-x" data-act="close-sheet-btn" aria-label="Yopish"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>${html}</div></div>`;
@@ -2445,6 +2520,18 @@ document.addEventListener('click', async e => {
     }
     case 'tour': { try { localStorage.removeItem(tourKey()); } catch (e) {} go('/'); setTimeout(() => tourOpen(0), 500); break; }
     case 'themes': themeSheet(); break;
+    case 'lockset': lockSetSheet(); break;
+    case 'lkkey': lockKey(el.dataset.v); break;
+    case 'lkbio': lockBio(); break;
+    case 'lkforgot': sheet(`<h2>Parolni unutdingizmi?</h2><p class="muted">Akkauntdan chiqib, qayta kirasiz (username va parolingiz yoki Google bilan). Ilova qulfi o‘chiriladi.</p><button class="btn acc full" data-act="lkreset">Chiqish va qulfni o‘chirish</button>`); { const s = document.getElementById('lk-scr'); if (s) s.style.zIndex = 900; } break;
+    case 'lkreset': { LK.set(null); closeSheet(); lockHide(); const b = document.createElement('button'); b.dataset.act = 'logout'; b.hidden = true; document.body.appendChild(b); b.click(); break; }
+    case 'lockoff': { LKS = { mode: 'off', pin: '' }; sheet(`<div class="lk-sheet">${padHTML('lkkey', 'Qulfni o‘chirish', 'Hozirgi parolni kiriting', false)}</div>`); break; }
+    case 'lockafter': { const L = LK.get(); if (L) { L.after = +el.dataset.v; LK.set(L); const y = scrollY; render(); scrollTo(0, y); } break; }
+    case 'closesheet0': closeSheet(); { const y = scrollY; render(); scrollTo(0, y); } break;
+    case 'lockbio': { const L = LK.get(); if (!L) break;
+      if (L.bio) { L.bio = null; LK.set(L); closeSheet(); toast(BIO_NAME + ' o‘chirildi'); const y = scrollY; render(); scrollTo(0, y); break; }
+      (async () => { try { if (!(await bioAvailable())) { toast(`Bu telefonda ${BIO_NAME} topilmadi`, true); return; } const id = await bioRegister(); const L2 = LK.get(); if (L2) { L2.bio = id; LK.set(L2); } closeSheet(); toast(`✅ ${BIO_NAME} qo‘shildi`); const y = scrollY; render(); scrollTo(0, y); } catch (e) { toast(`${BIO_NAME} qo‘shilmadi`, true); } })();
+      break; }
     case 'giftorder': giftOrderSheet(); break;
     case 'giftplace': { go('/@' + u.u); setTimeout(() => { toast('📍 Muqovadagi sovg‘ani bosib turing va istalgan joyga suring'); const b = document.querySelector('.g-cover.mine .g-cv'); b && b.classList.add('hint'); setTimeout(() => b && b.classList.remove('hint'), 2400); }, 500); break; }
     case 'closesheet': closeSheet(); loadGifts(me().id, true); break;
