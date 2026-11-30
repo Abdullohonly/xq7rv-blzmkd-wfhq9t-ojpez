@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.50.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.50.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -3534,6 +3534,7 @@ if (WAIT_BIP) setTimeout(() => { if (!DEFER) instMaybe(); }, 15000);
 render();
 api('auth/me').then(async r => {
   if (r.status === 0) return; // internet yo'q: keshdagi holat qoladi
+  if (!r.ok || !('user' in r)) return; // 🔐 server vaqtincha javob bermasa (baza uyg'onayotgan bo'lsa) akkauntdan CHIQARMAYMIZ — keshdagi holat qoladi
   const before = DB.me; adoptSession(r.user || null); ALT = r.alt || null; save();
   if (isAdminSession()) await refreshAdm();
   if (DB.me !== before) render();
@@ -3575,20 +3576,23 @@ async function checkBuild() {
 let UPD_V = '';
 // ✨ Yangi versiya: oyna 10 soniya sanaydi va o'zi yangilaydi. "Keyinroq" → 1 daqiqadan keyin o'zi yangilanadi.
 // Foydalanuvchi yozayotgan bo'lsa (yoki oyna ochiq bo'lsa) yozib bo'lguncha kutadi — matn yo'qolmaydi. Saytdan chiqib qayta kirsa, yangi versiya o'zi ochiladi.
-let UPD_T = null, UPD_AT = 0;
+let UPD_T = null, UPD_AT = 0, UPD_W = 0;
 function updGo() { clearInterval(UPD_T); UPD_T = null; const pr = document.getElementById('upd-pr'); if (pr) pr.remove(); buildReload = false; updScreen(); }
+// 🎮 O'yin ochiq bo'lsa (Flappy, Tetris, 2048, Mina) yangilanish kutib turadi — o'yinni yopganingizdan keyin o'zi yangilanadi
+const playing = () => !!document.querySelector('.game-wrap');
 function updAuto(sec) {
   clearInterval(UPD_T); UPD_AT = Date.now() + sec * 1000;
   UPD_T = setInterval(() => {
     const left = Math.ceil((UPD_AT - Date.now()) / 1000), b = document.querySelector('#upd-pr .upd-pr-go');
     if (b) b.textContent = left > 0 ? `Yangilash (${left})` : 'Yangilash';
     if (left > 0) return;
-    if (busy() || document.hidden) return; // yozib bo'lishini kutamiz
+    if (busy() || document.hidden || playing()) return; // yozib bo'lishini yoki o'yin tugashini kutamiz
     updGo();
   }, 500);
 }
 function updPrompt(v) {
   if (v) UPD_V = v;
+  if (playing()) { clearTimeout(UPD_W); UPD_W = setTimeout(() => updPrompt(''), 3000); return; } // o'yin paytida oyna ham chiqmaydi
   if (document.getElementById('upd-pr') || UPD_T) return;
   const d = document.createElement('div'); d.id = 'upd-pr'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Yangi versiya');
   d.innerHTML = `<div class="upd-pr-in"><span class="upd-pr-ic">✨</span><span style="flex:1;min-width:0"><b>Yangi versiya tayyor</b><span class="upd-pr-s">${UPD_V ? 'v' + UPD_V + ' · ' : ''}10 soniyada o‘zi yangilanadi</span></span>

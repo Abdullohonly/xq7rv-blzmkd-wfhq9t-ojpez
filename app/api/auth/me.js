@@ -111,5 +111,5 @@ export default async function handler(req, res) {
     if (altTok && (!alt || (u && Number(alt.id) === Number(u.id)))) { res.setHeader('Set-Cookie', sessCookie(ACC_COOKIE, '')); alt = null; }
     send(res, 200, { user: publicUser(u), alt: mini(alt) || undefined });
   }
-  catch { send(res, 200, { user: null }); }
+  catch { send(res, 503, { error: 'server' }); } // xato = "chiqib ketdi" emas: telefon sessiyani saqlab qoladi
 }
