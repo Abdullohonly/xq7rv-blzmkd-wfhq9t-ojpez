@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.50.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.50.3'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -946,7 +946,12 @@ async function loadGLB(force) {
   GLB.loading = true; const r = await api('act', { method: 'POST', body: { t: 'lboard' } }).catch(() => null); GLB.loading = false;
   if (r && r.ok) { GLB.rows = r.rows; GLB.at = now(); const n = route()[0]; if (n === 'games' || n === 'profile') { const y = scrollY; render(); scrollTo(0, y); } }
 }
-const medalsOf = id => (GLB.rows || []).filter(r => r.k === 'last' && r.u === id && r.n <= 3).map(r => ({ m: ['🥇', '🥈', '🥉'][r.n - 1], g: (LBG.find(x => x[0] === r.g) || [])[1] }));
+// 🏅 Profildagi o'yin medallari: har o'yin uchun eng yaxshisi — umrbod top-3, bo'lmasa shu hafta, bo'lmasa o'tgan hafta
+// (avval faqat o'tgan hafta ko'rsatilardi — shuning uchun hozirgi 1-o'rindagilar profilida hech narsa chiqmasdi)
+const medalsOf = id => LBG.map(([g, name]) => {
+  const rs = (GLB.rows || []).filter(r => r.g === g && r.u === id && r.n <= 3), pick = ['all', 'week', 'last'].map(k => rs.find(r => r.k === k)).find(Boolean);
+  return pick && { m: ['🥇', '🥈', '🥉'][pick.n - 1], g: name + (pick.k === 'week' ? ' · hafta' : pick.k === 'last' ? ' · o‘tgan hafta' : '') };
+}).filter(Boolean);
 function lbCard() {
   const u = me(), R = GLB.rows; if (!R) return `<div class="card lb"><b class="lb-h">🏆 Reyting</b><p class="muted" style="margin:8px 0 0">Yuklanmoqda…</p></div>`;
   const top = R.filter(r => r.g === GLB.g && r.k === GLB.tab && r.n <= 3).sort((a, b) => a.n - b.n), mine = R.find(r => r.g === GLB.g && r.k === GLB.tab && r.u === u.id);
