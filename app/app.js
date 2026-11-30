@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.49.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.49.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -3252,8 +3252,8 @@ document.addEventListener('submit', async e => {
   }
   if (kind === 'qset') {
     const v = $('#qs-t').value.trim(); if (v && v.length < 5) return toast('Savol juda qisqa');
-    if (v && DB.dq && v !== DB.dq && (DB.daily || []).length && !confirm(`Savol o‘zgarsa, bugungi ${DB.daily.length} ta javob o‘chadi. Davom etamizmi?`)) return;
-    const changed = v !== DB.dq; DB.dq = v || null; if (changed && v) DB.daily = []; closeSheet(); render();
+    if (v && v !== qText() && (DB.daily || []).length && !confirm(`Savol o‘zgarsa, bugungi ${DB.daily.length} ta javob o‘chadi. Davom etamizmi?`)) return;
+    const changed = v !== qText(); DB.dq = v || null; if (changed && v) DB.daily = []; closeSheet(); render();
     server({ t: 'qset', text: v }).then(r => { if (r && r.ok) { toast(r.cleared ? `Kun savoli yangilandi ✨ ${r.cleared} ta eski javob o‘chirildi` : 'Kun savoli yangilandi ✨'); sync(); } }); return;
   }
   if (kind === 'psched') {

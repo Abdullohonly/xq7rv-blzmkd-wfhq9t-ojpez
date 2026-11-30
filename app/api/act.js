@@ -679,7 +679,7 @@ export default async function handler(req, res) {
         const [old] = await db`select body from daily_q where day = (now() at time zone 'Asia/Tashkent')::date`;
         await db`insert into daily_q (day, body) values ((now() at time zone 'Asia/Tashkent')::date, ${q}) on conflict (day) do update set body = excluded.body`;
         let cleared = 0;
-        if (old && old.body !== q) { const del = await db`delete from daily_answers where day = (now() at time zone 'Asia/Tashkent')::date returning id`; cleared = del.length; }
+        if (!old || old.body !== q) { /* avtomatik savol (bazada yozuvi yo'q) o'zgartirilganda ham eski javoblar o'chadi */ const del = await db`delete from daily_answers where day = (now() at time zone 'Asia/Tashkent')::date returning id`; cleared = del.length; }
         return send(res, 200, { ok: true, cleared });
       }
       case 'qdel': { await db`delete from daily_answers where id = ${idOf(b.id, 'q')} and user_id = ${uid}`; return send(res, 200, { ok: true }); }
