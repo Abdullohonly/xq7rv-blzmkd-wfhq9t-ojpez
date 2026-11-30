@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.47.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.48.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -1781,7 +1781,7 @@ function msgHtml(c, m, pos = { av: true, nm: true }) {
   if (MSEEN.cid === c.id && !MSEEN.ids.has(m.id) && !(m.tmp === undefined && MSEEN.ids.has('tmp-of-' + m.text))) fresh = mine ? ' m-new-out' : ' m-new-in';
   MSEEN.ids.add(m.id); if (m.tmp) MSEEN.ids.add('tmp-of-' + m.text);
   const gav = c.type === 'group' && !mine;
-  return `<div class="m ${mine ? 'out' : 'in'}${gav ? ' m-av' : ''}${hit}${stk ? ' stkm' : ''}${m.sched ? ' schedm' : ''}${fresh}" data-msg="${m.id}" id="m-${m.id}">${gav && pos.av ? `<a class="mav" href="/@${esc(a.u)}" data-link aria-label="@${esc(a.u)} profili">${avatar(a, 32)}</a>` : ''}${gav && pos.nm ? `<a class="who" href="/@${esc(a.u)}" data-link style="text-decoration:none">${NM(a)} <span class="who-u">@${esc(a.u)}</span></a>` : ''}${fwd}${quote}${body}
+  return `<div class="m ${mine ? 'out' : 'in'}${gav ? ' m-av' : ''}${hit}${stk ? ' stkm' : ''}${m.sched ? ' schedm' : ''}${fresh}" data-msg="${m.id}" id="m-${m.id}">${m.tmp || m.sched ? '' : `<button class="m-rep" data-act="m-reply" data-m="${m.id}" title="Javob berish (2 marta bosish)" aria-label="Javob berish"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/></svg></button>`}${gav && pos.av ? `<a class="mav" href="/@${esc(a.u)}" data-link aria-label="@${esc(a.u)} profili">${avatar(a, 32)}</a>` : ''}${gav && pos.nm ? `<a class="who" href="/@${esc(a.u)}" data-link style="text-decoration:none">${NM(a)} <span class="who-u">@${esc(a.u)}</span></a>` : ''}${fwd}${quote}${body}
     <div class="reacts">${rx.map(([e, v]) => `<button class="rx ${v.includes(u.id) ? 'mine' : ''}" data-act="react" data-c="${c.id}" data-m="${m.id}" data-e="${e}" aria-label="${e} reaksiya, ${v.length}">${e} ${v.length}</button>`).join('')}
 ${meta}</div></div>`;
 }
@@ -1891,7 +1891,7 @@ function chat(id) {
   const pin = c.pin && c.msgs.find(m => m.id === c.pin);
   const editing = CH.edit && c.msgs.find(m => m.id === CH.edit), replying = CH.reply && c.msgs.find(m => m.id === CH.reply);
   const bar = editing ? `<div class="cbar"><span>✏️ <b>Tahrirlash</b><em>${esc(msgPreview(editing)).slice(0, 80)}</em></span><button type="button" data-act="cancelbar" aria-label="Bekor qilish">✕</button></div>`
-    : replying ? `<div class="cbar"><span>↩️ <b>${esc(user(replying.uid).name)}</b><em>${esc(msgPreview(replying)).slice(0, 80)}</em></span><button type="button" data-act="cancelbar" aria-label="Bekor qilish">✕</button></div>` : '';
+    : replying ? `<div class="cbar"><span data-act="jump" data-m="${replying.id}" style="cursor:pointer" title="Xabarga o‘tish">↩️ <b>${esc(user(replying.uid).name)}</b><em>${esc(msgPreview(replying)).slice(0, 80)}</em></span><button type="button" data-act="cancelbar" aria-label="Bekor qilish">✕</button></div>` : '';
   return `<div class="shell chatv" style="padding-bottom:0">
     <div class="chat-top"><button class="ibtn" data-act="back" aria-label="Orqaga">${I.back}</button>
       <a href="${link}" data-link class="row" style="text-decoration:none;color:#fff;gap:10px;flex:1;min-width:0">${chatAv(c, u, 42)}
@@ -2430,7 +2430,7 @@ function sheet(html) {
   const f = root.querySelector('input,textarea,button:not(.sheet-x)') || root.querySelector('button'); f && f.focus({ preventScroll: true });
 }
 const closeSheet = () => { $('#modal-root').innerHTML = ''; };
-document.addEventListener('keydown', e => { if (e.key !== 'Escape' || document.querySelector('.consent')) return; if ($('#modal-root').innerHTML) closeSheet(); else if (document.getElementById('mctx')) ctxClose(); else closeCompose(); });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape' || document.querySelector('.consent')) return; if ($('#modal-root').innerHTML) closeSheet(); else if (document.getElementById('mctx')) ctxClose(); else if (CH.cid && (CH.reply || CH.edit) && $('#msg-in')) { CH.reply = null; CH.edit = null; render(); } else closeCompose(); });
 document.addEventListener('input', e => { if (e.target.id === 'ep-t') { const n = $('#ep-n'); if (n) n.textContent = e.target.value.length + ' / ' + LIMIT.post; } if (e.target.id === 'pb') { const v = e.target.value, bp = bioProblem(v.trim()); $('#pb-n').textContent = v.length + '/' + (me().star ? 200 : 100); $('#pb-h').textContent = bp ? '❌ ' + bp : ''; } if (e.target.id === 'lp' || e.target.id === 'lu') { $('#lp') && $('#lp').classList.remove('inp-bad'); } });
 // Xabarni chapga sursangiz javob berish (Telegram'dagidek) — barmoq, sichqoncha va qalam bilan ham ishlaydi
 (() => {
@@ -2455,9 +2455,81 @@ document.addEventListener('input', e => { if (e.target.id === 'ep-t') { const n 
   document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
 })();
 let SW_AT = 0;
+// ↩️ Telegram Desktop'dagidek javob: sichqoncha bilan xabar ustiga kelsangiz ↩ tugma chiqadi, 2 marta bosish = javob,
+// trackpad'da ikki barmoq bilan chapga surish = javob, Ctrl/⌘+↑/↓ — xabarlar bo'ylab javob tanlash, Esc — bekor qilish,
+// bo'sh maydonda ↑ — oxirgi xabaringizni tahrirlash. Hammasi telefonning o'zida, serverga qo'shimcha so'rov yo'q.
+const IS_FINE = () => { try { return matchMedia('(hover:hover) and (pointer:fine)').matches; } catch (e) { return false; } };
+function replyTo(id) {
+  if (!id || String(id).startsWith('tmp')) return; CH.reply = id; CH.edit = null; render();
+  setTimeout(() => { const t = $('#msg-in'); t && t.focus({ preventScroll: true }); const m = document.getElementById('m-' + id); if (m) { m.classList.add('flash'); setTimeout(() => m.classList.remove('flash'), 900); } }, 30);
+}
+(() => {
+  let el = null, acc = 0, tm = 0, done = false;
+  const reset = () => { if (!el) return; const m = el; el = null; m.style.transition = 'transform .22s cubic-bezier(.2,.9,.3,1.2)'; m.style.transform = ''; setTimeout(() => { m.style.transition = ''; m.classList.remove('sw-ok', 'sw-on'); m.style.removeProperty('--sw'); }, 240); };
+  document.addEventListener('wheel', e => {
+    if (!CH.cid || Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.2) return;
+    const m = e.target.closest && e.target.closest('#msgs .m[data-msg]'); if (!m || String(m.dataset.msg).startsWith('tmp') || m.classList.contains('schedm')) return;
+    e.preventDefault(); clearTimeout(tm);
+    if (el !== m) { reset(); el = m; acc = 0; done = false; m.classList.add('sw-on'); }
+    acc = Math.max(0, Math.min(90, acc + e.deltaX)); const dx = -acc;
+    el.style.transform = `translateX(${dx}px)`; el.style.setProperty('--sw', Math.min(1, acc / 60).toFixed(2)); el.classList.toggle('sw-ok', acc > 60);
+    if (acc > 60 && !done) { done = true; const id = m.dataset.msg; setTimeout(() => replyTo(id), 120); }
+    tm = setTimeout(reset, 140);
+  }, { passive: false });
+})();
+document.addEventListener('keydown', e => {
+  if (!CH.cid || e.isComposing) return; const inp = $('#msg-in'); if (!inp) return;
+  const c = DB.chats.find(x => x.id === CH.cid); if (!c) return;
+  const list = c.msgs.filter(m => !m.sys && !m.tmp && !m.sched), u = me();
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+    if (!list.length) return; e.preventDefault();
+    let i = CH.reply ? list.findIndex(m => m.id === CH.reply) : list.length;
+    i += e.key === 'ArrowUp' ? -1 : 1;
+    if (i >= list.length) { CH.reply = null; render(); setTimeout(() => { const t = $('#msg-in'); t && t.focus(); }, 30); return; }
+    i = Math.max(0, i); replyTo(list[i].id);
+    setTimeout(() => { const t = document.getElementById('m-' + list[i].id); t && t.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 60);
+    return;
+  }
+  if (e.key === 'ArrowUp' && !e.shiftKey && !e.altKey && e.target === inp && !inp.value && !CH.edit && IS_FINE()) {
+    const last = [...list].reverse().find(m => u && m.uid === u.id && m.text && !m.game && !m.poll && !m.xo); if (!last) return;
+    e.preventDefault(); CH.edit = last.id; CH.reply = null; render(); setTimeout(() => { const t = $('#msg-in'); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }, 30);
+  }
+});
+// 🖱 Kompyuterda chap menyuni ham ushlab surish mumkin: shisha pufak sichqoncha ortidan suzadi, qo'yib yuborilganda eng yaqin bo'limga o'tadi
+(() => {
+  let D = null, SUP = false;
+  const items = box => [...box.querySelectorAll('nav .snav')];
+  document.addEventListener('dragstart', e => { if (e.target.closest && e.target.closest('.side nav')) e.preventDefault(); }, true);
+  document.addEventListener('pointerdown', e => {
+    const it = e.target.closest && e.target.closest('.side nav .snav'); if (!it || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    D = { box: it.closest('.side'), y0: e.clientY, id: e.pointerId, drag: false, near: null };
+  }, true);
+  document.addEventListener('pointermove', e => {
+    if (!D || e.pointerId !== D.id) return;
+    const dy = e.clientY - D.y0;
+    if (!D.drag) { if (Math.abs(dy) < 8) return; D.drag = true; D.box.classList.add('dragging'); try { D.box.setPointerCapture(e.pointerId); } catch (er) {}
+      if (!D.box.querySelector(':scope > .nav-ind')) { const ind = document.createElement('span'); ind.className = 'nav-ind'; ind.setAttribute('aria-hidden', 'true'); D.box.prepend(ind); D.box.classList.add('has-ind'); } }
+    const its = items(D.box); if (!its.length) return;
+    const r = D.box.getBoundingClientRect(), y = e.clientY - r.top + D.box.scrollTop;
+    let best = its[0], bd = 1e9; its.forEach(it => { const c = it.offsetTop + it.offsetHeight / 2, d = Math.abs(c - y); if (d < bd) { bd = d; best = it; } });
+    if (best !== D.near) { D.near && D.near.classList.remove('hov'); best.classList.add('hov'); D.near = best; }
+    const ind = D.box.querySelector(':scope > .nav-ind'), h = best.offsetHeight, w = best.offsetWidth, f = its[0], l = its[its.length - 1];
+    const top = Math.max(f.offsetTop - 6, Math.min(l.offsetTop + l.offsetHeight - h + 6, y - h / 2));
+    ind.classList.remove('go'); ind.style.width = w + 'px'; ind.style.height = h + 'px'; ind.style.transform = `translate(${best.offsetLeft}px,${top}px)`;
+    PG.ind.side = { x: best.offsetLeft, y: top, w, h };
+  }, true);
+  const end = e => {
+    if (!D || e.pointerId !== D.id) return; const d = D; D = null; if (!d.drag) return;
+    d.box.classList.remove('dragging'); d.near && d.near.classList.remove('hov'); SUP = true;
+    setTimeout(() => { SUP = false; const t = d.near; if (!t) return; if (t.classList.contains('on')) { slideNav(); return; } t.click(); if (t.tagName !== 'A') slideNav(); }, 0);
+  };
+  document.addEventListener('pointerup', end, true); document.addEventListener('pointercancel', end, true);
+  document.addEventListener('click', e => { if (SUP && e.target.closest && e.target.closest('.side nav')) { e.preventDefault(); e.stopPropagation(); SUP = false; } }, true);
+})();
 // Xabarni ikki marta bossangiz ❤️ reaksiya qo'yiladi (Telegram'dagidek)
 document.addEventListener('dblclick', e => {
   const mEl = e.target.closest('.m[data-msg]'); if (!mEl || e.target.closest('button,a,input') || !CH.cid || String(mEl.dataset.msg).startsWith('tmp')) return;
+  if (IS_FINE()) { if (mEl.classList.contains('schedm')) return; try { getSelection().removeAllRanges(); } catch (er) {} replyTo(mEl.dataset.msg); return; } // kompyuterda: 2 marta bosish = javob (Telegram Desktop'dagidek)
   const b = document.createElement('button'); b.hidden = true; Object.assign(b.dataset, { act: 'react', c: CH.cid, m: mEl.dataset.msg, e: '❤️' });
   mEl.appendChild(b); b.click(); b.remove(); getSelection && getSelection().removeAllRanges();
 });
@@ -2844,7 +2916,7 @@ document.addEventListener('click', async e => {
       const r = readersOf(c, m).map(id => user(id)).filter(Boolean);
       sheet(`<h2>👁 O‘qiganlar (${r.length})</h2><div class="card" style="padding:4px 16px">${r.map(x => `<a href="/@${esc(x.u)}" data-link class="li">${avatar(x, 40)}<span style="flex:1"><b>${esc(x.name)}</b><span class="muted" style="display:block">${clock(c.read[x.id])} da o‘qidi</span></span></a>`).join('')}</div>`); break;
     }
-    case 'm-reply': CH.reply = el.dataset.m; CH.edit = null; closeSheet(); render(); break;
+    case 'm-reply': closeSheet(); ctxClose(); replyTo(el.dataset.m); break;
     case 'm-edit': CH.edit = el.dataset.m; CH.reply = null; closeSheet(); render(); break;
     case 'cancelbar': CH.reply = null; CH.edit = null; render(); break;
     case 'm-copy': { const m = DB.chats.find(x => x.id === el.dataset.c).msgs.find(x => x.id === el.dataset.m); closeSheet(); try { await navigator.clipboard.writeText(m.text); toast('Nusxa olindi'); } catch (err) { toast('Nusxa olib bo‘lmadi', true); } break; }

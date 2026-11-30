@@ -1225,3 +1225,23 @@ html[data-glass=liquid] .sheet{background:color-mix(in srgb,var(--bg) 72%,transp
 }
 @keyframes lqst{30%{scale:.95 1.18}65%{scale:1.02 .96}100%{scale:1 1}}
 .th-snow .switch{display:block}
+/* ↩️ Kompyuterda xabar ustiga kelganda javob tugmasi (Telegram Desktop'dagidek) */
+.m-rep{display:none}
+@media (hover:hover) and (pointer:fine){
+  #msgs .m-rep{display:flex;position:absolute;top:50%;width:32px;height:32px;margin-top:-16px;border-radius:50%;border:0;align-items:center;justify-content:center;cursor:pointer;background:var(--card);color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.12);opacity:0;transform:scale(.7);transition:opacity .15s,transform .15s;pointer-events:none;z-index:2}
+  #msgs .m.in .m-rep{left:100%;margin-left:8px}
+  #msgs .m.out .m-rep{right:100%;margin-right:8px}
+  #msgs .m:hover .m-rep,#msgs .m-rep:focus-visible{opacity:1;transform:scale(1);pointer-events:auto}
+  #msgs .m-rep:hover{background:var(--acc);color:#fff}
+  #msgs .m.sw-on .m-rep{opacity:0}
+  #msgs .m::after{content:"";position:absolute;top:0;bottom:0;width:48px;pointer-events:auto}
+  #msgs .m.in::after{left:100%}#msgs .m.out::after{right:100%}
+  html[data-glass] #msgs .m-rep{background:rgba(255,255,255,.7);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+  html[data-glass][data-theme=dark] #msgs .m-rep{background:rgba(40,40,44,.7)}
+  .side nav .snav{cursor:pointer}
+  .side.dragging{cursor:grabbing;user-select:none}
+  .side.dragging .snav{cursor:grabbing}
+  .side.dragging .nav-ind{transition:none}
+  .side.dragging .snav.hov{color:var(--acc)}
+  html[data-glass=liquid] .side.dragging .nav-ind{scale:1.06 1.12;box-shadow:inset 1.5px 1.5px 0 #fff,inset 0 0 18px rgba(255,255,255,.8),0 14px 32px rgba(60,30,10,.22)}
+}
