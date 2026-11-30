@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.42.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.43.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -23,6 +23,8 @@ let EMO_OPEN = false, EMO_POS = null;
 // ✨ Shisha (glass) ko'rinish: iPhone/Mac'da avtomatik. GPU zaif bo'lsa (eski Intel grafikali Mac) yoki lenta sekin aylansa (kadrlar tushib ketsa) o'zi o'chadi.
 // Sozlamalar → Ko'rinish: Avto / Yoqiq / O'chiq. Blur faqat yopishqoq panellarda (tepa, menyu, chat qutisi, oynalar) — kartalar oddiy shaffof, shuning uchun yengil.
 const APPLE_DEV = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+// Shisha rejimlari faqat ilova sifatida o'rnatilganda (asosiy ekrandan ochilganda) ishlaydi
+const IS_PWA = (() => { try { return matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true; } catch (e) { return false; } })();
 const GLASS_OK = typeof CSS !== 'undefined' && (CSS.supports('backdrop-filter', 'blur(2px)') || CSS.supports('-webkit-backdrop-filter', 'blur(2px)'));
 const glassPref = () => { try { return localStorage.getItem('lz_glass') || 'auto'; } catch (e) { return 'auto'; } };
 function gpuWeak() {
@@ -33,12 +35,12 @@ function gpuWeak() {
 // Darajalar: '' (o'chiq) → 'glass' (shisha) → 'liquid' (kuchli: iOS/macOS 26+ Safari yoki Apple M-chip). Sekinlashsa bir pog'ona pastga tushadi.
 const SAFARI_V = (() => { const m = /Version\/(\d+)[.\d]* (Mobile\/\S+ )?Safari/.exec(navigator.userAgent); return m ? +m[1] : 0; })();
 const glassSlow = () => { try { return +localStorage.getItem('lz_glass_slow') || 0; } catch (e) { return 0; } }; // 1: liquid sekin, 2: shisha ham sekin
-function gpuStrong() { let g = ''; try { g = localStorage.getItem('lz_gpu') || ''; } catch (e) {} return /Apple M\d|Apple A1[7-9]|Apple A[2-9]\d/i.test(g); }
+function gpuStrong() { let g = ''; try { g = localStorage.getItem('lz_gpu') || ''; } catch (e) {} return /Apple M\d|Apple A1[7-9]|Apple A[2-9]\d|Adreno \(TM\) ([6-9]\d{2})|Adreno.*\b(6[4-9]\d|[7-9]\d{2})\b|Mali-G(7[1-9]|[89]\d|[67]\d\d)|Immortalis|Xclipse/i.test(g); }
 function glassTier() {
-  if (!GLASS_OK) return ''; const p = glassPref(); if (p === 'off') return '';
+  if (!GLASS_OK || !IS_PWA) return ''; const p = glassPref(); if (p === 'off') return '';
   const weak = gpuWeak(), liquidOk = !weak && (SAFARI_V >= 26 || gpuStrong());
-  if (p === 'on') return liquidOk ? 'liquid' : 'glass';
-  if (!APPLE_DEV || matchMedia('(prefers-reduced-transparency: reduce)').matches || gpuWeak()) return '';
+  if (p === 'on') return weak ? 'glass' : 'liquid'; // foydalanuvchi o'zi tanladi: Liquid
+  if (matchMedia('(prefers-reduced-transparency: reduce)').matches || weak || !(APPLE_DEV || gpuStrong())) return '';
   const slow = glassSlow(); if (slow >= 2) return ''; return liquidOk && slow < 1 ? 'liquid' : 'glass';
 }
 const glassOn = () => !!glassTier();
@@ -646,7 +648,7 @@ function deskShell(name, html) {
         ${L('/reyting', NI('trophy', name === 'leaders'), 'Reyting', name === 'leaders')}
         ${L('/yangiliklar', NI('updates', name === 'updates'), 'Lahzam Updates', name === 'updates', nu)}
         ${L('/sozlamalar', NI('gear', name === 'settings'), 'Sozlamalar', name === 'settings')}
-        <button class="snav" style="width:100%;border:0;background:none;cursor:pointer" data-act="theme">${THEME_ICO().replace('width="20" height="20"', 'width="22" height="22"')}<span>${DB.theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}</span></button>
+        <button class="snav" style="width:100%;border:0;background:none;cursor:pointer" data-act="themes">${THEME_ICO().replace('width="20" height="20"', 'width="22" height="22"')}<span>${DB.theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}</span></button>
       </nav>
       <button class="btn acc full" style="border-radius:999px;margin-top:14px" data-act="compose">+ Yangi post</button>
       <a href="/@${esc(u.u)}" data-link class="side-me" title="O‘ng tugma: akkauntlar">${avatar(u, 42)}<span style="min-width:0"><b>${NM(u)}</b><span class="muted" style="display:block">@${esc(u.u)}</span></span></a>
@@ -712,7 +714,7 @@ function header(extra = '', deskTitle = '') {
     <div class="top-act">
       <a href="/qidiruv" data-link class="ibtn" aria-label="Qidirish">${NI('search', false, 20)}</a>
       <a href="/bildirishnomalar" data-link class="ibtn" aria-label="Bildirishnomalar${n ? ', ' + n + ' ta yangi' : ''}">${NI('bell', false, 20)}${n ? `<span class="badge">${n > 99 ? '99+' : n}</span>` : ''}</a>
-      <button class="ibtn" data-act="theme" aria-label="${DB.theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}" title="${DB.theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}">${THEME_ICO()}</button>
+      <button class="ibtn" data-act="themes" aria-label="${DB.theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}" title="${DB.theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}">${THEME_ICO()}</button>
       <button class="ibtn" data-act="topmenu" aria-label="Ko‘proq: tungi rejim, yozuv, reyting, o‘yinlar"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg></button>
       ${u ? `<a href="/@${esc(u.u)}" data-link class="top-av" aria-label="Profilim">${avatar(u, 38)}</a>` : `<a href="/kirish" data-link class="btn" style="height:40px;background:#fff;color:#111;border-radius:999px">Kirish</a>`}
     </div></div>${extra}</header>`;
@@ -1915,8 +1917,8 @@ function settings() {
       <div class="li set-row" style="flex-wrap:wrap"><span style="flex:1;min-width:160px"><b>🔤 Yozuv</b><span class="muted" style="display:block">Post va xabarlarni lotin yoki kirillda o‘qish</span></span>
         <div class="seg" style="grid-template-columns:repeat(3,64px)">${[['', 'Asl'], ['lat', 'Lotin'], ['cyr', 'Кирилл']].map(([k, l]) => `<button type="button" class="${(DB.script || '') === k ? 'on' : ''}" data-act="setscript" data-v="${k}" aria-pressed="${(DB.script || '') === k}">${l}</button>`).join('')}</div></div>
       ${row('🌙 Tungi rejim', 'Qorong‘i ko‘rinish, ko‘zni charchatmaydi', sw('theme', DB.theme === 'dark', 'Tungi rejim'))}
-      ${GLASS_OK ? `<div class="li set-row" style="flex-wrap:wrap"><span style="flex:1;min-width:160px"><b>✨ Shisha ko‘rinish</b><span class="muted" style="display:block">${glassPref() === 'auto' ? (glassTier() === 'liquid' ? 'Avto: Liquid — eng kuchli daraja yoqilgan ✨' : glassOn() ? 'Avto: yoqilgan — qurilmangiz bemalol tortadi' : (APPLE_DEV ? 'Avto: o‘chirilgan — qurilmani sekinlashtirmaslik uchun' : 'Avto: iPhone va Mac’da yoqiladi')) : 'Panel va menyular shaffof shishadek ko‘rinadi'}</span></span>
-        <div class="seg" style="grid-template-columns:repeat(3,64px)">${[['auto', 'Avto'], ['on', 'Yoqiq'], ['off', 'O‘chiq']].map(([k, l]) => `<button type="button" class="${glassPref() === k ? 'on' : ''}" data-act="glass" data-v="${k}" aria-pressed="${glassPref() === k}">${l}</button>`).join('')}</div></div>` : ''}
+      ${GLASS_OK && IS_PWA ? `<div class="li set-row" style="flex-wrap:wrap"><span style="flex:1;min-width:160px"><b>💧 Liquid glass</b><span class="muted" style="display:block">${glassPref() === 'auto' ? (glassTier() === 'liquid' ? 'Avto: Liquid — eng kuchli daraja yoqilgan ✨' : glassOn() ? 'Avto: yoqilgan — qurilmangiz bemalol tortadi' : 'Avto: o‘chirilgan — qurilmani sekinlashtirmaslik uchun') : glassPref() === 'on' ? 'Panel va menyular shaffof shishadek ko‘rinadi' : 'Oddiy ko‘rinish'}</span></span>
+        <div class="seg" style="grid-template-columns:repeat(3,64px)">${[['auto', 'Avto'], ['on', 'Liquid'], ['off', 'Oddiy']].map(([k, l]) => `<button type="button" class="${glassPref() === k ? 'on' : ''}" data-act="glass" data-v="${k}" aria-pressed="${glassPref() === k}">${l}</button>`).join('')}</div></div>` : ''}
       <div class="li set-row" style="flex-wrap:wrap"><span style="flex:1;min-width:160px"><b>🔠 Matn o‘lchami</b><span class="muted" style="display:block">Postlar va xabarlar</span></span>
         <div class="seg" style="grid-template-columns:repeat(3,64px)">${[['sm', 'A-'], ['md', 'A'], ['lg', 'A+']].map(([k, l]) => `<button type="button" class="${fs === k ? 'on' : ''}" data-act="fs" data-v="${k}" aria-pressed="${fs === k}">${l}</button>`).join('')}</div></div>
     </div>
@@ -2106,6 +2108,14 @@ after.admin = async () => {
 
 const admWhen = t => { const d = new Date(t); return isNaN(d) ? '' : `${d.toLocaleDateString('uz-UZ', { day: '2-digit', month: '2-digit', year: 'numeric' })} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 /* ---------------- modals ---------------- */
+// 🌗 Ko'rinish tanlash: Kunduzgi / Tungi, ilovada esa yana Liquid glass / Oddiy
+function themeSheet() {
+  const t = DB.theme === 'dark' ? 'dark' : 'light', gl = glassPref() === 'off' ? 'off' : glassTier() ? 'on' : 'off';
+  const opt = (act, v, on, ico, lb, sub) => `<button type="button" class="th-opt${on ? ' on' : ''}" data-act="${act}" data-v="${v}" aria-pressed="${on}"><span class="th-ico" aria-hidden="true">${ico}</span><b>${lb}</b>${sub ? `<small>${sub}</small>` : ''}</button>`;
+  sheet(`<h2>Ko‘rinish</h2>
+    <div class="th-grid">${opt('settheme', 'light', t === 'light', '☀️', 'Kunduzgi')}${opt('settheme', 'dark', t === 'dark', '🌙', 'Tungi')}</div>
+    ${GLASS_OK && IS_PWA ? `<div class="th-grid" style="margin-top:10px">${opt('setglass', 'on', gl === 'on', '💧', 'Liquid glass', 'shaffof shisha')}${opt('setglass', 'off', gl === 'off', '▢', 'Oddiy', 'tejamkor')}</div>` : (GLASS_OK ? '<p class="muted" style="margin:12px 2px 0;font-size:13px">💧 Liquid glass faqat Lahzam ilovasida: brauzer menyusidan “Asosiy ekranga qo‘shish”ni bosing</p>' : '')}`);
+}
 function sheet(html) {
   const root = $('#modal-root');
   root.innerHTML = `<div class="scrim" data-act="close-sheet"><div class="sheet" role="dialog" aria-modal="true"><button type="button" class="sheet-x" data-act="close-sheet-btn" aria-label="Yopish"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>${html}</div></div>`;
@@ -2243,6 +2253,9 @@ document.addEventListener('click', async e => {
       loadQR(url); break;
     }
     case 'tour': { try { localStorage.removeItem(tourKey()); } catch (e) {} go('/'); setTimeout(() => tourOpen(0), 500); break; }
+    case 'themes': themeSheet(); break;
+    case 'settheme': { if (DB.theme !== el.dataset.v) { DB.theme = el.dataset.v; save(); const y = scrollY; render(); scrollTo(0, y); } themeSheet(); break; }
+    case 'setglass': { try { localStorage.setItem('lz_glass', el.dataset.v); localStorage.removeItem('lz_glass_slow'); } catch (e) {} glassApply(); const y = scrollY; render(); scrollTo(0, y); themeSheet(); break; }
     case 'glass': { try { localStorage.setItem('lz_glass', el.dataset.v); if (el.dataset.v !== 'auto') localStorage.removeItem('lz_glass_slow'); } catch (e) {} glassApply(); const y = scrollY; render(); scrollTo(0, y); break; }
     case 'theme': { DB.theme = DB.theme === 'dark' ? 'light' : 'dark'; save(); closeSheet(); const y = scrollY; render(); scrollTo(0, y); break; }
     case 'logout': $('#modal-root').innerHTML = ''; el.disabled = true; try { localStorage.setItem('lahzam_noauto', '1'); window.google && google.accounts && google.accounts.id.disableAutoSelect(); } catch (e) {} const lo = await api(el.dataset.all ? 'auth/me?all=1' : 'auth/me', { method: 'DELETE' }); ADM = { checked: false, configured: false, verified: false }; if (lo.user) { adoptSession(lo.user); ALT = null; save(); location.href = '/'; break; } adoptSession(null); AUTH = { step: 'start' }; save(); $('#modal-root').innerHTML = ''; go('/kirish'); toast('Akkauntdan chiqdingiz 👋'); break;
@@ -2445,7 +2458,7 @@ document.addEventListener('click', async e => {
     case 'topmenu': {
       const li = (href, ico, t, sub = '') => `<a href="${href}" data-link class="li"><span class="perk-i">${ico}</span><span style="flex:1"><b>${t}</b>${sub ? `<span class="muted" style="display:block;font-size:13px">${sub}</span>` : ''}</span>›</a>`;
       sheet(`<h2>Boshqa</h2><a href="/plus" data-link class="plus-row"><span class="plus-ic">✦</span><span style="flex:1"><b>Lahzam+</b><span style="display:block;font-size:13px;opacity:.8">${me() && me().star ? 'Faol · imkoniyatlar' : 'Sovg‘alarga chegirma, bio’da havola va boshqalar'}</span></span>›</a><a href="/sovgalar" data-link class="gift-row"><span class="plus-ic">🎁</span><span style="flex:1"><b>Sovg‘alar do‘koni</b><span class="muted" style="display:block;font-size:13px">Kolleksion, soni cheklangan · ilk hafta −20%</span></span>›</a><div class="card" style="padding:4px 16px;margin-bottom:10px">
-        <button class="li" style="width:100%;text-align:left" data-act="theme"><span class="perk-i">${DB.theme === 'dark' ? '☀️' : '🌙'}</span><span style="flex:1"><b>${DB.theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}</b></span></button>
+        <button class="li" style="width:100%;text-align:left" data-act="themes"><span class="perk-i">${DB.theme === 'dark' ? '☀️' : '🌙'}</span><span style="flex:1"><b>${DB.theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}</b></span></button>
         <button class="li" style="width:100%;text-align:left" data-act="script"><span class="perk-i" style="font-weight:800;font-size:14px">A/Я</span><span style="flex:1"><b>Yozuv: ${DB.script === 'cyr' ? 'Кирилл' : DB.script === 'lat' ? 'Lotin' : 'Asl holida'}</b><span class="muted" style="display:block;font-size:13px">Bosib almashtiring: Кирилл → Lotin → Asl</span></span></button></div>
         <div class="card" style="padding:4px 16px">${li('/reyting', '🏆', 'Foydali reytingi', 'Haftaning foydalilari')}<button class="li" style="width:100%;text-align:left" data-act="qtop"><span class="perk-i">🔥</span><span style="flex:1"><b>Faol obunachilar</b><span class="muted" style="display:block;font-size:13px">Kun savoli seriyalari</span></span>›</button>${li('/oyinlar', '🎮', 'O‘yinlar', 'Flappy, Tetris, 2048')}${li('/yangiliklar', '✨', 'Lahzam Updates')}${li('/sozlamalar', '⚙️', 'Sozlamalar')}</div>`); break;
     }
