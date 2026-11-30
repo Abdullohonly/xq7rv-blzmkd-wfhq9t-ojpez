@@ -68,6 +68,7 @@ const PUB = u => u ? u.replace(/^https:\/\/pub-[a-z0-9]+\.r2\.dev\//, 'https://i
 const photoUrl = (id, hash) => hash ? `/api/img?u=${id}&v=${hash}` : null;
 
 export default async function handler(req, res) {
+  if (res && !res.req) res.req = req; // send() yozishni aniqlashi uchun (kesh versiyasi)
   if (req.method !== 'GET') return send(res, 405, { error: 'method' });
   try {
     // ⚡🐘 TEZKOR YO'L (Runtime Cache): oxirgi sync'dan beri hech kim hech narsa yozmagan bo'lsa — bazaga umuman tegmaymiz, Neon uxlab turadi.

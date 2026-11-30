@@ -1,6 +1,7 @@
 import { sql, currentUser, isAdminEmail, phraseKey, hashPhrase, checkPhrase, setAdminPass, hasAdminPass, rateLimit, clearLimit, clientIp, tooMany, send, sameOrigin } from '../_lib.js';
 // Admin 2-bosqich. GET — holat; POST { phrase, confirm? } — birinchi marta o'rnatish yoki tekshirish
 export default async function handler(req, res) {
+  if (res && !res.req) res.req = req; // send() yozishni aniqlashi uchun (kesh versiyasi)
   try {
     const me = await currentUser(req);
     if (!me || !isAdminEmail(me.email)) return send(res, 403, { error: 'forbidden' });

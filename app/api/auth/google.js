@@ -1,6 +1,7 @@
 import { sql, verifyGoogle, setSession, publicUser, sign, send, onlyMethod, sameOrigin, isOwnerEmail, rateLimit, clientIp, tooMany, readCookie } from '../_lib.js';
 // POST /api/auth/google { credential } — Google bilan kirish yoki ro'yxatdan o'tishni boshlash
 export default async function handler(req, res) {
+  if (res && !res.req) res.req = req; // send() yozishni aniqlashi uchun (kesh versiyasi)
   if (!onlyMethod(req, res, 'POST')) return;
   // 🔗 Oddiy havola orqali kirish: Google id_token'ni shu manzilga form_post qiladi (Google skripti yuklanmaydi — tezroq).
   // Himoya: id_token ichidagi nonce brauzerdagi lz_gn cookie bilan bir xil bo'lishi shart (begona sayt kirgizib qo'ya olmaydi).

@@ -2,6 +2,7 @@ import { TERMS_VER, sql, unsign, checkUsername, hashPassword, setSession, public
 const COLORS = ['#FFD9C7', '#C9E4FF', '#FFE3A3', '#BDEBD6', '#D9D0FF', '#FFC9DA', '#E8E2D8', '#CDEBF2'];
 // POST /api/auth/signup { ticket, username, name, password }
 export default async function handler(req, res) {
+  if (res && !res.req) res.req = req; // send() yozishni aniqlashi uchun (kesh versiyasi)
   if (!onlyMethod(req, res, 'POST')) return;
   if (!sameOrigin(req)) return send(res, 403, { error: 'origin' });
   if (vpnBlocked(req)) return vpnRes(res);

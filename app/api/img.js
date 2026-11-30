@@ -56,6 +56,7 @@ async function groupCard(req, res) {
 <meta name="twitter:card" content="summary_large_image"></head><body><h1>${H(title)}</h1><p>${H(desc)}</p><a href="${H(url)}">Guruhni ochish</a></body></html>`);
 }
 export default async function handler(req, res) {
+  if (res && !res.req) res.req = req; // send() yozishni aniqlashi uchun (kesh versiyasi)
   if (req.query.app) return appIcon(req, res);
   if (req.query.g) return groupCard(req, res).catch(() => send(res, 500, { error: 'server' }));
   if (req.method !== 'GET') return send(res, 405, { error: 'method' });

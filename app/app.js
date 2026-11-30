@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.50.4'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.51.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -243,8 +243,12 @@ let RX_HINT = 0;
 const IMG_OK = new Set(); // bir marta yuklangan rasmlar: qayta chizilganda logotip qayta ko'rinmaydi (rasm brauzer keshidan olinadi, internet sarflanmaydi)
 document.addEventListener('load', e => { const im = e.target; if (im && im.tagName === 'IMG' && !im.dataset.fb) { im.classList.add('ld'); IMG_OK.add(im.currentSrc || im.src); } }, true);
 // 💬 chatda rasm yuklanganda: pastda turgan bo'lsangiz, pastda qolasiz (sahifa sakramaydi)
-let MSG_BOT = true; addEventListener('scroll', () => { if (route()[0] === 'chat') MSG_BOT = innerHeight + scrollY >= document.body.scrollHeight - 120; }, { passive: true });
-document.addEventListener('load', e => { const im = e.target; if (im && im.tagName === 'IMG' && im.closest && im.closest('#msgs') && MSG_BOT) requestAnimationFrame(() => scrollTo(0, document.body.scrollHeight)); }, true); // yuklangach logotip foni olinadi
+// MSG_BOT — foydalanuvchi chat pastida turibdimi. Faqat O'ZI aylantirganda yangilanadi: qayta chizish paytidagi tasodifiy
+// scroll hodisalari uni "pastda" deb aldab, chatni o'z-o'zidan pastga sakratib yubormasin
+let MSG_BOT = true, USR_SC = 0;
+['touchstart', 'touchmove', 'wheel', 'keydown', 'pointerdown'].forEach(ev => addEventListener(ev, () => { USR_SC = Date.now(); }, { passive: true, capture: true }));
+addEventListener('scroll', () => { if (route()[0] === 'chat' && Date.now() - USR_SC < 3000) MSG_BOT = innerHeight + scrollY >= document.body.scrollHeight - 120; }, { passive: true });
+document.addEventListener('load', e => { const im = e.target; if (!(im && im.tagName === 'IMG' && im.closest && MSG_BOT)) return; const m = im.closest('#msgs > .m'); if (!m) return; let k = 0, n = m; while ((n = n.nextElementSibling) && k < 3) if (n.classList.contains('m')) k++; if (k < 3) requestAnimationFrame(() => scrollTo(0, document.body.scrollHeight)); }, true); // faqat oxirgi xabarlardagi rasm yuklansa pastga // yuklangach logotip foni olinadi
 new MutationObserver(ms => { if (!IMG_OK.size) return; for (const m of ms) for (const n of m.addedNodes) { if (n.nodeType !== 1) continue; for (const im of (n.tagName === 'IMG' ? [n] : n.getElementsByTagName('img'))) if (IMG_OK.has(im.src)) { im.classList.add('ld'); im.loading = 'eager'; } } }).observe(document.documentElement, { childList: true, subtree: true });
 document.addEventListener('error', e => { const im = e.target; if (!im || im.tagName !== 'IMG' || im.dataset.fb) return; im.dataset.fb = '1'; im.classList.add('img-fb'); im.removeAttribute('srcset'); im.src = '/icon.svg'; }, true);
 // 💬 Chat yozish maydoni: ko'p yozilsa yuqoriga qarab o'sadi (6 qatorgacha), keyin ichida aylanadi.
@@ -275,7 +279,7 @@ async function server(body, okMsg) {
   if (r.status === 503 && r.error === 'maint') setMaint(r.maint);
   if (!r.ok) { toast(r.message || (r.status === 0 ? 'Internetga ulanib bo‘lmadi' : 'Bajarilmadi, qayta urinib ko‘ring'), true); if (r.status === 401 && r.error === 'auth') { adoptSession(null); go('/kirish'); return r; } }
   else if (okMsg) toast(okMsg);
-  sync(true);
+  syncNow(); // ⚡ faqat o'zgargan bo'limlar (avval har amaldan keyin HAMMA narsa qayta yuklanardi — chat sakrardi, sekinlashardi)
   return r;
 }
 const VIEWQ = new Set(); let viewT;
@@ -942,7 +946,7 @@ function xoSyncOld() { // avval qurilmada yig'ilgan g'alabalar bir marta serverg
   if (!SESSION) return; try { if (localStorage.getItem('lahzam_xo_synced')) return; const n = (JSON.parse(localStorage.getItem('lahzam_xo_best')) || {}).w | 0;
     localStorage.setItem('lahzam_xo_synced', '1'); if (n > 0) api('act', { method: 'POST', body: { t: 'xobotsync', n } }).then(() => { GLB.at = 0; }); } catch (e) {}
 }
-if (window.XO && !XO.__lb) { const o = XO.open; XO.__lb = true; XO.open = opts => o({ ...(opts || {}), onWin: () => { if (SESSION) api('act', { method: 'POST', body: { t: 'xobot' } }).then(r => { GLB.at = 0; if (r.ok && r.counted) toast('🏆 G‘alaba reytingga qo‘shildi'); }); } }); }
+if (window.XO && !XO.__lb) { const o = XO.open; XO.__lb = true; XO.open = opts => o({ ...(opts || {}), onWin: () => { if (SESSION) api('act', { method: 'POST', body: { t: 'xobot', w: (() => { try { return (JSON.parse(localStorage.getItem('lahzam_xo_best')) || {}).w | 0; } catch (e) { return 0; } })() } }).then(r => { GLB.at = 0; if (r.ok && r.counted) toast('🏆 G‘alaba reytingga qo‘shildi'); }); } }); }
 [['flappy', 'Flappy'], ['tetris', 'Tetris'], ['2048', 'G2048'], ['mines', 'Mines']].forEach(([k, n]) => { const M = window[n]; if (!M || M.__lb) return; const o = M.open; M.__lb = true; M.open = opts => o({ ...(opts || {}), onEnd: sc => { gsend(k, sc); return opts && opts.onEnd ? opts.onEnd(sc) : null; } }); });
 async function loadGLB(force) {
   if (GLB.loading || (!force && GLB.rows && now() - GLB.at < 60e3)) return;
@@ -2009,6 +2013,7 @@ function chat(id) {
 }
 // Chatga kirganda eng oxirgi xabar ko'rinadi (rasmlar yuklangach ham pastda qoladi)
 function chatBottom() {
+  MSG_BOT = true;
   const go2 = () => window.scrollTo(0, document.body.scrollHeight);
   go2(); requestAnimationFrame(go2); setTimeout(go2, 120); setTimeout(go2, 400);
   const box = $('#msgs'); if (box) box.querySelectorAll('img').forEach(im => { if (!im.complete) im.addEventListener('load', () => { if (innerHeight + scrollY >= document.body.scrollHeight - im.clientHeight - 200) go2(); }, { once: true }); });
@@ -2208,6 +2213,7 @@ function settings() {
     <div class="card" style="padding:2px 16px">
       <div class="li set-row" style="flex-wrap:wrap"><span style="flex:1;min-width:160px"><b>🔤 Yozuv</b><span class="muted" style="display:block">Post va xabarlarni lotin yoki kirillda o‘qish</span></span>
         <div class="seg" style="grid-template-columns:repeat(3,64px)">${[['', 'Asl'], ['lat', 'Lotin'], ['cyr', 'Кирилл']].map(([k, l]) => `<button type="button" class="${(DB.script || '') === k ? 'on' : ''}" data-act="setscript" data-v="${k}" aria-pressed="${(DB.script || '') === k}">${l}</button>`).join('')}</div></div>
+      ${row('❄️ Qor yog‘sin', 'Ekranda qor parchalari, logoda qor qalpoq', sw('snow', snowOn(), 'Qor yog‘sin'))}
       ${row('🌙 Tungi rejim', 'Qorong‘i ko‘rinish, ko‘zni charchatmaydi', sw('theme', DB.theme === 'dark', 'Tungi rejim'))}
       <button class="li set-row" style="width:100%;text-align:left" data-act="giftplace"><span style="flex:1"><b>📍 Sovg‘alar joylashuvi</b><span class="muted" style="display:block">Muqovadagi sovg‘ani bosib turib, istalgan joyga suring</span></span><span class="muted">›</span></button>
       <button class="li set-row" style="width:100%;text-align:left" data-act="giftorder"><span style="flex:1"><b>🔀 Sovg‘alar tartibi</b><span class="muted" style="display:block">Qaysi sovg‘alar muqovada, qaysilari bio ostida turishi</span></span><span class="muted">›</span></button>
@@ -2429,15 +2435,30 @@ function snowSprite(f, dark, dpr) {
   for (let i = 0; i < 6; i++) { g.rotate(Math.PI / 3); g.moveTo(0, 0); g.lineTo(0, -R); g.moveTo(0, -R * .5); g.lineTo(-R * .3, -R * .72); g.moveTo(0, -R * .5); g.lineTo(R * .3, -R * .72); if (f.z > 0) { g.moveTo(0, -R * .78); g.lineTo(-R * .17, -R * .93); g.moveTo(0, -R * .78); g.lineTo(R * .17, -R * .93); } }
   g.stroke(); return (SN.S[key] = c);
 }
-let SN_LAST = 0;
+let SN_LAST = 0, SN_DRAW = 0, SN_TOUCH = 0, SN_BOX = 0;
+function snowBox() {
+  const H = innerHeight; let t = 0, b = H;
+  document.querySelectorAll('.top,.chat-top,.phead').forEach(el => { const r = el.getBoundingClientRect(); if (r.height && r.top <= 2 && r.bottom > t && r.bottom < H / 2) t = r.bottom; });
+  document.querySelectorAll('.dock,.chat-in').forEach(el => { const r = el.getBoundingClientRect(); if (r.height && r.bottom >= H - 4 && r.top < b && r.top > H / 2) b = r.top; });
+  return { t: Math.round(t), b: Math.round(b) };
+}
+['touchstart', 'touchmove', 'scroll'].forEach(ev => addEventListener(ev, () => { SN_TOUCH = performance.now(); }, { passive: true, capture: true }));
 function snowFrame(now) {
   SN.raf = 0; const cv = SN.cv; if (!cv || document.hidden) return;
-  const dpr = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight;
-  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); snowInit(W, H); }
+  // 📱 Telefonda: 30 kadr/s, barmoq ekranda yoki sahifa aylanayotganda qor bir lahza to'xtaydi (chat silliq aylanadi)
+  if (!IS_DESK && (now - SN_DRAW < 31 || now - SN_TOUCH < 350)) { SN.raf = requestAnimationFrame(snowFrame); return; }
+  SN_DRAW = now;
+  // Qor faqat tepa panel va pastki panel ORASIDA chiziladi: shisha (blur) panellar har kadrda qayta xiralashtirilmaydi — lag yo'qoladi
+  if (now - SN_BOX > 400) { SN_BOX = now; const b = snowBox(); if (b.t !== SN.t || b.b !== SN.b) { SN.t = b.t; SN.b = b.b; cv.style.top = b.t + 'px'; cv.style.height = (b.b - b.t) + 'px'; } }
+  const dpr = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = Math.max(40, (SN.b || innerHeight) - (SN.t || 0));
+  if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); snowInit(W, innerHeight); }
+  else if (cv.height !== Math.round(H * dpr)) cv.height = Math.round(H * dpr);
+  const inChat = !IS_DESK && route()[0] === 'chat';
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
   const dt = Math.min(.05, SN_LAST ? (now - SN_LAST) / 1000 : .016); SN_LAST = now;
   const dark = DB.theme === 'dark';
-  for (const f of SN.F) {
+  for (let i = 0; i < SN.F.length; i++) {
+    const f = SN.F[i]; if (inChat && i % 5 > 2) continue; // chatda qor kamroq (60%)
     f.y += f.v * dt; f.a += f.w * dt; f.rot += f.rv * dt; const x = f.x + Math.sin(f.a) * f.sw;
     if (f.y > H + 12) { f.y = -12; f.x = Math.random() * W; }
     const sp = snowSprite(f, dark, dpr), hs = sp.width / dpr / 2;
@@ -2446,7 +2467,18 @@ function snowFrame(now) {
   SN.raf = requestAnimationFrame(snowFrame);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && SN.cv && !SN.raf) { SN_LAST = 0; SN.raf = requestAnimationFrame(snowFrame); } });
-if (document.body) setTimeout(snowApply, 600); else addEventListener('DOMContentLoaded', () => setTimeout(snowApply, 600));
+// ❄️ Qish: qor hammada bir marta avtomatik yoqiladi (avval o'chirgan bo'lsa ham) va qayerdan o'chirish ko'rsatiladi
+function snowFirst() {
+  let first = false; try { if (!localStorage.getItem('lz_snow_v2')) { first = true; localStorage.setItem('lz_snow_v2', '1'); localStorage.setItem('lz_snow', 'on'); } } catch (e) {}
+  snowApply(); if (first && SESSION) setTimeout(snowHint, 2500);
+}
+function snowHint() {
+  if (document.getElementById('snow-hint') || !snowOn()) return;
+  const d = document.createElement('div'); d.id = 'snow-hint'; d.setAttribute('role', 'status');
+  d.innerHTML = `<b>❄️ Qish keldi!</b><span>Qorni o‘chirish: <b>🌙 tugmasi → “Qor yog‘sin”</b> yoki <b>Sozlamalar → Ko‘rinish</b></span><div class="row" style="gap:8px;margin-top:8px"><button class="btn acc" data-act="snowshow">Ko‘rsat</button><button class="btn" data-act="snowok">Yaxshi</button></div>`;
+  document.body.appendChild(d); setTimeout(() => d.classList.add('on'), 30); setTimeout(() => { d.classList.remove('on'); setTimeout(() => d.remove(), 400); }, 12000);
+}
+if (document.body) setTimeout(snowFirst, 600); else addEventListener('DOMContentLoaded', () => setTimeout(snowFirst, 600));
 // 🌗 Ko'rinish tanlash: Kunduzgi / Tungi, ilovada esa yana Liquid glass / Oddiy
 function themeSheet() {
   const t = DB.theme === 'dark' ? 'dark' : 'light', gl = glassPref() === 'off' ? 'off' : glassTier() ? 'on' : 'off';
@@ -2761,6 +2793,9 @@ document.addEventListener('click', async e => {
     case 'giftplace': { go('/@' + u.u); setTimeout(() => { toast('📍 Muqovadagi sovg‘ani bosib turing va istalgan joyga suring'); const b = document.querySelector('.g-cover.mine .g-cv'); b && b.classList.add('hint'); setTimeout(() => b && b.classList.remove('hint'), 2400); }, 500); break; }
     case 'closesheet': closeSheet(); loadGifts(me().id, true); break;
     case 'settheme': { if (DB.theme !== el.dataset.v) { DB.theme = el.dataset.v; save(); const y = scrollY; render(); scrollTo(0, y); } themeSheet(); break; }
+    case 'snowok': { const h = document.getElementById('snow-hint'); h && h.remove(); break; }
+    case 'snowshow': { const h = document.getElementById('snow-hint'); h && h.remove(); themeSheet(); setTimeout(() => { const t = document.querySelector('.th-snow'); if (t) { t.scrollIntoView({ block: 'nearest' }); t.classList.add('pulse'); setTimeout(() => t.classList.remove('pulse'), 2400); } }, 120); break; }
+    case 'snow': { try { localStorage.setItem('lz_snow', snowOn() ? 'off' : 'on'); } catch (e) {} snowApply(); { const y = scrollY; render(); scrollTo(0, y); } break; }
     case 'setsnow': { try { localStorage.setItem('lz_snow', snowOn() ? 'off' : 'on'); } catch (e) {} snowApply(); themeSheet(); break; }
     case 'setglass': { try { localStorage.setItem('lz_glass', el.dataset.v); localStorage.removeItem('lz_glass_slow'); } catch (e) {} glassApply(); const y = scrollY; render(); scrollTo(0, y); themeSheet(); break; }
     case 'glass': { try { localStorage.setItem('lz_glass', el.dataset.v); if (el.dataset.v !== 'auto') localStorage.removeItem('lz_glass_slow'); } catch (e) {} glassApply(); const y = scrollY; render(); scrollTo(0, y); break; }

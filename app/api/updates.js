@@ -2,6 +2,7 @@ import { sql, requireAdmin, send, sameOrigin } from './_lib.js';
 // GET /api/updates — hamma uchun; POST/DELETE — faqat ega (Google + sirli fraza)
 const clean = (s, max) => String(s ?? '').replace(/\r/g, '').trim().slice(0, max);
 export default async function handler(req, res) {
+  if (res && !res.req) res.req = req; // send() yozishni aniqlashi uchun (kesh versiyasi)
   try {
     if (req.method === 'GET') {
       const rows = await sql()`select id, title, body, created_at from updates order by created_at desc limit 50`;

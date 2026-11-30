@@ -15,6 +15,7 @@ function bioProblem(v, max = 100, plus = false) {
 const PHOTO_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 const mini = u => u && { id: Number(u.id), username: u.username, name: u.name, color: u.color, photo: u.photo || null, star: isStar(u) || undefined };
 export default async function handler(req, res) {
+  if (res && !res.req) res.req = req; // send() yozishni aniqlashi uchun (kesh versiyasi)
   // 👥 Akkauntlar: { op: 'stash' } — joriy akkauntni chetga qo'yib, ikkinchisiga kirish (faqat ⭐ Yulduz, ko'pi bilan 2 ta); { op: 'switch' } — almashtirish
   if (req.method === 'POST') {
     if (!sameOrigin(req)) return send(res, 403, { error: 'origin' });

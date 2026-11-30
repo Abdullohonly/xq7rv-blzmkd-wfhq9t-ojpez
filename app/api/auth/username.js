@@ -1,6 +1,7 @@
 import { sql, checkUsername, send, rateLimit, clientIp, tooMany } from '../_lib.js';
 // GET /api/auth/username?u=aziz.k — username bo'shligini tez tekshirish (bitta yengil so'rov)
 export default async function handler(req, res) {
+  if (res && !res.req) res.req = req; // send() yozishni aniqlashi uchun (kesh versiyasi)
   const u = String(req.query.u || '').toLowerCase().slice(0, 40);
   if (!u) return send(res, 200, { ok: false, warm: true }); // oldindan uyg'otish
   const bad = checkUsername(u, req.query.e, req.query.s === '1'); // e — faqat ko'rsatma uchun (asl tekshiruv signup'da)

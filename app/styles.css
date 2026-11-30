@@ -1207,7 +1207,7 @@ html[data-glass=liquid] .sheet{background:color-mix(in srgb,var(--bg) 72%,transp
 .dock.gl.dragging .hov > *{opacity:0}
 
 /* 1.47.0: ❄️ qor */
-#snow{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:15}
+#snow{position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:15}
 .th-snow{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;padding:14px 16px;border-radius:20px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
 .th-snow.on{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent)}
 .th-snow b{display:block;font-size:15px}.th-snow small{font-size:12px;color:var(--mute)}.th-snow .th-ico{font-size:24px}
@@ -1265,3 +1265,14 @@ html.snowy .brand-t::after{top:100%;height:16px;left:0;right:0}
 html.snowy:not([data-theme=dark]) .side-brand b::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='46' height='34'%3E%3Cg fill='%238eaed6'%3E%3Ccircle cx='15.2' cy='5.8' r='1.22' opacity='0.58'/%3E%3Ccircle cx='24.6' cy='12.7' r='0.75' opacity='0.78'/%3E%3Ccircle cx='2.6' cy='14.9' r='0.76' opacity='0.59'/%3E%3Ccircle cx='19.7' cy='27.5' r='0.80' opacity='0.65'/%3E%3Ccircle cx='28.6' cy='31.3' r='1.16' opacity='0.73'/%3E%3C/g%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='41'%3E%3Cg fill='%238eaed6'%3E%3Ccircle cx='27.4' cy='2.8' r='0.93' opacity='0.68'/%3E%3Ccircle cx='4.9' cy='5.6' r='0.65' opacity='0.92'/%3E%3Ccircle cx='5.9' cy='23.7' r='0.82' opacity='0.72'/%3E%3C/g%3E%3C/svg%3E")}
 @keyframes brsnow{to{background-position:0 34px,13px 48px}}
 @media (prefers-reduced-motion:reduce){html.snowy .side-brand b::after,html.snowy .brand-t::after{animation:none}}
+/* ❄️ Bir martalik eslatma: qor qayerdan o'chiriladi */
+#snow-hint{position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:80;max-width:420px;margin:0 auto;padding:14px 16px;border-radius:20px;background:var(--card);color:var(--ink);box-shadow:0 12px 36px rgba(0,0,0,.22);display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.35;opacity:0;transform:translateY(16px);transition:opacity .3s,transform .3s}
+#snow-hint.on{opacity:1;transform:none}
+#snow-hint>b{font-size:16px}
+#snow-hint .btn{flex:1}
+@media (min-width:1080px){#snow-hint{left:auto;right:24px;bottom:24px}}
+.th-snow.pulse{animation:snpulse .8s ease-in-out 3}
+@keyframes snpulse{50%{box-shadow:0 0 0 4px var(--acc);transform:scale(1.03)}}
+#snow-hint{background:#fff;color:#121212}
+html[data-theme=dark] #snow-hint{background:#1c1c1e;color:#fff}
+#snow-hint .btn:not(.acc){background:rgba(127,127,127,.16);color:inherit}

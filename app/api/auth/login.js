@@ -1,6 +1,7 @@
 import { sql, checkPassword, setSession, publicUser, send, onlyMethod, sameOrigin, rateLimit, clearLimit, clientIp, tooMany } from '../_lib.js';
 // POST /api/auth/login { username, password }
 export default async function handler(req, res) {
+  if (res && !res.req) res.req = req; // send() yozishni aniqlashi uchun (kesh versiyasi)
   if (!onlyMethod(req, res, 'POST')) return;
   if (!sameOrigin(req)) return send(res, 403, { error: 'origin' });
   const un = String((req.body || {}).username || '').trim().toLowerCase().replace(/^@/, '');

@@ -33,6 +33,7 @@ async function chatOf(db, id, uid) {
 const isMember = c => c && c.my_status === 'member';
 
 export default async function handler(req, res) {
+  if (res && !res.req) res.req = req; // send() yozishni aniqlashi uchun (kesh versiyasi)
   if (req.method !== 'POST') return send(res, 405, { error: 'method' });
   if (!sameOrigin(req)) return send(res, 403, { error: 'origin' });
   try {
@@ -513,11 +514,16 @@ export default async function handler(req, res) {
         if (r) await r2DeleteUrl(r.img).catch(() => {});
         return send(res, 200, { ok: true });
       }
-      case 'xobot': { // kompyuterga qarshi X/O g'alabasi: +1 (aldovga qarshi: 20 soniyada 1 ta, kuniga 30 ta)
-        if (!(await rateLimit('xob:' + uid, 1, 20)) || !(await rateLimit('xobd:' + uid, 30, 86400))) return send(res, 200, { ok: true, counted: false });
+      case 'xobot': { // kompyuterga qarshi X/O g'alabasi: +1 (aldovga qarshi: 4 soniyada 1 ta, kuniga 150 ta)
+        // Avval 20 soniya / kuniga 30 ta cheklov tez yutilgan o'yinlarni sanamasdi — o'yindagi va reytingdagi son farq qilardi.
+        // Endi umrbod reyting telefondagi jami g'alabalar soniga (w) yetib oladi (bir martada ko'pi bilan +100).
+        if (!(await rateLimit('xob:' + uid, 1, 4)) || !(await rateLimit('xobd:' + uid, 150, 86400))) return send(res, 200, { ok: true, counted: false });
+        const w = Math.max(0, Math.min(1e6, Math.floor(Number(b.w) || 0)));
         await db`insert into game_best (game, wk, user_id, score) values
-          ('xo', '2000-01-01', ${uid}, 1), ('xo', date_trunc('week', now() at time zone 'Asia/Tashkent')::date, ${uid}, 1)
+          ('xo', date_trunc('week', now() at time zone 'Asia/Tashkent')::date, ${uid}, 1)
           on conflict (game, wk, user_id) do update set score = game_best.score + 1`;
+        await db`insert into game_best (game, wk, user_id, score) values ('xo', '2000-01-01', ${uid}, greatest(1, least(${w}, 100)))
+          on conflict (game, wk, user_id) do update set score = greatest(game_best.score + 1, least(${w}, game_best.score + 100))`;
         return send(res, 200, { ok: true, counted: true });
       }
       case 'xobotsync': { // bir martalik: avvalgi (qurilmada saqlangan) kompyuterga qarshi g'alabalar umrbod reytingga

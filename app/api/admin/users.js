@@ -2,6 +2,7 @@ import { sql, requireAdmin, isOwnerEmail, isAdminEmail, send, sameOrigin, client
 import { r2Usage } from '../_r2.js';
 // Faqat ega (musoxonshovkatov@gmail.com) uchun: GET — ro'yxat; POST { action, id } — block | unblock | delete
 export default async function handler(req, res) {
+  if (res && !res.req) res.req = req; // send() yozishni aniqlashi uchun (kesh versiyasi)
   try {
     const a = await requireAdmin(req);
     if (a.error === 403) return send(res, 403, { error: 'forbidden' });
