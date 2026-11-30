@@ -1138,3 +1138,8 @@ html[data-glass=liquid] .m.out{box-shadow:inset 1.5px 1.5px 0 rgba(255,255,255,.
 .th-opt b{font-size:15px}.th-opt small{font-size:12px;color:var(--mute)}
 .th-opt .th-ico{font-size:26px;line-height:1}
 .th-opt.on{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent)}
+
+/* 1.44.0: 💧 WebGL linza pastki menyuda */
+.dock-gl{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;border-radius:inherit}
+.dock.gl .nav-ind{opacity:0}
+.dock.gl .on{color:#fff}

@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.43.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.44.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -44,7 +44,7 @@ function glassTier() {
   const slow = glassSlow(); if (slow >= 2) return ''; return liquidOk && slow < 1 ? 'liquid' : 'glass';
 }
 const glassOn = () => !!glassTier();
-function glassApply() { const t = glassTier(), h = document.documentElement; if (t) h.setAttribute('data-glass', t); else h.removeAttribute('data-glass'); if (t && glassPref() === 'auto') glassWatch(); }
+function glassApply() { const t = glassTier(), h = document.documentElement; if (t) h.setAttribute('data-glass', t); else h.removeAttribute('data-glass'); if (t && glassPref() === 'auto') glassWatch(); if (typeof dockGL === 'function' && document.querySelector('.dock')) setTimeout(dockGL); }
 // Avto rejimda: aylantirish paytida kadr tezligini o'lchaymiz. 3 ta o'lchovdan 2 tasi 40 fps dan past bo'lsa — o'chiramiz.
 let GW = null;
 function glassWatch() {
@@ -484,20 +484,112 @@ const PG = { last: null, tm: 0, ind: {} }, NAV_ORDER = ['home', 'groups', 'dms',
     const ind = D.box.querySelector('.nav-ind'), w = best.offsetWidth, h = best.offsetHeight;
     const left = Math.max(4, Math.min(r.width - w - 4, x - w / 2));
     ind.classList.remove('go'); ind.style.width = w + 'px'; ind.style.height = h + 'px'; ind.style.transform = `translate(${left}px,${best.offsetTop}px)`;
-    PG.ind.dock = { x: left, y: best.offsetTop, w, h };
+    PG.ind.dock = { x: left, y: best.offsetTop, w, h }; dockGLKick(300);
   }, true);
   const end = e => {
     if (!D || e.pointerId !== D.id) return; const d = D; D = null; if (!d.drag) return;
-    d.box.classList.remove('dragging'); d.near && d.near.classList.remove('hov'); SUP = true; DK_LP = 0;
+    d.box.classList.remove('dragging'); dockGLKick(900); d.near && d.near.classList.remove('hov'); SUP = true; DK_LP = 0;
     setTimeout(() => { SUP = false; const t = d.near; if (!t) return; if (t.classList.contains('on')) { slideNav(); return; } t.click(); }, 0);
   };
   document.addEventListener('pointerup', end, true); document.addEventListener('pointercancel', end, true);
   document.addEventListener('click', e => { if (SUP && e.target.closest && e.target.closest('.dock')) { e.preventDefault(); e.stopPropagation(); SUP = false; } }, true);
 })();
+// 💧 Liquid glass linza (WebGL): pastki menyudagi tanlangan joy haqiqiy shisha linza bo'lib chiziladi —
+// ostidagi belgi va yozuvni kattalashtiradi, qirrada sindiradi (refraction), ranglar ajraladi, harakatda cho'ziladi.
+// Faqat Liquid darajada. Bitta WebGL konteksti butun sessiyaga; faqat harakat paytida chiziladi (batareya tejaladi).
+const DG = { cv: null, gl: null, ok: true, key: '', until: 0, raf: 0, lx: null, vx: 0 };
+const DG_FS = `precision highp float;
+uniform sampler2D T; uniform vec2 R; uniform float DPR, VX, DK; uniform vec4 B; uniform vec3 AC;
+float sdRB(vec2 p, vec2 c, vec2 b, float r){ vec2 q = abs(p - c) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+float L(vec2 u, vec2 c, vec2 h){ return sdRB(u, c, h, h.y); }
+float ic(vec2 p, vec2 S){ return texture2D(T, clamp(p, vec2(0.), S - 1.) / S).a; }
+void main(){
+  vec2 u = vec2(gl_FragCoord.x, R.y - gl_FragCoord.y) / DPR, S = R / DPR;
+  float st = clamp(abs(VX) / 1400., 0., .28);
+  vec2 c = B.xy + B.zw * .5, h = vec2(B.z * .5 * (1. + st), B.w * .5 * (1. - st * .45));
+  float d = L(u, c, h);
+  if (d > 1.5) { gl_FragColor = vec4(0.); return; }
+  vec2 e = vec2(1., 0.);
+  vec2 n = normalize(vec2(L(u + e.xy, c, h) - L(u - e.xy, c, h), L(u + e.yx, c, h) - L(u - e.yx, c, h)) + 1e-5);
+  float x = clamp(-d / 13., 0., 1.), bend = pow(1. - x, 2.) * 16.;
+  vec2 p = c + (u - c) * .82 + n * bend;
+  vec3 ia = vec3(ic(p + n * bend * .12, S), ic(p, S), ic(p - n * bend * .12, S));
+  vec3 base = mix(vec3(1.), vec3(.86), DK);
+  base += vec3(1.) * (1. - smoothstep(0., .55, (u.y - (c.y - h.y)) / (2. * h.y))) * .06;
+  vec3 col = mix(base, AC, ia);
+  float a1 = max(dot(n, normalize(vec2(-.6, -.8))), 0.), b1 = max(dot(n, normalize(vec2(.6, .8))), 0.);
+  float edge = smoothstep(-2., 0., d), inner = smoothstep(-6., -1.2, d) * (1. - edge);
+  col = mix(col, vec3(1.), clamp(edge * (.35 + .65 * a1 + .45 * b1) + inner * .25 * a1, 0., 1.));
+  col -= vec3(.07) * smoothstep(-12., -2., d) * max(n.y, 0.) * (1. - edge);
+  float alpha = (.9 + .08 * edge) * (1. - smoothstep(-.6, .6, d));
+  float sh = (1. - smoothstep(0., 7., d)) * step(0., d) * .18;
+  gl_FragColor = vec4(col * alpha, max(alpha, sh));
+}`;
+function dockGLInit() {
+  if (DG.gl || !DG.ok) return !!DG.gl;
+  try {
+    const cv = document.createElement('canvas'); cv.className = 'dock-gl'; cv.setAttribute('aria-hidden', 'true');
+    const gl = cv.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: false }); if (!gl) throw 0;
+    const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw 0; return x; };
+    const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }')); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, DG_FS)); gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw 0; gl.useProgram(pr);
+    const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const a = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(q => gl.texParameteri(gl.TEXTURE_2D, q, gl.CLAMP_TO_EDGE)); [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach(q => gl.texParameteri(gl.TEXTURE_2D, q, gl.LINEAR));
+    const U = {}; ['T', 'R', 'DPR', 'VX', 'DK', 'B', 'AC'].forEach(k => { U[k] = gl.getUniformLocation(pr, k); }); gl.uniform1i(U.T, 0);
+    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); DG.gl = null; DG.ok = false; document.querySelector('.dock.gl') && document.querySelector('.dock.gl').classList.remove('gl'); });
+    Object.assign(DG, { cv, gl, U }); return true;
+  } catch (e) { DG.ok = false; return false; }
+}
+// Menyudagi belgilar va yozuvlarni (oq niqob) teksturaga chizamiz — linza ularni kattalashtirib, sindirib ko'rsatadi
+async function dockGLTex(box) {
+  const W = box.clientWidth, H = box.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2);
+  const key = W + 'x' + H + ':' + box.innerHTML.replace(/<canvas[^>]*><\/canvas>|<span class="nav-ind[^>]*><\/span>/g, '').length + ':' + box.textContent;
+  if (key === DG.key) return; DG.key = key;
+  const c = document.createElement('canvas'); c.width = W * dpr; c.height = H * dpr; const g = c.getContext('2d'); g.scale(dpr, dpr);
+  const br = box.getBoundingClientRect(), jobs = [];
+  box.querySelectorAll(':scope > a, :scope > button').forEach(it => {
+    it.querySelectorAll('svg').forEach(sv => { const r = sv.getBoundingClientRect(); if (!r.width) return; const x = sv.cloneNode(true); x.setAttribute('width', r.width); x.setAttribute('height', r.height); x.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); x.style.color = '#fff';
+      const src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(x).replace(/currentColor/g, '#fff'));
+      jobs.push(new Promise(res => { const im = new Image(); im.onload = () => { g.drawImage(im, r.left - br.left, r.top - br.top, r.width, r.height); res(); }; im.onerror = res; im.src = src; })); });
+    const av = it.querySelector('.av, img'); if (av && !it.querySelector('svg')) { const r = av.getBoundingClientRect(); g.fillStyle = '#fff'; g.beginPath(); g.arc(r.left - br.left + r.width / 2, r.top - br.top + r.height / 2, r.width / 2, 0, 7); g.fill(); }
+    const tw = document.createTreeWalker(it, NodeFilter.SHOW_TEXT); let tn;
+    while ((tn = tw.nextNode())) { if (!tn.textContent.trim() || tn.parentElement.closest('.num, svg')) continue; const rg = document.createRange(); rg.selectNodeContents(tn); const r = rg.getBoundingClientRect(); if (!r.width) continue;
+      const cs = getComputedStyle(tn.parentElement); g.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; g.fillStyle = '#fff'; g.textBaseline = 'alphabetic'; g.fillText(tn.textContent.trim(), r.left - br.left, r.bottom - br.top - (parseFloat(cs.fontSize) * .22)); }
+  });
+  await Promise.all(jobs);
+  const gl = DG.gl; if (!gl) return; gl.bindTexture(gl.TEXTURE_2D, gl.getParameter(gl.TEXTURE_BINDING_2D)); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); dockGLKick(50);
+}
+function dockGLFrame() {
+  DG.raf = 0; const box = document.querySelector('.dock.gl'), gl = DG.gl; if (!box || !gl) return;
+  const ind = box.querySelector(':scope > .nav-ind'), br = box.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+  const W = Math.round(br.width), H = Math.round(br.height);
+  if (DG.cv.width !== W * dpr || DG.cv.height !== H * dpr) { DG.cv.width = W * dpr; DG.cv.height = H * dpr; gl.viewport(0, 0, W * dpr, H * dpr); }
+  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  if (ind) {
+    const r = ind.getBoundingClientRect(), x = r.left - br.left;
+    if (DG.lx != null) DG.vx = DG.vx * .6 + (x - DG.lx) * 60 * .4; DG.lx = x;
+    const acc = getComputedStyle(document.documentElement).getPropertyValue('--acc').trim() || '#FF5A1F', m = /^#?([0-9a-f]{6})$/i.exec(acc), n = m ? parseInt(m[1], 16) : 0xFF5A1F;
+    const U = DG.U; gl.uniform2f(U.R, W * dpr, H * dpr); gl.uniform1f(U.DPR, dpr); gl.uniform1f(U.VX, DG.vx); gl.uniform1f(U.DK, DB.theme === 'dark' ? 1 : 0);
+    gl.uniform4f(U.B, x, r.top - br.top, r.width, r.height); gl.uniform3f(U.AC, (n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  if (performance.now() < DG.until) DG.raf = requestAnimationFrame(dockGLFrame); else { DG.vx = 0; DG.lx = null; }
+}
+function dockGLKick(ms) { DG.until = Math.max(DG.until, performance.now() + ms); if (!DG.raf) DG.raf = requestAnimationFrame(dockGLFrame); }
+function dockGL() {
+  const box = document.querySelector('.dock');
+  const want = box && document.documentElement.getAttribute('data-glass') === 'liquid' && !document.body.classList.contains('is-desk') && getComputedStyle(box).display !== 'none';
+  if (!want) { box && box.classList.remove('gl'); return; }
+  if (!dockGLInit()) return;
+  if (DG.cv.parentElement !== box) box.appendChild(DG.cv);
+  box.classList.add('gl'); dockGLTex(box); dockGLKick(700);
+}
+addEventListener('resize', () => { DG.key = ''; dockGL(); });
 // Navigatsiyadagi tanlangan fon eski joyidan yangi joyiga suriladi
 function slideNav() {
   [['dock', '.dock', '.dock .on'], ['side', '.side', '.side .snav.on']].forEach(([k, cs, os]) => {
     const box = $(cs), on = $(os); if (!box) return;
+    box.querySelectorAll(':scope > .nav-ind').forEach(x => x.remove()); // ikkita bo'lib qolmasin
     if (!on) { box.classList.remove('has-ind'); return; }
     const ind = document.createElement('span'); ind.className = 'nav-ind'; ind.setAttribute('aria-hidden', 'true');
     box.prepend(ind); box.classList.add('has-ind');
@@ -508,6 +600,7 @@ function slideNav() {
     if (!from || (from.x === to.x && from.y === to.y && from.w === to.w)) return put(to);
     put(from); void ind.offsetWidth; ind.classList.add('go'); put(to);
   });
+  dockGL();
 }
 // ✍️ Qoralama: yozilayotgan matn telefonga saqlanadi — sahifa yangilansa yoki chiqib ketsangiz ham yo'qolmaydi
 const draftKey = el => !el ? null : el.id === 'msg-in' ? (CH.edit ? null : 'lz_d:m:' + CH.cid) : el.id === 'post-text' ? 'lz_d:p' : el.id === 'reply-text' ? 'lz_d:r:' + ((el.form && el.form.dataset.id) || '') : null;
