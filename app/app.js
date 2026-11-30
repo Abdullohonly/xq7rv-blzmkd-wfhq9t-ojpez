@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.41.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.42.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -30,12 +30,19 @@ function gpuWeak() {
   if (g == null) { g = ''; try { const c = document.createElement('canvas').getContext('webgl'); const x = c && c.getExtension('WEBGL_debug_renderer_info'); g = x ? String(c.getParameter(x.UNMASKED_RENDERER_WEBGL)) : ''; c && c.getExtension('WEBGL_lose_context') && c.getExtension('WEBGL_lose_context').loseContext(); } catch (e) {} try { localStorage.setItem('lz_gpu', g); } catch (e) {} }
   return /Intel.*(HD|Iris)( Graphics)?( [2-6]\d{2,3}| \d{3,4}\b|$)|Intel\(R\) HD|PowerVR|SwiftShader|llvmpipe/i.test(g); // eski Intel / dasturiy grafika
 }
-function glassOn() {
-  if (!GLASS_OK) return false; const p = glassPref(); if (p === 'on') return true; if (p === 'off') return false;
-  let slow = false; try { slow = localStorage.getItem('lz_glass_slow') === '1'; } catch (e) {}
-  return APPLE_DEV && !slow && !matchMedia('(prefers-reduced-transparency: reduce)').matches && !gpuWeak();
+// Darajalar: '' (o'chiq) → 'glass' (shisha) → 'liquid' (kuchli: iOS/macOS 26+ Safari yoki Apple M-chip). Sekinlashsa bir pog'ona pastga tushadi.
+const SAFARI_V = (() => { const m = /Version\/(\d+)[.\d]* (Mobile\/\S+ )?Safari/.exec(navigator.userAgent); return m ? +m[1] : 0; })();
+const glassSlow = () => { try { return +localStorage.getItem('lz_glass_slow') || 0; } catch (e) { return 0; } }; // 1: liquid sekin, 2: shisha ham sekin
+function gpuStrong() { let g = ''; try { g = localStorage.getItem('lz_gpu') || ''; } catch (e) {} return /Apple M\d|Apple A1[7-9]|Apple A[2-9]\d/i.test(g); }
+function glassTier() {
+  if (!GLASS_OK) return ''; const p = glassPref(); if (p === 'off') return '';
+  const weak = gpuWeak(), liquidOk = !weak && (SAFARI_V >= 26 || gpuStrong());
+  if (p === 'on') return liquidOk ? 'liquid' : 'glass';
+  if (!APPLE_DEV || matchMedia('(prefers-reduced-transparency: reduce)').matches || gpuWeak()) return '';
+  const slow = glassSlow(); if (slow >= 2) return ''; return liquidOk && slow < 1 ? 'liquid' : 'glass';
 }
-function glassApply() { const on = glassOn(); document.documentElement.toggleAttribute('data-glass', on); if (on && glassPref() === 'auto') glassWatch(); }
+const glassOn = () => !!glassTier();
+function glassApply() { const t = glassTier(), h = document.documentElement; if (t) h.setAttribute('data-glass', t); else h.removeAttribute('data-glass'); if (t && glassPref() === 'auto') glassWatch(); }
 // Avto rejimda: aylantirish paytida kadr tezligini o'lchaymiz. 3 ta o'lchovdan 2 tasi 40 fps dan past bo'lsa — o'chiramiz.
 let GW = null;
 function glassWatch() {
@@ -46,7 +53,7 @@ function glassWatch() {
   };
   const done = fps => {
     GW.busy = false; GW.n++; if (fps < 40) GW.low++;
-    if (GW.low >= 2) { try { localStorage.setItem('lz_glass_slow', '1'); } catch (e) {} document.documentElement.removeAttribute('data-glass'); removeEventListener('scroll', meas); toast('✨ Shisha ko‘rinish qurilmani sekinlashtirgani uchun o‘chirildi. Sozlamalarda qayta yoqish mumkin'); }
+    if (GW.low >= 2) { const was = document.documentElement.getAttribute('data-glass'); try { localStorage.setItem('lz_glass_slow', was === 'liquid' ? '1' : '2'); } catch (e) {} GW.n = 0; GW.low = 0; glassApply(); if (!document.documentElement.hasAttribute('data-glass')) { removeEventListener('scroll', meas); toast('✨ Shisha ko‘rinish qurilmani sekinlashtirgani uchun o‘chirildi. Sozlamalarda qayta yoqish mumkin'); } return; }
     else if (GW.n >= 3) removeEventListener('scroll', meas);
   };
   addEventListener('scroll', meas, { passive: true });
@@ -456,6 +463,35 @@ function route() {
 }
 const PUBLIC = ['auth', 'profile', 'post', 'tag', 'admin', 'updates', 'doc', 'star', 'shop', '404'];
 const PG = { last: null, tm: 0, ind: {} }, NAV_ORDER = ['home', 'groups', 'dms', 'updates'];
+// 👆 Pastki menyuni bosib turib surish: tanlangan "linza" barmoq ortidan suzadi, qo'yib yuborilganda eng yaqin bo'limga o'tadi
+(() => {
+  let D = null, SUP = false;
+  const items = box => [...box.querySelectorAll(':scope > a, :scope > button')];
+  document.addEventListener('pointerdown', e => {
+    const box = e.target.closest && e.target.closest('.dock'); if (!box || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    D = { box, x0: e.clientX, id: e.pointerId, drag: false, near: null };
+  }, true);
+  document.addEventListener('pointermove', e => {
+    if (!D || e.pointerId !== D.id) return;
+    const dx = e.clientX - D.x0;
+    if (!D.drag) { if (Math.abs(dx) < 10) return; D.drag = true; D.box.classList.add('dragging'); try { D.box.setPointerCapture(e.pointerId); } catch (er) {}
+      if (!D.box.querySelector('.nav-ind')) { const ind = document.createElement('span'); ind.className = 'nav-ind'; ind.setAttribute('aria-hidden', 'true'); D.box.prepend(ind); D.box.classList.add('has-ind'); } }
+    const r = D.box.getBoundingClientRect(), x = e.clientX - r.left, its = items(D.box);
+    let best = its[0], bd = 1e9; its.forEach(it => { const c = it.offsetLeft + it.offsetWidth / 2, d = Math.abs(c - x); if (d < bd) { bd = d; best = it; } });
+    if (best !== D.near) { D.near && D.near.classList.remove('hov'); best.classList.add('hov'); D.near = best; navigator.vibrate && navigator.vibrate(4); }
+    const ind = D.box.querySelector('.nav-ind'), w = best.offsetWidth, h = best.offsetHeight;
+    const left = Math.max(4, Math.min(r.width - w - 4, x - w / 2));
+    ind.classList.remove('go'); ind.style.width = w + 'px'; ind.style.height = h + 'px'; ind.style.transform = `translate(${left}px,${best.offsetTop}px)`;
+    PG.ind.dock = { x: left, y: best.offsetTop, w, h };
+  }, true);
+  const end = e => {
+    if (!D || e.pointerId !== D.id) return; const d = D; D = null; if (!d.drag) return;
+    d.box.classList.remove('dragging'); d.near && d.near.classList.remove('hov'); SUP = true; DK_LP = 0;
+    setTimeout(() => { SUP = false; const t = d.near; if (!t) return; if (t.classList.contains('on')) { slideNav(); return; } t.click(); }, 0);
+  };
+  document.addEventListener('pointerup', end, true); document.addEventListener('pointercancel', end, true);
+  document.addEventListener('click', e => { if (SUP && e.target.closest && e.target.closest('.dock')) { e.preventDefault(); e.stopPropagation(); SUP = false; } }, true);
+})();
 // Navigatsiyadagi tanlangan fon eski joyidan yangi joyiga suriladi
 function slideNav() {
   [['dock', '.dock', '.dock .on'], ['side', '.side', '.side .snav.on']].forEach(([k, cs, os]) => {
@@ -1879,7 +1915,7 @@ function settings() {
       <div class="li set-row" style="flex-wrap:wrap"><span style="flex:1;min-width:160px"><b>🔤 Yozuv</b><span class="muted" style="display:block">Post va xabarlarni lotin yoki kirillda o‘qish</span></span>
         <div class="seg" style="grid-template-columns:repeat(3,64px)">${[['', 'Asl'], ['lat', 'Lotin'], ['cyr', 'Кирилл']].map(([k, l]) => `<button type="button" class="${(DB.script || '') === k ? 'on' : ''}" data-act="setscript" data-v="${k}" aria-pressed="${(DB.script || '') === k}">${l}</button>`).join('')}</div></div>
       ${row('🌙 Tungi rejim', 'Qorong‘i ko‘rinish, ko‘zni charchatmaydi', sw('theme', DB.theme === 'dark', 'Tungi rejim'))}
-      ${GLASS_OK ? `<div class="li set-row" style="flex-wrap:wrap"><span style="flex:1;min-width:160px"><b>✨ Shisha ko‘rinish</b><span class="muted" style="display:block">${glassPref() === 'auto' ? (glassOn() ? 'Avto: yoqilgan — qurilmangiz bemalol tortadi' : (APPLE_DEV ? 'Avto: o‘chirilgan — qurilmani sekinlashtirmaslik uchun' : 'Avto: iPhone va Mac’da yoqiladi')) : 'Panel va menyular shaffof shishadek ko‘rinadi'}</span></span>
+      ${GLASS_OK ? `<div class="li set-row" style="flex-wrap:wrap"><span style="flex:1;min-width:160px"><b>✨ Shisha ko‘rinish</b><span class="muted" style="display:block">${glassPref() === 'auto' ? (glassTier() === 'liquid' ? 'Avto: Liquid — eng kuchli daraja yoqilgan ✨' : glassOn() ? 'Avto: yoqilgan — qurilmangiz bemalol tortadi' : (APPLE_DEV ? 'Avto: o‘chirilgan — qurilmani sekinlashtirmaslik uchun' : 'Avto: iPhone va Mac’da yoqiladi')) : 'Panel va menyular shaffof shishadek ko‘rinadi'}</span></span>
         <div class="seg" style="grid-template-columns:repeat(3,64px)">${[['auto', 'Avto'], ['on', 'Yoqiq'], ['off', 'O‘chiq']].map(([k, l]) => `<button type="button" class="${glassPref() === k ? 'on' : ''}" data-act="glass" data-v="${k}" aria-pressed="${glassPref() === k}">${l}</button>`).join('')}</div></div>` : ''}
       <div class="li set-row" style="flex-wrap:wrap"><span style="flex:1;min-width:160px"><b>🔠 Matn o‘lchami</b><span class="muted" style="display:block">Postlar va xabarlar</span></span>
         <div class="seg" style="grid-template-columns:repeat(3,64px)">${[['sm', 'A-'], ['md', 'A'], ['lg', 'A+']].map(([k, l]) => `<button type="button" class="${fs === k ? 'on' : ''}" data-act="fs" data-v="${k}" aria-pressed="${fs === k}">${l}</button>`).join('')}</div></div>

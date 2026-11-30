@@ -1113,3 +1113,21 @@ html[data-glass] .dock,html[data-glass] .chat-in{background:rgba(18,18,18,.58);-
 html[data-glass] .chat-in input,html[data-glass] .chat-in textarea{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.14)}
 html[data-glass] .dock .num{border-color:transparent}
 html[data-glass] .sheet{background:color-mix(in srgb,var(--bg) 76%,transparent);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%)}
+
+/* 1.42.0: 👆 pastki menyuni surish */
+.dock{touch-action:none}
+.dock.dragging .nav-ind{transform-origin:center;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.dock.dragging .nav-ind{scale:1.1 1.08}
+.dock.dragging .on:not(.hov){color:#fff}
+.dock.dragging .hov{color:#111}
+/* ✨ Liquid daraja: kuchli blur, yorug' qirralar va yaltirash (iOS/macOS 26+, Apple M-chip) */
+html[data-glass=liquid]{--card:rgba(255,255,255,.5)}
+html[data-glass=liquid][data-theme=dark]{--card:rgba(24,24,27,.58)}
+html[data-glass=liquid] body::before{background:radial-gradient(46vmax 46vmax at 8% 6%,color-mix(in srgb,var(--acc) 70%,transparent),transparent 70%),radial-gradient(42vmax 42vmax at 96% 38%,rgba(255,181,71,.6),transparent 70%),radial-gradient(44vmax 44vmax at 12% 92%,rgba(140,80,255,.35),transparent 70%)}
+html[data-glass=liquid] .card{box-shadow:inset 1.5px 1.5px 0 rgba(255,255,255,.9),inset -1px -1px 0 rgba(255,255,255,.25),inset 0 0 20px rgba(255,255,255,.18),0 10px 30px rgba(40,20,0,.08);background-image:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0) 40%)}
+html[data-glass=liquid][data-theme=dark] .card{box-shadow:inset 1.5px 1.5px 0 rgba(255,255,255,.18),inset -1px -1px 0 rgba(255,255,255,.05),0 10px 30px rgba(0,0,0,.3);background-image:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,0) 40%)}
+html[data-glass=liquid] .top,html[data-glass=liquid] .chat-top,html[data-glass=liquid] .phead{background:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,0) 55%),linear-gradient(115deg,transparent 35%,rgba(255,255,255,.16) 45%,transparent 52%),color-mix(in srgb,var(--acc) 62%,transparent);-webkit-backdrop-filter:blur(30px) saturate(240%) brightness(1.08);backdrop-filter:blur(30px) saturate(240%) brightness(1.08);box-shadow:inset 1.5px 1.5px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(255,255,255,.35),0 12px 34px rgba(255,90,31,.18)}
+html[data-glass=liquid] .dock,html[data-glass=liquid] .chat-in{background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,0) 50%),linear-gradient(115deg,transparent 35%,rgba(255,255,255,.1) 45%,transparent 52%),rgba(18,18,18,.42);-webkit-backdrop-filter:blur(34px) saturate(220%);backdrop-filter:blur(34px) saturate(220%);box-shadow:inset 1.5px 1.5px 0 rgba(255,255,255,.4),inset -1px -1px 0 rgba(255,255,255,.1),inset 0 0 18px rgba(255,255,255,.06),0 14px 40px rgba(0,0,0,.3)}
+html[data-glass=liquid] .dock .nav-ind{background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,.62) 55%,rgba(255,255,255,.8));box-shadow:inset 1.5px 1.5px 0 #fff,inset -1px -1px 0 rgba(255,255,255,.5),inset 0 0 12px rgba(255,255,255,.6),0 6px 18px rgba(0,0,0,.25)}
+html[data-glass=liquid] .sheet{background:linear-gradient(180deg,rgba(255,255,255,.25),rgba(255,255,255,0) 30%),color-mix(in srgb,var(--bg) 66%,transparent);-webkit-backdrop-filter:blur(36px) saturate(220%);backdrop-filter:blur(36px) saturate(220%);box-shadow:inset 1.5px 1.5px 0 rgba(255,255,255,.7)}
+html[data-glass=liquid] .m.out{box-shadow:inset 1.5px 1.5px 0 rgba(255,255,255,.45),0 8px 20px color-mix(in srgb,var(--acc) 35%,transparent)}
