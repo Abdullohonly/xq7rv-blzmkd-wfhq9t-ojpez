@@ -274,3 +274,6 @@ alter table reactions add primary key (message_id, user_id, emoji);
 
 -- 🔒 v1.37.0: Lahzam+ — faqat Google bilan kirish
 alter table users add column if not exists google_only boolean not null default false;
+
+-- 1.40.0: 🗑 o'chirilgan akkauntlar ro'yxati (admin panel)
+create table if not exists deleted_users (id bigserial primary key, user_id bigint not null, username text, name text, email text, joined_at timestamptz, deleted_at timestamptz not null default now(), by_admin boolean not null default false);

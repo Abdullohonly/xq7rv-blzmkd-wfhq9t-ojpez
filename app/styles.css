@@ -1094,3 +1094,7 @@ html,body{overflow-x:clip;max-width:100%}
 #emo-pan button{height:40px;border:0;background:none;border-radius:10px;font-size:24px;cursor:pointer;padding:0}
 #emo-pan button:active,#emo-pan button:hover{background:var(--soft)}
 .attach.emo-btn.on{background:var(--soft);box-shadow:inset 0 0 0 2px var(--acc)}
+/* 1.40.0: Google bilan kirish — oddiy havola */
+a.gfake{text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+a.gfake:active{transform:scale(.98)}
+.adm-del summary{cursor:pointer;padding:8px 0;list-style:none}.adm-del summary::-webkit-details-marker{display:none}.adm-del summary::before{content:'▸ ';color:var(--mute)}.adm-del[open] summary::before{content:'▾ '}

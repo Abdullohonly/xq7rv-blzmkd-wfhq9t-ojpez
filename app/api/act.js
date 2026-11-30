@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { TERMS_VER, OWNER_EMAIL, isStar, clearSession, sql, currentUser, isOwnerEmail, isAdminEmail, hasAdminPass, rateLimit, tooMany, send, sameOrigin, vpnBlocked, vpnRes, lvDay, lvAt, LV_WIN, GIFTS, GIFT_SENDS, giftPrice } from './_lib.js';
+import { TERMS_VER, OWNER_EMAIL, isStar, clearSession, sql, currentUser, isOwnerEmail, isAdminEmail, hasAdminPass, rateLimit, tooMany, send, sameOrigin, vpnBlocked, vpnRes, lvDay, lvAt, LV_WIN, GIFTS, GIFT_SENDS, giftPrice, logDeleted } from './_lib.js';
 import { r2PutDataUrl, r2DeleteUrl } from './_r2.js';
 import { pushTo, pushHostOk } from './_push.js';
 import { clean } from './_clean.js';
@@ -66,6 +66,7 @@ export default async function handler(req, res) {
       if (isOwnerEmail(me.email)) return bad(res, 'Owner akkauntini o‘chirib bo‘lmaydi');
       if (String(b.confirm || '').trim().toLowerCase() !== me.username) return bad(res, 'Tasdiqlash uchun username’ingizni to‘g‘ri yozing');
       await db`update gifts set owner_id = giver_id, giver_id = null, updated_at = now() where owner_id = ${uid} and giver_id is not null and giver_id <> ${uid}`; // 🎁 sovg'a o'chirilgan akkauntdan sovg'a qilgan odamga qaytadi (aks holda do'konga qaytadi)
+      await logDeleted(db, me, false);
       await db`delete from users where id = ${uid} and not is_system`;
       clearSession(res);
       return send(res, 200, { ok: true });

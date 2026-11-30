@@ -1,4 +1,4 @@
-import { sql, requireAdmin, isOwnerEmail, isAdminEmail, send, sameOrigin, clientIp } from '../_lib.js';
+import { sql, requireAdmin, isOwnerEmail, isAdminEmail, send, sameOrigin, clientIp, logDeleted } from '../_lib.js';
 import { r2Usage } from '../_r2.js';
 // Faqat ega (musoxonshovkatov@gmail.com) uchun: GET — ro'yxat; POST { action, id } — block | unblock | delete
 export default async function handler(req, res) {
@@ -20,7 +20,8 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       const users = await db`select id, username, name, email, is_blocked, created_at, case when star_until > now() then star_until end as star_until from users where not is_system order by id`;
       const banned = await db`select email from banned_emails order by created_at desc`;
-      return send(res, 200, { users: users.map(u => ({ ...u, id: Number(u.id) })), banned: banned.map(b => b.email) });
+      const deleted = await db`select user_id, username, name, email, joined_at, deleted_at, by_admin from deleted_users order by deleted_at desc limit 200`;
+      return send(res, 200, { users: users.map(u => ({ ...u, id: Number(u.id) })), banned: banned.map(b => b.email), deleted: deleted.map(d => ({ ...d, user_id: Number(d.user_id) })) });
     }
     if (req.method !== 'POST') return send(res, 405, { error: 'method' });
     if (!sameOrigin(req)) return send(res, 403, { error: 'origin' });
@@ -46,6 +47,7 @@ export default async function handler(req, res) {
       await db`update users set star_until = null where id = ${t.id}`;
     } else if (action === 'delete') {
       await db`update gifts set owner_id = giver_id, giver_id = null, updated_at = now() where owner_id = ${t.id} and giver_id is not null and giver_id <> ${t.id}`; // 🎁 sovg'a o'chirilgan akkauntdan sovg'a qilgan odamga qaytadi (aks holda do'konga qaytadi)
+      await logDeleted(db, t, true);
       await db`delete from users where id = ${t.id}`;
     } else return send(res, 400, { error: 'action' });
     send(res, 200, { ok: true });

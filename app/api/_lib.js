@@ -187,6 +187,8 @@ export function checkUsername(v, email, star) {
 }
 
 // Google ID tokenini Google'ning o'zida tekshiramiz: imzo, muddat, kimga berilgani (aud)
+// 🗑 O'chirilgan akkauntlar ro'yxati (admin panel uchun): o'chirishdan oldin yoziladi
+export const logDeleted = (db, u, byAdmin) => db`insert into deleted_users (user_id, username, name, email, joined_at, by_admin) values (${u.id}, ${u.username || null}, ${u.name || null}, ${u.email || null}, ${u.created_at || null}, ${!!byAdmin})`;
 export async function verifyGoogle(idToken) {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   if (!clientId) throw Object.assign(new Error('not_configured'), { status: 503 });
@@ -196,7 +198,7 @@ export async function verifyGoogle(idToken) {
   const t = await r.json();
   const okIss = t.iss === 'accounts.google.com' || t.iss === 'https://accounts.google.com';
   if (t.aud !== clientId || !okIss || String(t.email_verified) !== 'true' || Number(t.exp) * 1000 < Date.now()) return null;
-  return { sub: String(t.sub), email: String(t.email).toLowerCase(), name: String(t.name || t.given_name || '').slice(0, 40), picture: t.picture || null };
+  return { sub: String(t.sub), email: String(t.email).toLowerCase(), name: String(t.name || t.given_name || '').slice(0, 40), picture: t.picture || null, nonce: t.nonce ? String(t.nonce) : '' };
 }
 
 export async function hashPassword(pw) {

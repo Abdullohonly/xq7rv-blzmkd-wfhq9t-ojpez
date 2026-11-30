@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.39.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.40.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -1270,7 +1270,7 @@ function auth() {
     </form>
     <div class="or-line"><span>yoki</span></div>
     <label class="agree"><input type="checkbox" id="agree" ${AUTH.agree ? 'checked' : ''}><span>Men <b>13 yoshdan kattaman</b> va Lahzamning <a href="/shartlar" data-link>Foydalanish shartlari</a>, <a href="/maxfiylik" data-link>Maxfiylik siyosati</a> hamda <a href="/qoidalar" data-link>Jamiyat qoidalari</a>ga roziman</span></label>
-    <div class="gwrap${AUTH.agree ? '' : ' locked'}"><button type="button" class="gfake" data-act="gfake"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span>Google bilan davom etish</span></button><div id="gbtn" class="greal"></div><button type="button" class="glock" data-act="glock" aria-label="Avval rozilik belgisini qo‘ying"></button></div>
+    <div class="gwrap${AUTH.agree ? '' : ' locked'}"><a class="gfake" id="glink" rel="nofollow" ${gHref() ? `href="${gHref()}"` : ''}><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span>Google bilan davom etish</span></a><button type="button" class="glock" data-act="glock" aria-label="Avval rozilik belgisini qo‘ying"></button></div>
     <p class="muted" style="margin:0;text-align:center;font-size:13px">Yangi akkaunt Google bilan ochiladi: avval belgini qo‘ying.</p>`);
   if (s === 'username') return shell(`
     <h2 style="font-family:var(--head);font-size:20px;margin:0">Username tanlang</h2>
@@ -1319,23 +1319,32 @@ function loadGsi(cb) {
   if (!sc) { sc = document.createElement('script'); sc.id = 'gsi'; sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; document.head.appendChild(sc); }
   if (cb) { sc.addEventListener('load', cb); sc.addEventListener('error', () => { const b = $('#gbtn'); if (b) b.innerHTML = '<p class="hint bad" style="text-align:center">Google yuklanmadi. Internetni tekshirib, sahifani yangilang.</p>'; }); }
 }
-async function initGoogle() {
-  const box = $('#gbtn'); if (!box) return;
-  if (GCFG === undefined) { const r = await api('auth/config'); GCFG = r.ok ? r.googleClientId : null; try { if (GCFG) localStorage.setItem('lahzam_gcid', GCFG); } catch (e) {} }
-  if (!$('#gbtn')) return;
-  if (!GCFG) { box.innerHTML = '<p class="muted" style="margin:0;text-align:center">Google bilan kirish sozlanmoqda, tez orada ishga tushadi.</p>'; return; }
-  const draw = () => {
-    const b = $('#gbtn'); if (!b || !window.google || !google.accounts) return;
-    // Faqat tugma bosilganda kiriladi: avtomatik akkaunt tanlash oynasi (One Tap) chiqmaydi — avval rozilik belgisi qo'yiladi
-    google.accounts.id.initialize({ client_id: GCFG, callback: onGoogle, ux_mode: 'popup', context: 'signin', itp_support: true, auto_select: false, cancel_on_tap_outside: true });
-    try { google.accounts.id.cancel(); } catch (e) {}
-    b.innerHTML = '';
-    // Google'ning haqiqiy tugmasi o'zimizning tugma ustiga aniq joylashadi (absolute): sahifa sakramaydi
-    google.accounts.id.renderButton(b, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', logo_alignment: 'center', width: Math.min(400, b.clientWidth || 320), locale: 'uz' });
-    b.closest('.gwrap') && b.closest('.gwrap').classList.add('ready');
-  };
-  loadGsi(draw);
+// 🔗 Google bilan kirish — oddiy havola: Google skripti yuklanmaydi, bosilsa to'g'ri Google sahifasi ochiladi va orqaga qaytaradi (api/auth/google linkFlow)
+let GNONCE = null;
+function gHref() {
+  if (!GCFG) return '';
+  if (!GNONCE) { try { GNONCE = sessionStorage.getItem('lz_gn'); } catch (e) {} if (!GNONCE) { GNONCE = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); try { sessionStorage.setItem('lz_gn', GNONCE); } catch (e) {} } }
+  document.cookie = `lz_gn=${GNONCE}; Path=/api/auth; Max-Age=1800; SameSite=None; Secure`;
+  return 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: GCFG, redirect_uri: location.origin + '/api/auth/google', response_type: 'id_token', response_mode: 'form_post', scope: 'openid email profile', nonce: GNONCE, prompt: 'select_account' });
 }
+async function initGoogle() {
+  if (!$('#glink')) return;
+  if (GCFG === undefined) { const r = await api('auth/config'); GCFG = r.ok ? r.googleClientId : null; try { if (GCFG) localStorage.setItem('lahzam_gcid', GCFG); } catch (e) {} }
+  const a = $('#glink'); if (!a) return;
+  if (!GCFG) { a.closest('.gwrap').outerHTML = '<p class="muted" style="margin:0;text-align:center">Google bilan kirish sozlanmoqda, tez orada ishga tushadi.</p>'; return; }
+  a.href = gHref();
+}
+// Google'dan qaytganda: /#g=… (kirdi / username tanlash / xato)
+let G_WELCOME = null;
+(() => {
+  const m = /^#g=([\w-]+)/.exec(location.hash); if (!m) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  let d; try { d = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), ch => ch.charCodeAt(0)))); } catch (e) { return; }
+  try { sessionStorage.removeItem('lz_gn'); } catch (e) {}
+  if (d.err) setTimeout(() => toast(d.err, true), 400);
+  else if (d.t) AUTH = { step: 'username', ticket: d.t, email: d.e, name: d.n, owner: !!d.o, agree: true };
+  else if (d.ok) { G_WELCOME = d.n || ''; try { localStorage.removeItem('lahzam_noauto'); } catch (e) {} }
+})();
 const noAuto = () => { try { return localStorage.getItem('lahzam_noauto') === '1'; } catch (e) { return false; } };
 async function onGoogle(resp) {
   const r = await api('auth/google', { method: 'POST', body: { credential: resp.credential } });
@@ -2020,10 +2029,13 @@ after.admin = async () => {
   if (!r.ok) { box.innerHTML = '<p class="muted">Serverdan yuklab bo‘lmadi.</p>'; return; }
   box.innerHTML = `<table><thead><tr><th>#</th><th>Username</th><th>Ism</th><th>Gmail</th><th>Holat</th><th>Amal</th></tr></thead><tbody>${r.users.map((x, i) => `<tr data-q="${esc([x.username, x.name, x.email].join(' ').toLowerCase())}"><td>${i + 1}</td><td>@${esc(x.username)}</td><td>${esc(x.name)}</td><td class="muted">${esc(x.email || '')}</td><td>${x.is_blocked ? '<span class="tag red">bloklangan</span>' : '<span class="tag green">faol</span>'}</td>
     <td>${x.email === OWNER_EMAIL ? '<span class="tag green">Ega</span>' : `<div class="row" style="gap:6px;flex-wrap:wrap"><button class="pill" data-act="srv" data-a="${x.is_blocked ? 'unblock' : 'block'}" data-id="${x.id}">${x.is_blocked ? 'Blokdan chiqarish' : 'Bloklash'}</button><button class="pill" style="color:var(--danger)" data-act="srv" data-a="delete" data-id="${x.id}">O‘chirish</button><button class="pill star-adm" data-act="admstar" data-a="star" data-m="1" data-id="${x.id}">✦ +1 oy</button><button class="pill star-adm" data-act="admstar" data-a="star" data-m="3" data-id="${x.id}">✦ +3 oy</button><button class="pill star-adm" data-act="admstar" data-a="star" data-m="6" data-id="${x.id}">✦ +6 oy</button><button class="pill star-adm" data-act="admstar" data-a="star" data-m="12" data-id="${x.id}">✦ +1 yil</button>${x.star_until ? `<button class="pill" data-act="admstar" data-a="unstar" data-id="${x.id}">Lahzam+ ni olish</button><span class="muted" style="font-size:12px">✦ ${uzDate(new Date(x.star_until).getTime(), true)} gacha</span>` : ''}</div>`}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Hali hech kim yo‘q.</td></tr>'}</tbody></table>
-    ${r.banned.length ? `<p class="muted" style="margin:10px 0 4px">Bloklangan Gmail'lar:</p>${r.banned.map(e => `<div class="li"><span style="flex:1">${esc(e)}</span><button class="pill" data-act="adm-unban" data-e="${esc(e)}">Blokdan chiqarish</button></div>`).join('')}` : ''}`;
+    ${r.banned.length ? `<p class="muted" style="margin:10px 0 4px">Bloklangan Gmail'lar:</p>${r.banned.map(e => `<div class="li"><span style="flex:1">${esc(e)}</span><button class="pill" data-act="adm-unban" data-e="${esc(e)}">Blokdan chiqarish</button></div>`).join('')}` : ''}
+    <details class="adm-del" style="margin-top:14px"><summary><b>🗑 O‘chirilgan akkauntlar</b> <span class="muted">(${(r.deleted || []).length})</span></summary>
+    ${(r.deleted || []).length ? `<table style="margin-top:8px"><thead><tr><th>#</th><th>Username</th><th>Ism</th><th>Gmail</th><th>Kim o‘chirdi</th><th>Qachon</th></tr></thead><tbody>${r.deleted.map((d, i) => `<tr><td>${i + 1}</td><td>${d.username ? '@' + esc(d.username) : `<span class="muted">id ${d.user_id}</span>`}</td><td>${esc(d.name || '—')}</td><td class="muted">${esc(d.email || '—')}</td><td>${d.by_admin ? '<span class="tag">Admin</span>' : '<span class="tag green">O‘zi</span>'}</td><td class="muted">${admWhen(d.deleted_at)}${d.joined_at ? `<span style="display:block;font-size:12px">qo‘shilgan: ${admWhen(d.joined_at)}</span>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="muted" style="margin:8px 0 0">Hozircha yo‘q.</p>'}</details>`;
   admFilter();
 };
 
+const admWhen = t => { const d = new Date(t); return isNaN(d) ? '' : `${d.toLocaleDateString('uz-UZ', { day: '2-digit', month: '2-digit', year: 'numeric' })} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 /* ---------------- modals ---------------- */
 function sheet(html) {
   const root = $('#modal-root');
@@ -2286,7 +2298,7 @@ document.addEventListener('click', async e => {
         return `<div class="ctx${m.id === el.dataset.m ? ' hit' : ''}"><b>${esc(a.name)}</b> <span class="muted">${uzDate(m.t)} ${clock(m.t)}</span><div>${m.img ? '📷 ' : ''}${st ? '🎨 Stiker' : linkify(m.text || '')}</div></div>`; }).join('')}</div>`);
       setTimeout(() => { const h = document.querySelector('.ctx.hit'); h && h.scrollIntoView({ block: 'center' }); }, 30); break;
     }
-    case 'gfake': { if (!AUTH.agree) { toast('Avval rozilik belgisini qo‘ying ☝️', true); const ag = $('#agree'); ag && ag.focus(); break; } toast('Google ulanmoqda, bir soniya…'); initGoogle(); break; }
+    case 'gfake': break;
     case 'gban': {
       const c = DB.chats.find(x => x.id === id), t2 = +el.dataset.u, w = user(t2); if (!c || !w) break;
       if (!confirmInline(el, 'Rostdan? Yana bosing')) break;
@@ -2838,7 +2850,7 @@ document.addEventListener('change', async e => {
 });
 
 SESSION = DB.sess || null;
-if (!SESSION) { DB.me = null; loadGsi(); }
+if (!SESSION) { DB.me = null; }
 /* ---------- Ilovani o'rnatish (Android, iPhone/iPad, Mac, Windows) ---------- */
 const UA = navigator.userAgent, IOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const ANDROID = /Android/i.test(UA), MAC = /Macintosh/.test(UA) && !IOS, INAPP = /Telegram|FBAN|FBAV|Instagram|Line\/|TikTok|Snapchat|wv\)/i.test(UA);
@@ -2950,6 +2962,7 @@ api('auth/me').then(async r => {
   if (isAdminSession()) await refreshAdm();
   if (DB.me !== before) render();
   if (SESSION) await sync(true); else render();
+  if (G_WELCOME !== null && SESSION) { go(afterLogin()); toast(`Xush kelibsiz${G_WELCOME ? ', ' + G_WELCOME : ''} 👋`); if (isAdminSession()) refreshAdm(); } G_WELCOME = null;
   if (SESSION) { applyIcon(); setTimeout(() => { if (standalone() || instSeen()) maybeAskPush(); }, 3000); }
 });
 // Jonli yangilanish (CPU tejamkor): chat 3 s, boshqa sahifalar 20 s, fonda 30 s
