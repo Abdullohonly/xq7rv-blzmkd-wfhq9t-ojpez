@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.41.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.41.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -786,8 +786,8 @@ function starPage() {
       ${perk('👻', 'Ko‘rinmas rejim', 'Onlayn holat va “o‘qildi” belgisini yashirish', 'hide')}
       ${perk('📌', 'Postni qadash va statistika', 'Eng yaxshi post profil tepasida, 14 kunlik statistika', 'stats')}
       ${perk('🔗', 'Ishlaydigan havolalar', 'Post, javob va chatda yozgan havolangiz bosiladigan bo‘ladi')}</div>
-    <div class="plans">${plan('1 oy', '15 000 so‘m', 'birinchi oy 12 000', '')}${plan('3 oy', '30 000 so‘m', 'oyiga 10 000', 'Foydali')}</div>
-    <div class="plans">${plan('6 oy', '55 000 so‘m', 'oyiga ~9 200', '')}${plan('1 yil', '100 000 so‘m', 'oyiga ~8 300', 'Eng arzon')}</div>
+    <div class="plans">${plan('1 oy', '7 000 so‘m', 'birinchi oy 5 000', '')}${plan('3 oy', '18 000 so‘m', 'oyiga 6 000', 'Foydali')}</div>
+    <div class="plans">${plan('6 oy', '33 000 so‘m', 'oyiga 5 500', '')}${plan('1 yil', '60 000 so‘m', 'oyiga 5 000', 'Eng arzon')}</div>
     <p class="muted" style="margin:0;font-size:13px;text-align:center">⭐ Yulduz a’zolari Lahzam+ ga avtomatik o‘tdi: qolgan muddatingiz saqlanadi.</p>
     <a class="btn acc full" style="height:54px;border-radius:999px;font-size:16px" href="${PLUS_BUY}" target="_blank" rel="noopener">${active ? 'Muddatni uzaytirish' : '✦ Lahzam+ olish'} · Telegram</a>
     <p class="muted" style="margin:0;font-size:13px;text-align:center">Telegram’da ${u ? `<b>@${esc(u.u)}</b>` : 'username’ingizni'} va tarifni yozing. To‘lovdan keyin Lahzam+ akkauntingizda yoqiladi. To‘lov qaytarilmaydi (<a href="/shartlar" data-link>shartlar</a>).</p>
