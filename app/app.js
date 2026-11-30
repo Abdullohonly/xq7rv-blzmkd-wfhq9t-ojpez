@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.46.4'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.46.5'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -3348,7 +3348,8 @@ setInterval(() => {
   // ⚡ CPU tejash: texnik rejim yoki VPN ekranida faqat daqiqada bir tekshiramiz
   const blocked = document.getElementById('maint') || document.getElementById('vpnblock');
     // ⚡ CPU tejash: chatda 10 s, boshqa sahifalarda 60 s; oyna fokusda bo'lmasa 2–6 baravar siyrak (yangiliklar baribir push orqali darhol keladi)
-  const inChat = route()[0] === 'chat', gap = blocked ? 60000 : inChat ? (document.hasFocus() ? 10000 : 30000) : (document.hasFocus() ? 60000 : 120000);
+  // 🐘 Neon tejash: lenta 3 daqiqada bir (yangi xabar/bildirishnoma baribir push orqali darhol keladi), chatda 15 s
+  const inChat = route()[0] === 'chat', gap = blocked ? 120000 : inChat ? (document.hasFocus() ? 15000 : 45000) : (document.hasFocus() ? 180000 : 300000);
   if (now() - SYNC.last >= gap - 200) sync();
 }, 1000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { LAST_ACT = Date.now(); if (SESSION) sync(); } });
