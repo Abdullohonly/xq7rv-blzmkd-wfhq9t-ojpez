@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.48.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.49.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -2364,7 +2364,7 @@ const admWhen = t => { const d = new Date(t); return isNaN(d) ? '' : `${d.toLoca
 /* ---------------- modals ---------------- */
 // ❄️ Qor: telefon/planshetda orqa fonda qor parchalari yog'adi (kompyuterda yo'q). Ko'rinish oynasidan o'chiriladi.
 // Hammasi telefonda chiziladi; ilova yashirin bo'lsa yoki "harakatni kamaytirish" yoqilgan bo'lsa to'xtaydi.
-const snowOn = () => { if (IS_DESK) return false; let v = null; try { v = localStorage.getItem('lz_snow'); } catch (e) {} if (v) return v === 'on'; try { return !matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return true; } };
+const snowOn = () => { let v = null; try { v = localStorage.getItem('lz_snow'); } catch (e) {} if (v) return v === 'on'; try { return !matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return true; } };
 const SN = { cv: null, raf: 0, F: null };
 function snowApply() {
   const on = snowOn();
@@ -2374,7 +2374,19 @@ function snowApply() {
 }
 function snowInit(W, H) {
   const mk = z => { const r = z === 0 ? 1.6 + Math.random() * 1.2 : z === 1 ? 2.8 + Math.random() * 1.8 : 5 + Math.random() * 4; return { z, x: Math.random() * W, y: Math.random() * H, r, v: [16, 28, 44][z] * (.8 + Math.random() * .4), a: Math.random() * 6.28, w: .3 + Math.random() * .9, sw: [6, 10, 16][z] * (.5 + Math.random()), rot: Math.random() * 6.28, rv: (Math.random() - .5) * 1.2, o: [.5, .75, .9][z] }; };
-  const n = Math.round(W * H / 9000); SN.F = [...Array.from({ length: Math.round(n * .56) }, () => mk(0)), ...Array.from({ length: Math.round(n * .32) }, () => mk(1)), ...Array.from({ length: Math.max(3, Math.round(n * .12)) }, () => mk(2))];
+  const n = Math.min(IS_DESK ? 120 : 160, Math.round(W * H / (IS_DESK ? 11000 : 9000))); SN.S = {}; SN.F = [...Array.from({ length: Math.round(n * .56) }, () => mk(0)), ...Array.from({ length: Math.round(n * .32) }, () => mk(1)), ...Array.from({ length: Math.max(3, Math.round(n * .12)) }, () => mk(2))];
+}
+// Har bir qor parchasi bir marta kichik rasmga chiziladi, keyin faqat ko'chiriladi — kompyuterda ham protsessorni yemaydi
+function snowSprite(f, dark, dpr) {
+  const R = f.r * 1.6, key = f.z + ':' + Math.round(R * 2) + ':' + (dark ? 1 : 0) + ':' + dpr; SN.S = SN.S || {};
+  if (SN.S[key]) return SN.S[key];
+  const pad = 8, sz = Math.ceil((R + pad) * 2), c = document.createElement('canvas'); c.width = c.height = Math.ceil(sz * dpr);
+  const g = c.getContext('2d'); g.scale(dpr, dpr); g.translate(sz / 2, sz / 2); g.lineCap = 'round';
+  g.strokeStyle = `rgba(255,255,255,${f.o})`; g.lineWidth = f.z === 2 ? 1.5 : f.z === 1 ? 1.1 : .8;
+  if (dark) { g.shadowColor = 'rgba(190,215,255,.55)'; g.shadowBlur = f.z === 2 ? 6 : 2; } else { g.shadowColor = 'rgba(40,60,95,.6)'; g.shadowBlur = f.z === 2 ? 4 : 2; }
+  g.beginPath();
+  for (let i = 0; i < 6; i++) { g.rotate(Math.PI / 3); g.moveTo(0, 0); g.lineTo(0, -R); g.moveTo(0, -R * .5); g.lineTo(-R * .3, -R * .72); g.moveTo(0, -R * .5); g.lineTo(R * .3, -R * .72); if (f.z > 0) { g.moveTo(0, -R * .78); g.lineTo(-R * .17, -R * .93); g.moveTo(0, -R * .78); g.lineTo(R * .17, -R * .93); } }
+  g.stroke(); return (SN.S[key] = c);
 }
 let SN_LAST = 0;
 function snowFrame(now) {
@@ -2384,16 +2396,11 @@ function snowFrame(now) {
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
   const dt = Math.min(.05, SN_LAST ? (now - SN_LAST) / 1000 : .016); SN_LAST = now;
   const dark = DB.theme === 'dark';
-  g.lineCap = 'round';
   for (const f of SN.F) {
     f.y += f.v * dt; f.a += f.w * dt; f.rot += f.rv * dt; const x = f.x + Math.sin(f.a) * f.sw;
     if (f.y > H + 12) { f.y = -12; f.x = Math.random() * W; }
-    g.save(); g.translate(x, f.y); g.rotate(f.rot); const R = f.r * 1.6;
-    g.strokeStyle = `rgba(255,255,255,${f.o})`; g.lineWidth = f.z === 2 ? 1.5 : f.z === 1 ? 1.1 : .8;
-    if (dark) { g.shadowColor = 'rgba(190,215,255,.55)'; g.shadowBlur = f.z === 2 ? 6 : 2; } else { g.shadowColor = 'rgba(40,60,95,.6)'; g.shadowBlur = f.z === 2 ? 4 : 2; }
-    g.beginPath();
-    for (let i = 0; i < 6; i++) { g.rotate(Math.PI / 3); g.moveTo(0, 0); g.lineTo(0, -R); g.moveTo(0, -R * .5); g.lineTo(-R * .3, -R * .72); g.moveTo(0, -R * .5); g.lineTo(R * .3, -R * .72); if (f.z > 0) { g.moveTo(0, -R * .78); g.lineTo(-R * .17, -R * .93); g.moveTo(0, -R * .78); g.lineTo(R * .17, -R * .93); } }
-    g.stroke(); g.restore();
+    const sp = snowSprite(f, dark, dpr), hs = sp.width / dpr / 2;
+    g.save(); g.translate(x, f.y); g.rotate(f.rot); g.drawImage(sp, -hs, -hs, hs * 2, hs * 2); g.restore();
   }
   SN.raf = requestAnimationFrame(snowFrame);
 }
@@ -2406,7 +2413,7 @@ function themeSheet() {
   sheet(`<h2>Ko‘rinish</h2>
     <div class="th-grid">${opt('settheme', 'light', t === 'light', '☀️', 'Kunduzgi')}${opt('settheme', 'dark', t === 'dark', '🌙', 'Tungi')}</div>
     ${GLASS_OK && (IS_PWA || IS_DESK) ? `<div class="th-grid" style="margin-top:10px">${opt('setglass', 'on', gl === 'on', '💧', 'Liquid glass', 'shaffof shisha')}${opt('setglass', 'off', gl === 'off', '▢', 'Oddiy', 'tejamkor')}</div>` : (GLASS_OK ? '<p class="muted" style="margin:12px 2px 0;font-size:13px">💧 Liquid glass faqat Lahzam ilovasida: brauzer menyusidan “Asosiy ekranga qo‘shish”ni bosing</p>' : '')}
-    ${IS_DESK ? '' : `<button type="button" class="th-snow${snowOn() ? ' on' : ''}" data-act="setsnow" aria-pressed="${snowOn()}"><span class="th-ico" aria-hidden="true">❄️</span><span style="flex:1;text-align:left"><b>Qor yog‘sin</b><small>Orqa fonda sekin qor tushadi</small></span><i class="switch${snowOn() ? ' on' : ''}" aria-hidden="true"><i></i></i></button>`}`);
+    ${`<button type="button" class="th-snow${snowOn() ? ' on' : ''}" data-act="setsnow" aria-pressed="${snowOn()}"><span class="th-ico" aria-hidden="true">❄️</span><span style="flex:1;text-align:left"><b>Qor yog‘sin</b><small>Orqa fonda sekin qor tushadi</small></span><i class="switch${snowOn() ? ' on' : ''}" aria-hidden="true"><i></i></i></button>`}`);
 }
 // 🔒 Ilova qulfi — faqat o'rnatilgan ilovada, hammasi telefon xotirasida (serverga hech narsa ketmaydi).
 // 4 xonali parol (to'g'ri yozilsa o'zi ochiladi) + iPhone'da Face ID / Android'da barmoq izi (WebAuthn, platforma autentifikatori).
