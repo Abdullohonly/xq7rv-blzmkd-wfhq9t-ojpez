@@ -1143,3 +1143,26 @@ html[data-glass=liquid] .m.out{box-shadow:inset 1.5px 1.5px 0 rgba(255,255,255,.
 .dock-gl{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;border-radius:inherit}
 .dock.gl .nav-ind{opacity:0}
 .dock.gl .on{color:#fff}
+
+/* 1.45.0: 👑 maxsus sovg'a (Ferz) — kuchliroq oltin nur */
+.g-sheet.g-special .g-stage{background:radial-gradient(ellipse at 50% 46%,#FFD36B 0%,#C98A1E 22%,#6B4A10 46%,#131316 78%);box-shadow:0 0 60px rgba(255,200,90,.35)}
+.g-sheet.g-special .g-art{filter:drop-shadow(0 0 22px rgba(255,214,110,.75)) drop-shadow(0 0 6px rgba(255,240,200,.6))}
+.g-cv[data-sp]{background:radial-gradient(circle,rgba(255,214,110,.95) 0%,rgba(255,180,60,.45) 38%,transparent 70%)}
+.g-cv[data-sp] img{filter:drop-shadow(0 0 10px rgba(255,214,110,.9))}
+.g-sheet .g-r.r-yagona{color:#B8860B}[data-theme=dark] .g-sheet .g-r.r-yagona{color:#FFD36B}
+
+/* 1.45.0: 🎁 sovg'alar joylashuvi */
+.go-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;touch-action:none;user-select:none;-webkit-user-select:none}
+.go-t{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px 8px;border-radius:18px;background:radial-gradient(circle at 50% 40%,var(--glow) 0%,#18181b 75%);color:#fff;cursor:grab;transition:transform .18s ease,box-shadow .18s ease;-webkit-touch-callout:none}
+.go-t img{width:64px;height:64px;pointer-events:none}.go-t small{font-size:11px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.go-t .go-n{position:absolute;top:6px;left:8px;font-size:11px;font-weight:700;opacity:.7}
+.go-t.cover{box-shadow:inset 0 0 0 2px rgba(255,211,107,.55)}
+.go-t.lift{z-index:5;transition:none;box-shadow:0 14px 30px rgba(0,0,0,.35),inset 0 0 0 2px #FFD36B;cursor:grabbing}
+.go-t.over{outline:2px dashed var(--acc);outline-offset:2px}
+
+/* 1.45.0: chatdagi rasm yuklanguncha joyi tayyor turadi — sahifa sakramaydi */
+.mimg img{aspect-ratio:4/5;height:auto;max-height:340px;background:#00000010}
+.g-order{display:flex;flex-direction:column;gap:6px;text-align:center;padding:18px}.g-order .btn{margin-top:8px;height:50px}
+
+/* 1.45.0: 💧 liquid menyu — qalinroq shisha chekka va yaltirash */
+html[data-glass=liquid] .dock{box-shadow:inset 1.5px 1.5px 0 rgba(255,255,255,.5),inset -1px -1px 0 rgba(255,255,255,.14),inset 0 0 22px rgba(255,255,255,.08),0 16px 44px rgba(0,0,0,.34);background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,0) 52%),linear-gradient(115deg,transparent 30%,rgba(255,255,255,.12) 42%,transparent 50%,transparent 64%,rgba(255,255,255,.07) 70%,transparent 76%),rgba(18,18,18,.38)}

@@ -723,8 +723,14 @@ export default async function handler(req, res) {
         const who = idOf(b.uid);
         const [sold, list] = await Promise.all([
           db`select kind, count(*)::int as n from gifts group by kind`,
-          who ? db`select g.id, g.kind, g.model, g.serial, g.sends, g.created_at, g.updated_at, gu.username as giver from gifts g left join users gu on gu.id = g.giver_id where g.owner_id = ${who} order by g.updated_at desc limit 60` : []]);
+          who ? db`select g.id, g.kind, g.model, g.serial, g.sends, g.created_at, g.updated_at, gu.username as giver from gifts g left join users gu on gu.id = g.giver_id where g.owner_id = ${who} order by g.pos nulls first, g.updated_at desc limit 60` : []]);
         return send(res, 200, { ok: true, sold: Object.fromEntries(sold.map(x => [x.kind, x.n])), list: list.map(x => ({ id: Number(x.id), k: x.kind, m: x.model || undefined, s: x.serial, sends: x.sends, giver: x.giver || undefined, t: new Date(x.updated_at).getTime() })) });
+      }
+      case 'giftorder': { // 🎁 profil muqovasidagi sovg'alar tartibi (faqat o'zinikini)
+        const ids = Array.isArray(b.ids) ? b.ids.slice(0, 60).map(x => idOf(x)).filter(Boolean) : [];
+        if (!ids.length) return bad(res, 'Bo‘sh');
+        await db`update gifts g set pos = x.ord from unnest(${ids}::bigint[]) with ordinality as x(id, ord) where g.id = x.id and g.owner_id = ${uid}`;
+        return send(res, 200, { ok: true });
       }
       case 'giftsend': { // 🎁 do'stga jo'natish: jami 3 marta, keyin oxirgi egasida qoladi
         const id = idOf(b.id), to = str(b.to, 30).replace(/^@/, '').toLowerCase();
@@ -732,7 +738,7 @@ export default async function handler(req, res) {
         const [t] = await db`select id, username from users where username = ${to} and not is_blocked and not is_system`;
         if (!t) return bad(res, 'Bunday foydalanuvchi topilmadi');
         if (Number(t.id) === uid) return bad(res, 'O‘zingizga jo‘nata olmaysiz');
-        const up = await db`update gifts set owner_id = ${t.id}, giver_id = ${uid}, sends = sends + 1, updated_at = now() where id = ${id} and owner_id = ${uid} and sends < ${GIFT_SENDS} returning kind, serial, sends`;
+        const up = await db`update gifts set owner_id = ${t.id}, giver_id = ${uid}, sends = sends + 1, pos = null, updated_at = now() where id = ${id} and owner_id = ${uid} and sends < ${GIFT_SENDS} and kind <> 'ferz' returning kind, serial, sends`;
         if (!up.length) return bad(res, 'Bu sovg‘ani jo‘natib bo‘lmaydi');
         const g = GIFTS[up[0].kind];
         await notify(db, Number(t.id), `🎁 @${me.username} sizga ${g ? g.n : 'sovg‘a'} #${up[0].serial} sovg‘a qildi!`, '/@' + t.username, uid).catch(() => {});

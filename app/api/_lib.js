@@ -238,12 +238,17 @@ export const GIFTS = {
   tasbeh: { n: 'Tasbeh', total: 150, base: 15000, r: 'kamyob' },
   kuzuk: { n: 'Kumush uzuk', total: 200, base: 15000, r: 'kamyob' },
   kepka: { n: 'Kepka', total: 50, base: 12000, r: 'kamyob', models: ['kok', 'oq', 'qora'] },
+  btc: { n: 'Bitcoin', total: 10, base: 10000, r: 'noyob', fixed: true },
+  gramcoin: { n: 'Gramcoin', total: 10, base: 5000, r: 'noyob', fixed: true },
+  ferz: { n: 'Ferz', total: 1, base: 0, r: 'yagona', special: true }, // 👑 faqat @raxmatullo uchun, sotilmaydi va jo'natilmaydi
 };
 export const GIFT_LAUNCH_END = Date.parse('2026-12-06T19:00:00+05:00'); // ilk hafta: 20% arzon
 export const GIFT_SENDS = 3;
 // narx: har 25% sotilganda ~+17%; ilk hafta −20%; Lahzam+ a'zosiga −10%
 export function giftPrice(kind, sold, plus, at = Date.now()) {
   const g = GIFTS[kind]; if (!g) return 0;
+  if (g.special) return 0;
+  if (g.fixed) return Math.round(g.base * (plus ? .9 : 1) / 1000) * 1000; // yangi tangalar: belgilangan narx (faqat Lahzam+ −10%)
   const step = Math.min(3, Math.floor(sold / (g.total / 4)));
   let p = g.base * (1 + step / 6);
   if (at < GIFT_LAUNCH_END) p *= 0.8;

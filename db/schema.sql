@@ -277,3 +277,6 @@ alter table users add column if not exists google_only boolean not null default 
 
 -- 1.40.0: 🗑 o'chirilgan akkauntlar ro'yxati (admin panel)
 create table if not exists deleted_users (id bigserial primary key, user_id bigint not null, username text, name text, email text, joined_at timestamptz, deleted_at timestamptz not null default now(), by_admin boolean not null default false);
+
+-- 1.45.0: 🎁 profil muqovasidagi sovg'alar tartibi
+alter table gifts add column if not exists pos int;
