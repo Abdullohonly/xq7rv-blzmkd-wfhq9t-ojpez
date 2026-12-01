@@ -826,6 +826,7 @@ function render() {
   if (SESSION && SESSION.termsOk === false && name !== 'doc') consentGate();
   if (me() && name === 'home') tourMaybe();
   try { instFab(); } catch (e) {}
+  try { logoSnow(); } catch (e) {}
   save();
 }
 /* Kompyuter ko'rinishi: chapda menyu, o'rtada asosiy qism, o'ngda reyting va yangiliklar */
@@ -2424,7 +2425,7 @@ const admWhen = t => { const d = new Date(t); return isNaN(d) ? '' : `${d.toLoca
 const snowOn = () => { let v = null; try { v = localStorage.getItem('lz_snow'); } catch (e) {} if (v) return v === 'on'; try { return !matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return true; } };
 const SN = { cv: null, raf: 0, F: null };
 function snowApply() {
-  const on = snowOn(); document.documentElement.classList.toggle('snowy', on); // ❄️ Lahzam yozuvi ustida qor qalpoq + ostida mayda qor
+  const on = snowOn(); document.documentElement.classList.toggle('snowy', on); setTimeout(() => { try { logoSnow(); } catch (e) {} }, 0); // ❄️ Lahzam yozuvi ustida qor qalpoq + ostida mayda qor
   if (!on) { cancelAnimationFrame(SN.raf); SN.raf = 0; if (SN.cv) { SN.cv.remove(); SN.cv = null; } return; }
   if (!SN.cv) { SN.cv = document.createElement('canvas'); SN.cv.id = 'snow'; SN.cv.setAttribute('aria-hidden', 'true'); document.body.appendChild(SN.cv); }
   if (!SN.raf && !document.hidden) SN.raf = requestAnimationFrame(snowFrame);
@@ -2492,6 +2493,58 @@ function snowBurst(el) {
     document.body.appendChild(f); setTimeout(() => f.remove(), 1100);
   }
 }
+// ❄️ "lahzam+" yozuvida HAQIQIY qor: har bir harfning tepasiga alohida qor uyumi o'tiradi (harf shakli o'lchanadi),
+// ba'zilaridan muzli tomchi osiladi. Tasma emas — har harfga o'z qori.
+function logoSnow() {
+  // ❄️ "lahzam" so'zi ustida bitta yaxlit, tabiiy qor qatlami: harflar tepasiga yotadi, harflar orasida biroz egiladi,
+  // ustida notekis do'mboqlar, pastidan bir-ikki muzli tomchi. "+" belgisiga qor qo'yilmaydi.
+  const on = document.documentElement.classList.contains('snowy');
+  document.querySelectorAll('.brand b, .side-brand b').forEach(el => {
+    let sv = el.querySelector(':scope > svg.lsnow');
+    if (!on) { if (sv) sv.remove(); return; }
+    const tn = [...el.childNodes].find(n => n.nodeType === 3 && n.textContent.trim()); if (!tn) return;
+    const cs = getComputedStyle(el), txt = tn.textContent, r0 = el.getBoundingClientRect(), H = r0.height;
+    const rg = document.createRange(); rg.selectNodeContents(tn); const tr = rg.getBoundingClientRect(), W = tr.width, X0 = tr.left - r0.left;
+    const key = txt + cs.font + W + X0; if (sv && sv._k === key) return;
+    const bm = document.createElement('span'); bm.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline'; el.insertBefore(bm, tn.nextSibling);
+    const base = bm.getBoundingClientRect().top - r0.top; bm.remove();
+    const S = 3, cw = Math.ceil(W * S) + 4, ch = Math.ceil(H * S) + 4, c = document.createElement('canvas'); c.width = cw; c.height = ch;
+    const g = c.getContext('2d'); g.scale(S, S); g.font = cs.font; try { g.letterSpacing = cs.letterSpacing; } catch (e) {} g.fillText(txt, 0, base);
+    const px = g.getImageData(0, 0, cw, ch).data, T = [];
+    for (let x = 0; x < cw; x += S) { let t = -1; for (let y = 0; y < ch; y++) if (px[(y * cw + x) * 4 + 3] > 110) { t = y / S; break; } T.push(t); }
+    const n = T.length, fs = parseFloat(cs.fontSize), first = T.findIndex(t => t >= 0), last = n - 1 - [...T].reverse().findIndex(t => t >= 0);
+    if (first < 0) return;
+    // yuqori konturni silliqlash: qor harflar orasidagi bo'shliqni ko'prikdek yopadi
+    const R = Math.max(2, Math.round(fs * .3)), E = [];
+    for (let x = first; x <= last; x++) { let m = 1e9; for (let k = -R; k <= R; k++) { const t = T[x + k]; if (t >= 0 && t < m) m = t; } E.push(m); }
+    const sm = (a, w) => a.map((_, i) => { let s = 0, c = 0; for (let k = -w; k <= w; k++) { const v = a[i + k]; if (v != null) { s += v; c++; } } return s / c; });
+    const Es = sm(E, Math.round(fs * .18));
+    let seed = 5; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    const L = Es.length, top = [], bot = [], th = fs * .2, ph = rnd() * 6.28;
+    for (let i = 0; i < L; i++) {
+      const x = first + i, t = T[x], u = i / (L - 1), sag = t >= 0 ? Math.min(t + .5, Es[i] + (t - Es[i]) * .55) : Es[i] + fs * .09;
+      const end = Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, u * 1.0))), .35);
+      const lump = 1 + .22 * Math.sin(ph + u * 11) + .12 * Math.sin(ph * 1.7 + u * 23) + .06 * Math.sin(u * 47);
+      bot.push([x, sag]); top.push([x, Es[i] - th * end * lump]);
+    }
+    const bs = sm(bot.map(p => p[1]), 1); bot.forEach((p, i) => p[1] = bs[i]);
+    const ov = fs * .06; top[0][0] -= ov; bot[0][0] -= ov; top[L - 1][0] += ov; bot[L - 1][0] += ov;
+    const f = v => v.toFixed(2);
+    let d = `M${f(bot[0][0])} ${f(bot[0][1])}`;
+    for (let i = 0; i < L; i += 2) d += `L${f(top[i][0])} ${f(top[i][1])}`;
+    d += `L${f(top[L - 1][0])} ${f(top[L - 1][1])}L${f(bot[L - 1][0])} ${f(bot[L - 1][1])}`;
+    for (let i = L - 1; i >= 0; i -= 2) d += `L${f(bot[i][0])} ${f(bot[i][1])}`;
+    d += 'Z';
+    let drips = '';
+    [.22, .58, .83].forEach((q, k) => { const i = Math.floor(L * q), x = bot[i][0], y = bot[i][1], dl = fs * (.09 + .05 * k % 2 + rnd() * .05); if (T[first + i] >= 0) drips += `<path d="M${f(x - fs * .045)} ${f(y - .3)}Q${f(x - fs * .04)} ${f(y + dl)} ${f(x)} ${f(y + dl)}Q${f(x + fs * .04)} ${f(y + dl)} ${f(x + fs * .045)} ${f(y - .3)}Z"/>`; });
+    // yengil havorang ichki soya qor qatlamining pastki qismida — hajm beradi
+    let shd = `M${f(bot[0][0])} ${f(bot[0][1])}`; for (let i = 0; i < L; i += 2) shd += `L${f(bot[i][0])} ${f(bot[i][1] - th * .28)}`; for (let i = L - 1; i >= 0; i -= 2) shd += `L${f(bot[i][0])} ${f(bot[i][1])}`; shd += 'Z';
+    if (!sv) { sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); sv.setAttribute('class', 'lsnow'); sv.setAttribute('aria-hidden', 'true'); el.appendChild(sv); }
+    sv._k = key; sv.style.left = X0 + 'px'; sv.setAttribute('width', Math.ceil(W)); sv.setAttribute('height', H); sv.setAttribute('viewBox', `0 0 ${Math.ceil(W)} ${H}`);
+    sv.innerHTML = `<g fill="#fff">${drips}<path d="${d}" stroke="#fff" stroke-width=".6" stroke-linejoin="round"/></g><path d="${shd}" fill="#cfe0f4" opacity=".7"/>`;
+  });
+}
+addEventListener('resize', () => setTimeout(logoSnow, 50));
 function snowHint() {
   if (document.getElementById('snow-hint') || !snowOn()) return;
   const d = document.createElement('div'); d.id = 'snow-hint'; d.setAttribute('role', 'status');
@@ -2659,10 +2712,10 @@ document.addEventListener('keydown', e => {
 // 🖱 Kompyuterda chap menyuni ham ushlab surish mumkin: shisha pufak sichqoncha ortidan suzadi, qo'yib yuborilganda eng yaqin bo'limga o'tadi
 (() => {
   let D = null, SUP = false;
-  const items = box => [...box.querySelectorAll('nav .snav')];
+  const items = box => [...box.querySelectorAll('nav a.snav')]; // faqat sahifa havolalari (Tungi rejim tugmasi emas)
   document.addEventListener('dragstart', e => { if (e.target.closest && e.target.closest('.side nav')) e.preventDefault(); }, true);
   document.addEventListener('pointerdown', e => {
-    const it = e.target.closest && e.target.closest('.side nav .snav'); if (!it || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const it = e.target.closest && e.target.closest('.side nav a.snav'); if (!it || (e.pointerType === 'mouse' && e.button !== 0)) return;
     D = { box: it.closest('.side'), y0: e.clientY, id: e.pointerId, drag: false, near: null };
   }, true);
   document.addEventListener('pointermove', e => {
