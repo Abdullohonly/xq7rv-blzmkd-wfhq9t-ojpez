@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.56.4'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.56.6'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -3828,7 +3828,7 @@ if ('serviceWorker' in navigator) addEventListener('load', () => {
    • Yuklashdan oldin telefonning o'zida 720p gacha siqiladi → kam trafik, tez yuklanadi.
    • Reels sync'ga kirmaydi: faqat bu sahifa ochilganda 6 tadan olinadi (Neon tejaladi).
 */
-const RL = { list: [], off: 0, end: false, loading: false, idx: 0, muted: true, left: null, lim: 2, key: '', start: null, byUser: null, io: null, vq: new Set(), vt: 0, offline: false, built: '' };
+const RL = { list: [], off: 0, end: false, loading: false, idx: 0, forced: false, muted: (() => { try { return localStorage.getItem('lz_rl_mute') === '1'; } catch (e) { return false; } })(), /* 🔊 ovoz odatda yoniq; tanlov eslab qolinadi */ left: null, lim: 2, key: '', start: null, byUser: null, io: null, vq: new Set(), vt: 0, offline: false, built: '' };
 const RL_CACHE = 'lahzam-reels', RL_MAX = 60, RL_URLS = new Map();
 // ❤️ qaysi reelni layk qilganim telefonda saqlanadi (server har safar bazadan so'ramasin — Neon tejaladi)
 const RL_LIKED = (() => { try { return new Set(JSON.parse(localStorage.getItem('lz_rl_liked')) || []); } catch (e) { return new Set(); } })();
@@ -3843,6 +3843,7 @@ const RLI = {
   snd: on => on ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#fff"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>`
     : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#fff"/><path d="M17 9l5 6M22 9l-5 6"/></svg>`,
   plus: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 8v8M8 12h8"/></svg>`,
+  refresh: `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>`,
   back: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>`
 };
 
@@ -3871,7 +3872,26 @@ function rlStore(url) {
   })();
   RL_FETCHING.set(url, p); return p;
 }
-const rlFeedSave = () => { try { localStorage.setItem('lz_rl_feed', JSON.stringify(RL.list.slice(0, 40))); } catch (e) {} };
+// 📍 Lenta va qayerda to'xtaganingiz telefonda saqlanadi: Reels'ga qaytsangiz yoki sahifani yangilasangiz — o'sha reeldan davom etadi
+const rlFeedSave = () => { try { const a = Math.max(0, RL.idx - 20); localStorage.setItem('lz_rl_feed', JSON.stringify(RL.list.slice(a, a + 80).map(x => (x.url && x.url.startsWith('blob:') ? null : x)).filter(Boolean))); localStorage.setItem('lz_rl_pos', JSON.stringify({ id: RL.list[RL.idx] && RL.list[RL.idx].id, off: RL.off })); } catch (e) {} };
+let RL_PS = 0; const rlPosSave = () => { clearTimeout(RL_PS); RL_PS = setTimeout(() => { if (!RL.byUser && !RL.offline) rlFeedSave(); }, 800); };
+// 🔄 yangi reellarni tekshirish: topilganlari hozirgi reeldan KEYIN qo'shiladi (joyingiz o'zgarmaydi)
+async function rlCheckNew(manual) {
+  if (RL.byUser || RL.checking) return; RL.checking = true;
+  try {
+    const r = await api('act', { method: 'POST', body: { t: 'rfeed', off: 0 } });
+    if (!r.ok) { if (manual) toast(r.status === 0 ? '📴 Internet yo‘q' : r.message || 'Bo‘lmadi', true); return; }
+    const have = new Set(RL.list.map(x => x.id)), fresh = r.list.filter(x => !have.has(x.id) && !RL_SEEN.has(x.id));
+    fresh.forEach(x => { if (RL_LIKED.has(x.id)) x.liked = true; });
+    if (!RL.list.length) { RL.list = r.list; RL.off = r.list.length; rlBuild(true); return; }
+    if (!fresh.length) { if (manual) toast('Hozircha yangi reel yo‘q ✓'); return; }
+    RL.list.splice(RL.idx + 1, 0, ...fresh);
+    const feed = $('#rl-feed'), cur = feed && feed.children[RL.idx];
+    if (cur && cur.classList.contains('rl-s')) { cur.insertAdjacentHTML('afterend', fresh.map((x, j) => rlSlide(x, RL.idx + 1 + j)).join('')); [...feed.querySelectorAll('.rl-s')].forEach((el, i) => el.dataset.i = i); rlObserve(); rlActivate(RL.idx, true); }
+    else rlBuild(true);
+    rlPosSave(); if (manual) toast(`🎬 ${fresh.length} ta yangi reel — pastga suring`);
+  } finally { RL.checking = false; }
+}
 
 /* ---------------- 📄 Sahifa ---------------- */
 function reelsPage(arg) {
@@ -3882,6 +3902,7 @@ function reelsPage(arg) {
     <div class="rl-top"><button class="rl-ib" data-ract="back" aria-label="Orqaga">${RLI.back}</button>
       <b>${RL.byUser ? '@' + rlEsc(RL.byUser) + ' reellari' : 'Reels'}</b>
       ${isAdmin() ? `<button class="rl-ib" data-ract="mod" aria-label="Moderatsiya">🚩</button>` : ''}
+      <button class="rl-ib" data-ract="refresh" id="rl-rf" aria-label="Yangilash">${RLI.refresh}</button>
       <button class="rl-ib" data-ract="up" aria-label="Reel joylash">${RLI.plus}</button></div>
     <div class="rl-feed" id="rl-feed" aria-label="Reels lentasi"><div class="rl-empty"><span class="rl-spin"></span></div></div>
   </div>${DESK.matches ? '' : dock('reels')}`;
@@ -3889,9 +3910,12 @@ function reelsPage(arg) {
 after.reels = () => {
   document.body.classList.add('rl-on');
   const feed = $('#rl-feed'); if (!feed) return;
-  // 1 daqiqadan ko'p o'tgan bo'lsa — yangi reellar uchun lenta boshidan olinadi (kesh versiyasi tufayli bu arzon)
-  if (RL.list.length && Date.now() - (RL.at || 0) > 60e3 && !RL.start && !RL.offline) { RL.list = []; RL.off = 0; RL.end = false; RL.idx = 0; RL.built = ''; }
-  if (RL.list.length) rlBuild(true); else rlMore();
+  // 📍 sahifa yangilangan bo'lsa — telefondagi lenta va oxirgi ko'rilgan reeldan davom etamiz, yangilari fonda tekshiriladi
+  if (!RL.list.length && !RL.start && !RL.byUser) {
+    try { const saved = JSON.parse(localStorage.getItem('lz_rl_feed')) || [], pos = JSON.parse(localStorage.getItem('lz_rl_pos')) || {};
+      if (saved.length) { saved.forEach(x => { if (RL_LIKED.has(x.id)) x.liked = true; }); RL.list = saved; RL.off = pos.off || saved.length; RL.end = false; RL.idx = Math.max(0, saved.findIndex(x => x.id === pos.id)); RL.built = ''; RL.restored = true; } } catch (e) {}
+  }
+  if (RL.list.length) { rlBuild(true); if (!RL.start && Date.now() - (RL.at || 0) > 60e3) { RL.at = Date.now(); rlCheckNew(false); } } else rlMore();
 };
 // boshqa sahifaga o'tilganda videolar to'xtaydi va xotira bo'shaydi
 window.addEventListener('popstate', () => setTimeout(rlLeaveCheck, 0));
@@ -3953,7 +3977,7 @@ function rlBuild(force) {
     RL.built = ''; return;
   }
   const have = feed.querySelectorAll('.rl-s').length;
-  if (force || !have || RL.built !== RL.key) { feed.innerHTML = RL.list.map(rlSlide).join(''); RL.built = RL.key; rlObserve(); if (RL.idx) feed.children[RL.idx]?.scrollIntoView({ block: 'start' }); }
+  if (force || !have || RL.built !== RL.key) { feed.innerHTML = RL.list.map(rlSlide).join(''); RL.built = RL.key; rlObserve(); if (RL.idx) { const el = feed.children[RL.idx]; if (el) feed.scrollTop = el.offsetTop; } }
   else if (RL.list.length > have) { feed.insertAdjacentHTML('beforeend', RL.list.slice(have).map((x, j) => rlSlide(x, have + j)).join('')); rlObserve(); }
   rlActivate(RL.idx, true);
 }
@@ -3979,11 +4003,11 @@ function rlActivate(i, force) {
   const ss = feed.querySelectorAll('.rl-s');
   ss.forEach((s, j) => {
     const v = s.querySelector('video'), x = RL.list[j]; if (!x) return;
-    if (j === i) { rlSetSrc(v, x, true).then(() => { if (RL.idx !== j) return; v.muted = RL.muted; const p = v.play(); p && p.catch(() => { v.muted = true; RL.muted = true; rlSndIcons(); v.play().catch(() => {}); }); }); rlProgress(s, v); }
+    if (j === i) { rlSetSrc(v, x, true).then(() => { if (RL.idx !== j) return; v.muted = RL.muted && true; if (RL.forced) v.muted = true; const p = v.play(); p && p.then(() => { if (!v.muted && RL.forced) { RL.forced = false; rlSndIcons(); } }, () => { if (v.muted) return; v.muted = true; RL.forced = true; rlSndIcons(); v.play().catch(() => {}); }); }); rlProgress(s, v); }
     else if (Math.abs(j - i) <= 2 && j > i) { try { v.pause(); } catch (e) {} if (!navigator.connection || !navigator.connection.saveData || j === i + 1) rlSetSrc(v, x, false); } // keyingi 2 tasi oldindan
     else { try { v.pause(); } catch (e) {} if (Math.abs(j - i) > 3 && v.src) { v.removeAttribute('src'); v.load(); v._url = null; } } // uzoqdagilar xotiradan chiqadi
   });
-  clearTimeout(RL_T); const x = RL.list[i]; if (x && !RL.offline) RL_T = setTimeout(() => { if (RL.idx === i) rlSeen(x.id); }, 1500);
+  rlPosSave(); clearTimeout(RL_T); const x = RL.list[i]; if (x && !RL.offline) RL_T = setTimeout(() => { if (RL.idx === i) rlSeen(x.id); }, 1500);
   if (i >= RL.list.length - 3) rlMore();
 }
 function rlProgress(s, v) {
@@ -3991,7 +4015,7 @@ function rlProgress(s, v) {
   const tick = () => { if (!s.isConnected || RL.list[RL.idx]?.id !== Number(s.dataset.id)) return; if (v.duration) bar.style.transform = `scaleX(${v.currentTime / v.duration})`; requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
 }
-const rlSndIcons = () => document.querySelectorAll('.rl-snd').forEach(b => b.innerHTML = RLI.snd(!RL.muted));
+const rlSndIcons = () => document.querySelectorAll('.rl-snd').forEach(b => { b.innerHTML = RLI.snd(!RL.muted && !RL.forced); b.classList.toggle('pulse', RL.forced); });
 // 👁 bir odam bitta reelni necha marta ko'rsa ham 1 ta prosmotr: ko'rilganlar telefonda eslab qolinadi (serverga ham qayta yuborilmaydi)
 const RL_SEEN = (() => { try { return new Set(JSON.parse(localStorage.getItem('lz_rl_seen')) || []); } catch (e) { return new Set(); } })();
 function rlSeen(id) { const x = RL.list.find(r => r.id === id), u = me(); if (!x || x.mine || (u && x.uid === u.id) || RL.vq.has(id) || RL_SEEN.has(id)) return; /* o'zimnikini ko'rish hisoblanmaydi */ RL.vq.add(id); RL_SEEN.add(id); try { localStorage.setItem('lz_rl_seen', JSON.stringify([...RL_SEEN].slice(-3000))); } catch (e) {} x.views++; if (RL.vq.size >= 30) rlViewFlush(); else if (!RL.vt) RL.vt = setTimeout(rlViewFlush, 300e3); /* 🐘 30 tadan yoki 5 daqiqada bir */ }
@@ -4006,9 +4030,18 @@ document.addEventListener('click', async e => {
   const a = el.dataset.ract, s = el.closest('.rl-s'), x = s ? RL.list[Number(s.dataset.i)] : null;
   switch (a) {
     case 'back': if (history.length > 1) history.back(); else go('/'); break;
-    case 'mute': RL.muted = !RL.muted; document.querySelectorAll('.rl-s video').forEach(v => v.muted = RL.muted); rlSndIcons(); break;
+    case 'refresh': { // 🔄 yangi reellar: joyingiz saqlanadi, yangilari keyingi bo'lib qo'shiladi
+      if (RL.loading || RL.checking) break; el.classList.add('spin'); await rlCheckNew(true); el.classList.remove('spin'); break;
+    }
+    case 'refresh_old': {
+      if (RL.loading) break; el.classList.add('spin'); document.querySelectorAll('.rl-s video').forEach(v => { try { v.pause(); } catch (er) {} });
+      RL.list = []; RL.off = 0; RL.end = false; RL.idx = 0; RL.built = ''; RL.start = null; const f = $('#rl-feed'); if (f) { f.scrollTop = 0; f.innerHTML = '<div class="rl-empty"><span class="rl-spin"></span></div>'; }
+      await rlMore(); el.classList.remove('spin'); break;
+    }
+    case 'mute': if (RL.forced) { RL.forced = false; RL.muted = false; } else RL.muted = !RL.muted; try { localStorage.setItem('lz_rl_mute', RL.muted ? '1' : '0'); } catch (er) {} document.querySelectorAll('.rl-s video').forEach(v => v.muted = RL.muted); { const cv = document.querySelectorAll('.rl-s video')[RL.idx]; cv && cv.play().catch(() => {}); } rlSndIcons(); break;
     case 'tap': { // bir marta: pauza/davom; ikki marta: layk ❤️
       const v = s.querySelector('video'), t = Date.now();
+      if (RL.forced && !RL.muted) { RL.forced = false; document.querySelectorAll('.rl-s video').forEach(x => x.muted = false); v.play().catch(() => {}); rlSndIcons(); break; } // brauzer ovozni to'sgan bo'lsa — birinchi bosish ovozni yoqadi
       if (t - RL_TAPT < 300) { clearTimeout(RL_TAPX); RL_TAPT = 0; rlBurst(s, e); if (!x.liked) rlLike(s, x); break; }
       RL_TAPT = t; RL_TAPX = setTimeout(() => { if (v.paused) { v.play().catch(() => {}); s.classList.remove('paused'); } else { v.pause(); s.classList.add('paused'); } }, 260); break;
     }

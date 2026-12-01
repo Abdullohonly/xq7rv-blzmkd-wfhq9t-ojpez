@@ -1427,3 +1427,7 @@ body.rl-on .dock{z-index:20}
 .rl-mrow{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid rgba(128,128,128,.15)}
 .rl-mrow img,.rl-mrow .rl-card-ph{width:72px;height:96px;object-fit:cover;border-radius:10px;flex:none;font-size:28px}
 .rl-tag{font-size:11px;font-weight:700;background:#E5484D;color:#fff;border-radius:999px;padding:2px 8px}
+
+.rl-ib.spin svg{animation:rlSpin .8s linear infinite}
+.rl-snd.pulse{animation:rlPulse 1.2s ease-in-out infinite;background:rgba(255,90,31,.85)}
+@keyframes rlPulse{50%{transform:scale(1.15)}}
