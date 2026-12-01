@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.55.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.55.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -4117,15 +4117,39 @@ document.addEventListener('change', async e => {
     RLUP.file = f; RLUP.meta = meta;
     pk.innerHTML = `<video src="${meta.url}" muted playsinline loop autoplay style="max-height:220px;border-radius:14px;max-width:100%"></video><span class="muted">${Math.round(meta.dur)} s · ${(f.size / 1048576).toFixed(1)} MB · boshqasini tanlash</span>`;
     go_.disabled = false;
-  } catch (er) { toast('Bu videoni ochib bo‘lmadi. Boshqa formatda urinib ko‘ring', true); }
+  } catch (er) { toast('Bu videoni o‘qib bo‘lmadi 😕 Galereyadagi boshqa videoni yoki kameradan yangi video tanlang', true); }
 });
+// 🎞 MP4/MOV ichidan davomiylik va o'lchamni o'qiydi (brauzer videoni ocha olmasa ham, masalan iPhone HEVC)
+async function rlBoxMeta(f) { // moov boshida yoki oxirida bo'ladi — faqat shu qismlar o'qiladi (katta faylda ham xotira yetadi)
+  const M = 6 * 1048576, parts = f.size <= 2 * M ? [f] : [f.slice(0, M), f.slice(f.size - M)];
+  for (const part of parts) { const r = await rlBoxScan(new Uint8Array(await part.arrayBuffer())); if (r.dur > 0) return r; }
+  return { dur: 0, w: 0, h: 0 };
+}
+function rlBoxScan(buf) {
+  const dv = new DataView(buf.buffer); let dur = 0, w = 0, h = 0;
+  const find = (tag, from = 0) => { const t = [...tag].map(c => c.charCodeAt(0)); for (let i = from; i < buf.length - 4; i++) if (buf[i] === t[0] && buf[i + 1] === t[1] && buf[i + 2] === t[2] && buf[i + 3] === t[3]) return i; return -1; };
+  const mv = find('mvhd'); if (mv > 0) { const ver = buf[mv + 4], o = mv + 8; if (ver === 1) { const ts = dv.getUint32(o + 16), d = Number(dv.getBigUint64(o + 20)); dur = d / ts; } else { const ts = dv.getUint32(o + 8), d = dv.getUint32(o + 12); dur = d / ts; } }
+  for (let at = 0, k = 0; k < 4; k++) { const th = find('tkhd', at); if (th < 0) break; at = th + 4; const ver = buf[th + 4], end = th + 4 + (ver === 1 ? 92 : 80); const ww = dv.getUint32(end - 4) / 65536 - 0, hh = dv.getUint32(end) / 65536; if (ww > 0 && hh > 0) { w = Math.round(dv.getUint32(end - 4) / 65536); h = Math.round(hh); break; } }
+  return { dur, w, h };
+}
 function rlProbe(f) {
-  return new Promise((ok, no) => {
-    const url = URL.createObjectURL(f), v = document.createElement('video'); v.preload = 'metadata'; v.muted = true; v.playsInline = true;
-    const t = setTimeout(() => no(new Error('timeout')), 15000);
-    v.onloadedmetadata = () => { clearTimeout(t); ok({ url, dur: v.duration, w: v.videoWidth, h: v.videoHeight }); };
-    v.onerror = () => { clearTimeout(t); no(new Error('decode')); };
-    v.src = url;
+  const url = URL.createObjectURL(f);
+  const viaVideo = new Promise(ok => {
+    const v = document.createElement('video'); v.preload = 'metadata'; v.muted = true; v.playsInline = true; v.setAttribute('playsinline', '');
+    v.style.cssText = 'position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0'; document.body.appendChild(v); // iPhone: DOMda bo'lmasa metadata yuklamaydi
+    const fin = r => { clearTimeout(t); v.remove(); ok(r); };
+    const t = setTimeout(() => fin(null), 8000);
+    v.onloadedmetadata = () => { if (isFinite(v.duration) && v.duration > 0) fin({ dur: v.duration, w: v.videoWidth, h: v.videoHeight, ok: true }); };
+    v.ondurationchange = v.onloadedmetadata;
+    v.onerror = () => fin(null);
+    v.src = url; v.load();
+  });
+  return viaVideo.then(async r => {
+    if (r && r.w && r.h) return { url, ...r };
+    const b = await rlBoxMeta(f).catch(() => ({})); // ochilmasa — fayl ichidan o'qiymiz
+    const dur = (r && r.dur) || b.dur;
+    if (!(dur > 0)) throw new Error('nometa');
+    return { url, dur, w: (r && r.w) || b.w || 720, h: (r && r.h) || b.h || 1280, ok: !!r };
   });
 }
 const rlProg = (k, txt) => { const p = $('#rl-prog'); if (!p) return; p.hidden = false; p.querySelector('i').style.transform = `scaleX(${Math.max(0, Math.min(1, k))})`; p.querySelector('span').textContent = txt; };
@@ -4135,27 +4159,35 @@ function rlRecType() {
   return null;
 }
 // 🗜 720p gacha qayta yozish (video real vaqtda o'ynaladi — 1 daqiqalik video ~1 daqiqa)
-async function rlCompress(f, meta, onP) {
-  const type = rlRecType(); if (!type) throw new Error('norec');
+// 🗜 720p gacha qayta yozish (video real vaqtda o'ynaladi — 1 daqiqalik video ~1 daqiqa).
+// iPhone: video va ovoz "Joylash" bosilgan zahoti (sinxron) ishga tushadi, aks holda brauzer ovozni bloklaydi
+function rlCompress(f, meta, onP) {
+  const type = rlRecType(); if (!type || !meta.ok) return Promise.reject(new Error('norec'));
   const sc = Math.min(1, 720 / Math.min(meta.w, meta.h), 1280 / Math.max(meta.w, meta.h));
   const W = Math.round(meta.w * sc / 2) * 2, H = Math.round(meta.h * sc / 2) * 2;
-  const v = document.createElement('video'); v.src = meta.url; v.playsInline = true; v.muted = false; v.volume = 1; v.crossOrigin = 'anonymous';
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
-  const stream = cv.captureStream(30);
-  let ac = null; try { ac = new (window.AudioContext || window.webkitAudioContext)(); await ac.resume(); const src = ac.createMediaElementSource(v), dst = ac.createMediaStreamDestination(); src.connect(dst); dst.stream.getAudioTracks().forEach(t => stream.addTrack(t)); } catch (e) { v.muted = true; }
-  const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 1_800_000, audioBitsPerSecond: 96_000 }), parts = [];
-  rec.ondataavailable = e => e.data && e.data.size && parts.push(e.data);
-  const done = new Promise(r => rec.onstop = r);
-  await new Promise((ok, no) => { v.oncanplay = ok; v.onerror = no; v.load(); });
-  rec.start(1000); await v.play();
-  await new Promise(res => {
-    const draw = () => { g.drawImage(v, 0, 0, W, H); onP(v.currentTime / meta.dur); if (v.ended || v.currentTime >= meta.dur - 0.05) return res(); v.requestVideoFrameCallback ? v.requestVideoFrameCallback(draw) : requestAnimationFrame(draw); };
-    v.onended = () => res(); draw();
-  });
-  rec.stop(); await done; try { ac && ac.close(); } catch (e) {}
-  const out = new Blob(parts, { type: type.startsWith('video/mp4') ? 'video/mp4' : 'video/webm' });
-  if (out.size < 2000) throw new Error('empty');
-  return { blob: out, w: W, h: H };
+  const v = document.createElement('video'); v.playsInline = true; v.setAttribute('playsinline', ''); v.muted = false; v.volume = 1; v.src = meta.url;
+  v.style.cssText = 'position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0'; document.body.appendChild(v);
+  let ac = null, dst = null; try { ac = new (window.AudioContext || window.webkitAudioContext)(); const src = ac.createMediaElementSource(v); dst = ac.createMediaStreamDestination(); src.connect(dst); ac.resume(); } catch (e) { ac = null; dst = null; }
+  const started = v.play().catch(() => { v.muted = true; return v.play(); }); // shu yerda — bosish ichida
+  return (async () => {
+    try {
+      await started; v.pause(); v.currentTime = 0; await new Promise(r => { v.onseeked = r; setTimeout(r, 1500); });
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+      const stream = cv.captureStream(30); if (dst && !v.muted) dst.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+      const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 1_800_000, audioBitsPerSecond: 96_000 }), parts = [];
+      rec.ondataavailable = e => e.data && e.data.size && parts.push(e.data);
+      const done = new Promise(r => rec.onstop = r);
+      g.drawImage(v, 0, 0, W, H); rec.start(1000); await v.play();
+      await new Promise(res => {
+        const draw = () => { g.drawImage(v, 0, 0, W, H); onP(v.currentTime / meta.dur); if (v.ended || v.currentTime >= meta.dur - 0.05) return res(); v.requestVideoFrameCallback ? v.requestVideoFrameCallback(draw) : requestAnimationFrame(draw); };
+        v.onended = () => res(); draw();
+      });
+      rec.stop(); await done;
+      const out = new Blob(parts, { type: type.startsWith('video/mp4') ? 'video/mp4' : 'video/webm' });
+      if (out.size < 2000) throw new Error('empty');
+      return { blob: out, w: W, h: H };
+    } finally { try { v.pause(); v.remove(); } catch (e) {} try { ac && ac.close(); } catch (e) {} }
+  })();
 }
 function rlPoster(url) {
   return new Promise(ok => {
@@ -4170,11 +4202,11 @@ async function rlUpload() {
   RLUP.busy = true; const btn = $('#rl-go'); if (btn) btn.disabled = true;
   try {
     let blob = f, w = meta.w, h = meta.h;
-    const okType = /^video\/(mp4|webm)$/.test(f.type), big = f.size > 12 * 1048576 || Math.max(meta.w, meta.h) > 1300 || Math.min(meta.w, meta.h) > 760;
+    const okType = /^video\/(mp4|webm|quicktime)$/.test(f.type) || /\.(mp4|mov|m4v|webm)$/i.test(f.name || ''), big = f.size > 12 * 1048576 || Math.max(meta.w, meta.h) > 1300 || Math.min(meta.w, meta.h) > 760;
     if (big || !okType) {
       rlProg(0, 'Video siqilmoqda… ilovadan chiqmang');
       try { const c = await rlCompress(f, meta, k => rlProg(k * .5, `Siqilmoqda… ${Math.round(k * 100)}%`)); blob = c.blob; w = c.w; h = c.h; }
-      catch (e) { if (!okType || f.size > 40 * 1048576) throw new Error('Bu telefonda videoni siqib bo‘lmadi. Kichikroq (40 MB gacha) MP4 tanlang'); blob = f; }
+      catch (e) { if (!okType || f.size > 40 * 1048576) throw new Error('Videoni siqib bo‘lmadi. 40 MB gacha video tanlang (yoki kamerada 720p/1080p qilib yozing)'); blob = f; }
     }
     const type = /webm/.test(blob.type) ? 'video/webm' : 'video/mp4'; blob = blob.type === type ? blob : new Blob([blob], { type });
     if (blob.size > 40 * 1048576) throw new Error('Video juda katta (40 MB gacha)');
