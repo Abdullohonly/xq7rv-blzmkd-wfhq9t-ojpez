@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.51.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.52.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -2442,11 +2442,10 @@ function snowBox() {
   document.querySelectorAll('.dock,.chat-in').forEach(el => { const r = el.getBoundingClientRect(); if (r.height && r.bottom >= H - 4 && r.top < b && r.top > H / 2) b = r.top; });
   return { t: Math.round(t), b: Math.round(b) };
 }
-['touchstart', 'touchmove', 'scroll'].forEach(ev => addEventListener(ev, () => { SN_TOUCH = performance.now(); }, { passive: true, capture: true }));
 function snowFrame(now) {
   SN.raf = 0; const cv = SN.cv; if (!cv || document.hidden) return;
   // 📱 Telefonda: 30 kadr/s, barmoq ekranda yoki sahifa aylanayotganda qor bir lahza to'xtaydi (chat silliq aylanadi)
-  if (!IS_DESK && (now - SN_DRAW < 31 || now - SN_TOUCH < 350)) { SN.raf = requestAnimationFrame(snowFrame); return; }
+  if (!IS_DESK && now - SN_DRAW < 31) { SN.raf = requestAnimationFrame(snowFrame); return; } // telefonda 30 kadr/s; aylantirganda ham qor to'xtamaydi
   SN_DRAW = now;
   // Qor faqat tepa panel va pastki panel ORASIDA chiziladi: shisha (blur) panellar har kadrda qayta xiralashtirilmaydi — lag yo'qoladi
   if (now - SN_BOX > 400) { SN_BOX = now; const b = snowBox(); if (b.t !== SN.t || b.b !== SN.b) { SN.t = b.t; SN.b = b.b; cv.style.top = b.t + 'px'; cv.style.height = (b.b - b.t) + 'px'; } }
@@ -3012,6 +3011,8 @@ document.addEventListener('click', async e => {
     case 'pushlater': closeSheet(); break;
     case 'pushnever': try { localStorage.setItem('lahzam_push_never', '1'); } catch (err) {} closeSheet(); break;
     case 'inst-go': doInstall(); break;
+    case 'and-go': doInstall().then(() => andGate()); break;
+    case 'and-skip': AND_OK = true; try { sessionStorage.setItem('lz_and_ok', '1'); } catch (e) {} andGate(); instFab(); break;
     case 'inst-fab-x': FAB_OFF = true; instFab(); break;
     case 'inst-copy': { try { await navigator.clipboard.writeText(location.origin); toast('Havola nusxalandi'); } catch (err) { toast(location.origin); } break; }
     case 'inst-close': if (DEFER) { instLater(); closeSheet(); instMaybe(); } else closeSheet(); setTimeout(maybeAskPush, 800); break;
@@ -3489,11 +3490,32 @@ addEventListener('beforeinstallprompt', e => {
   e.preventDefault(); DEFER = e; instFab();
   if (document.querySelector('.inst-sheet')) showInstall(true); else instMaybe();
 });
-addEventListener('appinstalled', () => { instDone(); DEFER = null; instFab(); if (document.querySelector('.inst-sheet')) closeSheet(); toast('Lahzam o‘rnatildi 🎉'); setTimeout(maybeAskPush, 1500); });
+addEventListener('appinstalled', () => { try { localStorage.setItem('lz_and_inst', '1'); } catch (e) {} instDone(); DEFER = null; instFab(); if (document.querySelector('.inst-sheet')) closeSheet(); toast('Lahzam o‘rnatildi 🎉'); setTimeout(maybeAskPush, 1500); });
 let FAB_OFF = false;
+// 🤖 Android'da ro'yxatdan o'tgandan keyin sayt o'rniga katta "O'rnatish" ekrani chiqadi — Lahzam ilova sifatida ishlatiladi
+const andNeed = () => ANDROID && !standalone() && !!SESSION && route()[0] !== 'auth';
+let AND_OK = (() => { try { return sessionStorage.getItem('lz_and_ok') === '1'; } catch (e) { return false; } })();
+function andGate() {
+  let g = document.getElementById('and-gate');
+  if (!andNeed() || AND_OK) { if (g) { g.remove(); document.documentElement.classList.remove('and-on'); } return; }
+  const chromeUrl = `intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end`;
+  const inst = (() => { try { return localStorage.getItem('lz_and_inst') === '1'; } catch (e) { return false; } })();
+  const body = INAPP
+    ? `<a class="btn acc full and-big" href="${chromeUrl}">🌐 Chrome’da ochish</a><p class="and-sub">Telegram/Instagram ichidan o‘rnatib bo‘lmaydi. Chrome’da ochilgach, shu yerda <b>O‘rnatish</b> tugmasi chiqadi.</p><button class="btn ghost full" data-act="inst-copy">📋 Havolani nusxalash</button>`
+    : DEFER
+      ? `<button class="btn acc full and-big" data-act="and-go">📲 O‘rnatish</button><p class="and-sub">Bir bosishda o‘rnatiladi — 1 MB dan ham kichik</p>`
+      : inst
+        ? `<div class="and-ok">✅ Lahzam o‘rnatilgan!</div><p class="and-sub">Bosh ekraningizdagi <b>Lahzam</b> belgisini bosib oching.</p><a class="btn acc full and-big" href="/" target="_blank" rel="noopener">📱 Ilovani ochish</a>`
+        : `<div class="and-wait"><i></i> Tayyorlanmoqda…</div>${installSteps()}<p class="and-sub">Bosh ekraningizda <b>Lahzam</b> belgisi bo‘lsa — o‘shani oching.</p><button class="btn ghost full and-skip" data-act="and-skip">Hozircha brauzerda davom etish</button>`;
+  const html = `<div class="and-card"><span class="and-logo">${I.logo('#FF5A1F', '#121212', 64)}</span><h1>Lahzam’ni o‘rnating</h1><p class="and-lead">Lahzam — telefon ilovasi. O‘rnating: tez ochiladi, xabarlar telefonga keladi 🔔</p>${body}</div>`;
+  if (!g) { g = document.createElement('div'); g.id = 'and-gate'; g.setAttribute('role', 'dialog'); g.setAttribute('aria-modal', 'true'); document.body.appendChild(g); }
+  if (g._h !== html) { g._h = html; g.innerHTML = html; }
+  document.documentElement.classList.add('and-on');
+}
 function instFab() {
+  andGate();
   let b = document.getElementById('inst-fab');
-  if (!DEFER || standalone() || FAB_OFF || route()[0] === 'auth') { if (b) b.remove(); return; }
+  if (andNeed() || !DEFER || standalone() || FAB_OFF || route()[0] === 'auth') { if (b) b.remove(); return; }
   if (b) return;
   b = document.createElement('div'); b.id = 'inst-fab';
   b.innerHTML = `<button class="inst-fab-go" data-act="inst-go">📲 Lahzam’ni o‘rnatish</button><button class="inst-fab-x" data-act="inst-fab-x" aria-label="Yopish">✕</button>`;
@@ -3503,7 +3525,7 @@ async function doInstall() {
   if (!DEFER) { showInstall(true); return; }
   const d = DEFER; DEFER = null; instFab(); d.prompt();
   const ch = await d.userChoice.catch(() => ({}));
-  if (ch.outcome === 'accepted') { instDone(); closeSheet(); toast('Lahzam o‘rnatilmoqda 📲'); }
+  if (ch.outcome === 'accepted') { instDone(); try { localStorage.setItem('lz_and_inst', '1'); } catch (e) {} closeSheet(); toast('Lahzam o‘rnatilmoqda 📲'); }
   else { instLater(); closeSheet(); toast('1 daqiqadan keyin yana eslatamiz 📲'); }
 }
 const instKey = 'lahzam_inst_never', INST_LATER = 'lahzam_inst_later';
@@ -3526,6 +3548,7 @@ function installSteps() {
   return `<ol class="inst-steps">${stp(1, 'Manzil qatorining o‘ng tomonidagi <b>⊕ O‘rnatish</b> belgisini bosing')}${stp(2, 'Ko‘rinmasa: <b>⋮</b> menyu → <b>“Lahzam’ni o‘rnatish”</b> (Edge’da: Ilovalar → O‘rnatish)')}${stp(3, '<b>“O‘rnatish”</b> ni bosing')}</ol>`;
 }
 function showInstall(force) {
+  if (andNeed() && !AND_OK) { andGate(); return; } // Android: alohida katta ekran
   if (standalone()) { if (force) toast('Lahzam allaqachon o‘rnatilgan ✅'); return; }
   if (!force && (instSeen() || $('#modal-root').innerHTML)) return;
   const hero = `<div class="inst-hero">${I.logo('#FF5A1F', '#121212', 56)}<div><b>Lahzam’ni o‘rnating</b><span>Telegram kabi alohida ilova: tez ochiladi, xabarlar telefonga keladi 🔔</span></div></div>`;

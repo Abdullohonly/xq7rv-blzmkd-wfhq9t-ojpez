@@ -1276,3 +1276,27 @@ html.snowy:not([data-theme=dark]) .side-brand b::after{background-image:url("dat
 #snow-hint{background:#fff;color:#121212}
 html[data-theme=dark] #snow-hint{background:#1c1c1e;color:#fff}
 #snow-hint .btn:not(.acc){background:rgba(127,127,127,.16);color:inherit}
+/* 🤖 Android: sayt o'rniga katta "O'rnatish" ekrani */
+html.and-on body{overflow:hidden}
+#and-gate{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;padding:24px 20px calc(24px + env(safe-area-inset-bottom));
+  background:radial-gradient(120% 80% at 50% 0%,#ff8a4c 0%,#ff5a1f 45%,#d8410f 100%);color:#fff;overflow:auto}
+#and-gate .and-card{width:100%;max-width:400px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px}
+#and-gate .and-card>svg{filter:drop-shadow(0 10px 24px rgba(0,0,0,.25));border-radius:22px}
+#and-gate h1{margin:6px 0 0;font-size:30px;line-height:1.1;font-weight:900;letter-spacing:-.02em}
+#and-gate .and-lead{margin:0;font-size:16px;opacity:.95;line-height:1.4}
+#and-gate .and-big{display:flex;align-items:center;justify-content:center;min-height:64px;font-size:21px;font-weight:800;border-radius:20px;background:#fff!important;color:#e14a12!important;box-shadow:0 12px 30px rgba(80,20,0,.3);text-decoration:none;margin-top:8px;animation:andpulse 2s ease-in-out infinite}
+@keyframes andpulse{50%{transform:scale(1.03)}}
+#and-gate .and-sub{margin:0;font-size:14px;opacity:.9;line-height:1.45}
+#and-gate .btn.ghost{background:rgba(255,255,255,.16)!important;color:#fff!important;border:0}
+#and-gate .and-skip{background:none!important;opacity:.7;font-size:13px;min-height:0;padding:8px;text-decoration:underline}
+#and-gate .inst-steps{text-align:left;width:100%;background:rgba(255,255,255,.14);border-radius:18px;padding:14px 14px 14px 16px;margin:0;list-style:none;display:flex;flex-direction:column;gap:10px;color:#fff}
+#and-gate .inst-steps li{display:flex;gap:10px;align-items:flex-start;font-size:15px}
+#and-gate .inst-n{flex:none;width:24px;height:24px;border-radius:50%;background:#fff;color:#e14a12;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:13px}
+#and-gate .and-ok{font-size:22px;font-weight:800}
+#and-gate .and-wait{display:flex;align-items:center;gap:8px;font-size:14px;opacity:.85}
+#and-gate .and-wait i{width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;animation:andspin .8s linear infinite}
+@keyframes andspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#and-gate .and-big{animation:none}}
+#and-gate .and-logo{display:flex;width:96px;height:96px;border-radius:26px;background:#fff;align-items:center;justify-content:center;box-shadow:0 14px 34px rgba(80,20,0,.3)}
+#and-gate .inst-steps li{background:none!important;color:#fff!important;padding:0!important;box-shadow:none!important}
+#and-gate .btn.and-skip{background:none!important;box-shadow:none}
