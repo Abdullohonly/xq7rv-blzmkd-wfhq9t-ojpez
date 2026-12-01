@@ -77,3 +77,51 @@ export async function r2Usage() {
   }
   return { bytes, count, more, limitBytes: 10 * 1024 ** 3 };
 }
+
+// ---------------- 🎬 Reels: videoni brauzer to'g'ridan-to'g'ri R2'ga yuklaydi (Vercel orqali o'tmaydi) ----------------
+const host0 = () => `${E().R2_ACCOUNT_ID.trim()}.r2.cloudflarestorage.com`;
+const amz = () => new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+// Imzolangan PUT havola: hajm (content-length) va turi (content-type) imzoga kiradi — boshqa fayl yuklab bo'lmaydi
+export function r2PresignPut(key, type, size, expires = 900) {
+  if (!r2Ready()) return null;
+  const host = host0(), path = `/${E().R2_BUCKET.trim()}/${key}`, amzDate = amz(), date = amzDate.slice(0, 8);
+  const scope = `${date}/auto/s3/aws4_request`, ak = E().R2_ACCESS_KEY_ID.trim();
+  const q = { 'X-Amz-Algorithm': 'AWS4-HMAC-SHA256', 'X-Amz-Credential': `${ak}/${scope}`, 'X-Amz-Date': amzDate, 'X-Amz-Expires': String(expires), 'X-Amz-SignedHeaders': 'content-length;content-type;host' };
+  const query = Object.keys(q).sort().map(k => `${enc(k)}=${enc(q[k])}`).join('&');
+  const canon = ['PUT', path.split('/').map(enc).join('/'), query, `content-length:${size}\ncontent-type:${type}\nhost:${host}\n`, 'content-length;content-type;host', 'UNSIGNED-PAYLOAD'].join('\n');
+  const toSign = ['AWS4-HMAC-SHA256', amzDate, scope, sha256(canon)].join('\n');
+  const kSign = hmac(hmac(hmac(hmac('AWS4' + E().R2_SECRET_ACCESS_KEY.trim(), date), 'auto'), 's3'), 'aws4_request');
+  const sig = createHmac('sha256', kSign).update(toSign).digest('hex');
+  return `https://${host}${path}?${query}&X-Amz-Signature=${sig}`;
+}
+export const r2PublicUrl = key => `${E().R2_PUBLIC_URL.trim().replace(/\/+$/, '')}/${key}`;
+// Fayl bormi va hajmi qancha (yuklash tugaganini tekshirish uchun)
+export async function r2Head(key) {
+  if (!r2Ready()) return null;
+  const host = host0(), path = `/${E().R2_BUCKET.trim()}/${key}`;
+  const { headers } = sigV4({ method: 'HEAD', host, path, payloadHash: sha256(''), amzDate: amz(), region: 'auto', service: 's3', headers: {}, accessKey: E().R2_ACCESS_KEY_ID.trim(), secret: E().R2_SECRET_ACCESS_KEY.trim() });
+  delete headers.host;
+  const r = await fetch(`https://${host}${path}`, { method: 'HEAD', headers, signal: AbortSignal.timeout(6000) });
+  if (!r.ok) return null;
+  return { size: Number(r.headers.get('content-length') || 0), type: r.headers.get('content-type') || '' };
+}
+export async function r2DeleteKey(key) {
+  if (!r2Ready() || !/^r[pv]?\/\d+\/\d{4}-\d{2}\/[0-9a-f]{32}\.(mp4|webm|jpg)$/.test(key || '')) return;
+  const host = host0(), path = `/${E().R2_BUCKET.trim()}/${key}`;
+  const { headers } = sigV4({ method: 'DELETE', host, path, payloadHash: sha256(''), amzDate: amz(), region: 'auto', service: 's3', headers: {}, accessKey: E().R2_ACCESS_KEY_ID.trim(), secret: E().R2_SECRET_ACCESS_KEY.trim() });
+  delete headers.host;
+  await fetch(`https://${host}${path}`, { method: 'DELETE', headers, redirect: 'error', signal: AbortSignal.timeout(8000) }).catch(() => {});
+}
+// Bucket CORS: ilova domenidan PUT (yuklash) va GET (qurilmaga saqlash) ruxsat. Kalitda ruxsat bo'lmasa xato qaytaradi
+export async function r2EnsureCors() {
+  if (!r2Ready()) return 'R2 sozlanmagan';
+  const origins = ['https://app.lahzam.uz', 'https://lahzam.uz', 'https://www.lahzam.uz'];
+  const xml = `<?xml version="1.0" encoding="UTF-8"?><CORSConfiguration><CORSRule>${origins.map(o => `<AllowedOrigin>${o}</AllowedOrigin>`).join('')}<AllowedMethod>GET</AllowedMethod><AllowedMethod>HEAD</AllowedMethod><AllowedMethod>PUT</AllowedMethod><AllowedHeader>*</AllowedHeader><ExposeHeader>ETag</ExposeHeader><ExposeHeader>Content-Length</ExposeHeader><MaxAgeSeconds>86400</MaxAgeSeconds></CORSRule></CORSConfiguration>`;
+  const body = Buffer.from(xml), md5 = createHash('md5').update(body).digest('base64');
+  const host = host0(), path = `/${E().R2_BUCKET.trim()}`;
+  const { headers } = sigV4({ method: 'PUT', host, path, query: 'cors=', payloadHash: sha256(body), amzDate: amz(), region: 'auto', service: 's3', headers: { 'content-md5': md5, 'content-type': 'application/xml' }, accessKey: E().R2_ACCESS_KEY_ID.trim(), secret: E().R2_SECRET_ACCESS_KEY.trim() });
+  delete headers.host;
+  const r = await fetch(`https://${host}${path}?cors`, { method: 'PUT', headers, body, signal: AbortSignal.timeout(8000) }).catch(e => ({ ok: false, status: 0, text: async () => String(e && e.message) }));
+  if (r.ok) return null;
+  const t = await r.text(); return `CORS ${r.status} ${(/<Code>([^<]+)<\/Code>/.exec(t) || [])[1] || t.slice(0, 80)}`;
+}

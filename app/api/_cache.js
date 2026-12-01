@@ -26,7 +26,7 @@ export async function cdel(k) { const c = rc(); if (!c) return; try { await with
 const rnd = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 // 🔁 Biror narsa yozilsa (post, xabar, like, javob…) umumiy versiya yangilanadi → hamma telefon keyingi sync'da yangisini oladi
 let BLOG = false;
-export async function bump() { const ok = await cset('gv', rnd(), 7 * 86400); if (ok && !BLOG) { BLOG = true; console.log('lzbump ok'); } }
+export async function bump() { let ok = await cset('gv', rnd(), 7 * 86400); for (let i = 0; !ok && i < 2 && rc(); i++) { const c = rc(); try { if (await withTimeout(c.set(NS + 'gv', JSON.stringify(rnd()), { ttl: 7 * 86400, name: 'lahzam-gv' }).then(() => 1), 1500)) ok = true; } catch (e) {}  } /* 💬 yozuv versiyasi yangilanmasa, telefonlar yangi xabarni ko'rmay qolardi */ if (ok && !BLOG) { BLOG = true; console.log('lzbump ok'); } }
 // Joriy versiya; kesh bo'sh bo'lsa yangisini yozadi. Kesh ishlamasa null (unda tezkor yo'l o'chiq)
 export async function gver() {
   if (!rc()) return null;

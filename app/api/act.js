@@ -3,6 +3,7 @@ import { TERMS_VER, OWNER_EMAIL, isStar, clearSession, sql, currentUser, isOwner
 import { r2PutDataUrl, r2DeleteUrl } from './_r2.js';
 import { pushTo, pushHostOk } from './_push.js';
 import { clean } from './_clean.js';
+import { REEL_ACTS, reelAct } from './_reels.js';
 // POST /api/act — ilovadagi har bir amal: post, javob, layk, kuzatish, guruh, xabar, reaksiya, so'rovnoma...
 // Har bir amalda: kim qilayotgani (sessiya), ruxsati (a'zo/admin/egasi) va chegaralar serverda tekshiriladi.
 const REACTS = ['❤️', '👎', '⭐', '🫶', '😂', '😮', '😢', '🤲'].concat(['👍', '🔥', '🥰', '👏', '😁', '🤔', '🤯', '😱', '🤩', '🥳', '😍', '😎', '🙏', '💯', '⚡', '🎉', '💔', '😡', '🤝', '✅', '👀', '🙈', '😴', '🤗', '😇', '😅', '🫡', '💪', '🌙', '🕌', '📿', '🌹']); // app.js REACTS + REACTS_MORE bilan bir xil
@@ -77,6 +78,7 @@ export default async function handler(req, res) {
       await db`update users set terms_ver = ${TERMS_VER}, terms_at = now() where id = ${uid}`;
       return send(res, 200, { ok: true });
     }
+    if (REEL_ACTS.includes(t)) { const out = await reelAct(t, { db, me, uid, b, res, admin, notify }); if (out !== null) return out; }
     // 🐘 faqat o'qiydigan yoki faqat o'zingizga tegishli amallar umumiy versiyani yangilamaydi (boshqalarning telefoni behuda to'liq sync qilmasin)
     if (['xoget', 'msearch', 'lboard', 'gifts', 'mctx', 'typing', 'pushsub', 'pushoff', 'views'].includes(t)) res._noBump = true;
     switch (t) {
@@ -349,7 +351,7 @@ export default async function handler(req, res) {
         // chat xabarlari bildirishnomalar ro'yxatiga tushmaydi, lekin telefonga push keladi
         const others = await db`select user_id, muted from chat_members where chat_id = ${cid} and status = 'member' and user_id <> ${uid}`;
         if (others.length) {
-          const st = /^\[s:[a-z0-9]+\]$/.test(body), pp = /^\[post:\d+\]\n?/.exec(body), prev = pp ? '📝 Post: ' + body.slice(pp[0].length) : poll ? '📊 ' + poll.q : img ? '📷 Rasm' + (body ? ': ' + body : '') : xo ? '❌⭕ X/O o‘yini' : game ? '🎮 O‘yin' : st ? '🎨 Stiker' : body;
+          const st = /^\[s:[a-z0-9]+\]$/.test(body), pp = /^\[post:\d+\]\n?/.exec(body), rl = /^\[reel:\d+\]/.test(body), prev = rl ? '🎬 Reel' : pp ? '📝 Post: ' + body.slice(pp[0].length) : poll ? '📊 ' + poll.q : img ? '📷 Rasm' + (body ? ': ' + body : '') : xo ? '❌⭕ X/O o‘yini' : game ? '🎮 O‘yin' : st ? '🎨 Stiker' : body;
           const grp = c.kind === 'group', who = me.name || '@' + me.username;
           // shaxsiy chat: hammaga push; guruh: faqat @belgilangan odamlarga
           let to = others.filter(o => !o.muted).map(o => Number(o.user_id));
