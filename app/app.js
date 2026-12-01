@@ -3761,7 +3761,7 @@ let UPD_V = '';
 let UPD_T = null, UPD_AT = 0, UPD_W = 0;
 function updGo() { clearInterval(UPD_T); UPD_T = null; const pr = document.getElementById('upd-pr'); if (pr) pr.remove(); buildReload = false; updScreen(); }
 // 🎮 O'yin ochiq bo'lsa (Flappy, Tetris, 2048, Mina) yangilanish kutib turadi — o'yinni yopganingizdan keyin o'zi yangilanadi
-const playing = () => !!document.querySelector('.game-wrap');
+const playing = () => !!document.querySelector('.game-wrap') || route()[0] === 'reels'; // 🎬 Reels ko'rilayotganda ham kutadi
 function updAuto(sec) {
   clearInterval(UPD_T); UPD_AT = Date.now() + sec * 1000;
   UPD_T = setInterval(() => {
