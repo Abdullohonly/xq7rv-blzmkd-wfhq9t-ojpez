@@ -1,6 +1,6 @@
 /* Lahzam service worker: avval internetdan oladi (har doim yangi versiya), internet yo'q bo'lsa keshdan */
-const CACHE = 'lahzam-1.54.2';
-const SHELL = ['/', '/index.html', '/app.js?v=179', '/boot.js?v=179', '/flappy.js?v=179', '/tetris.js?v=179', '/game2048.js?v=179', '/mines.js?v=179', '/xo.js?v=179', '/stickers.js?v=179', '/docs.js?v=179', '/icon-192.png', '/styles.css?v=179', '/icon.svg'];
+const CACHE = 'lahzam-1.54.3';
+const SHELL = ['/', '/index.html', '/app.js?v=180', '/boot.js?v=180', '/flappy.js?v=180', '/tetris.js?v=180', '/game2048.js?v=180', '/mines.js?v=180', '/xo.js?v=180', '/stickers.js?v=180', '/docs.js?v=180', '/icon-192.png', '/styles.css?v=180', '/icon.svg'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting())); });
 // 🖼 Rasmlar uchun alohida kesh: versiya yangilanganda o'chmaydi. Post rasmlari (R2) va profil rasmlari bir marta yuklanadi,
 // keyin telefondan darhol ochiladi. Eng ko'pi 600 ta rasm saqlanadi, eskilari o'zi o'chadi.

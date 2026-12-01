@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.54.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.54.3'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -2172,7 +2172,10 @@ function searchHome(u) {
   const tags = {}; DB.posts.filter(p => alive(p) && now() - p.t < 7 * DAY).forEach(p => (String(p.text || '').match(/#[\p{L}0-9_]{2,30}/gu) || []).forEach(t => { const k = t.slice(1).toLowerCase(); tags[k] = (tags[k] || 0) + 1; }));
   const tt = Object.entries(tags).sort((a, b) => b[1] - a[1]).slice(0, 8);
   const row = (x, i, medal) => `<div class="li"><a href="/@${esc(x.u)}" data-link class="row" style="flex:1;text-decoration:none;min-width:0">${medal ? `<span class="srank">${['🥇', '🥈', '🥉'][i] || i + 1}</span>` : ''}${avatar(x, 44)}<span style="min-width:0"><b>${NM(x)}</b>${founderPill(x)}<span class="muted" style="display:block">@${esc(x.u)} · ${cnt(x)} kuzatuvchi</span></span></a>${x.id !== u.id ? `<button class="btn ${isFollowing(u.id, x.id) ? 'ghost' : 'ink'}" style="height:38px;font-size:13px;border-radius:999px" data-act="follow" data-id="${x.id}">${isFollowing(u.id, x.id) ? 'Kuzatilmoqda' : 'Kuzatish'}</button>` : ''}</div>`;
-  return `${top.length ? `<h3 class="s-h">🏆 Eng taniqli</h3>${top.map((x, i) => row(x, i, true)).join('')}` : ''}
+  // 🟢 Hozir onlayn: oxirgi ~5 daqiqada ilovada bo'lganlar (onlayn holatini yashirganlar ko'rinmaydi)
+  const onl = real.filter(x => x.id !== u.id && (x.on || (x.ls && now() - x.ls < 5 * 60e3))).sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0) || (b.ls || 0) - (a.ls || 0)).slice(0, 30);
+  const onRow = onl.length ? `<h3 class="s-h">🟢 Hozir onlayn <span class="muted" style="font-weight:600">${onl.length}</span></h3><div class="on-row">${onl.map(x => `<a href="/@${esc(x.u)}" data-link class="on-it" title="${esc(x.name)} — ${x.on ? 'onlayn' : ago(x.ls) + ' oldin'}"><span class="on-av${x.on ? ' live' : ''}">${avatar(x, 54)}</span><span class="on-nm">${esc(x.name.split(' ')[0])}</span></a>`).join('')}</div>` : '';
+  return `${onRow}${top.length ? `<h3 class="s-h">🏆 Eng taniqli</h3>${top.map((x, i) => row(x, i, true)).join('')}` : ''}
     ${tt.length ? `<h3 class="s-h">🔥 Trenddagi teglar</h3><div class="s-tags">${tt.map(([t, n]) => `<a href="/t/${encodeURIComponent(t)}" data-link class="pchip">#${esc(t)} <span class="muted">${n}</span></a>`).join('')}</div>` : ''}
     ${fresh.length ? `<h3 class="s-h">🆕 Yangi a’zolar</h3>${fresh.map(x => row(x, 0, false)).join('')}` : ''}
     <p class="muted" style="padding:10px 0;text-align:center;font-size:13px">Ism yoki @username yozing, yoki 🎲 Random tugmasini bosing</p>`;
@@ -2451,7 +2454,7 @@ function snowSprite(f, dark, dpr) {
 let SN_LAST = 0, SN_DRAW = 0, SN_TOUCH = 0, SN_BOX = 0;
 function snowBox() {
   const H = innerHeight; let t = 0, b = H;
-  document.querySelectorAll('.top,.chat-top,.phead').forEach(el => { const r = el.getBoundingClientRect(); if (r.height && r.top <= 2 && r.bottom > t && r.bottom < H / 2) t = r.bottom; });
+  document.querySelectorAll('.top,.chat-top').forEach(el => { /* faqat yopishqoq panellar; profil muqovasi hisobga olinmaydi */ const r = el.getBoundingClientRect(); if (r.height && r.top <= 2 && r.bottom > t && r.bottom < H / 2) t = r.bottom; });
   document.querySelectorAll('.dock,.chat-in').forEach(el => { const r = el.getBoundingClientRect(); if (r.height && r.bottom >= H - 4 && r.top < b && r.top > H / 2) b = r.top; });
   return { t: Math.round(t), b: Math.round(b) };
 }
@@ -2472,9 +2475,11 @@ function snowFrame(now) {
   for (let i = 0; i < SN.F.length; i++) {
     const f = SN.F[i]; if (inChat && i % 5 > 2) continue; // chatda qor kamroq (60%)
     f.y += f.v * dt; f.a += f.w * dt; f.rot += f.rv * dt; const x = f.x + Math.sin(f.a) * f.sw;
-    if (f.y > H + 12) { f.y = -12; f.x = Math.random() * W; }
+    // parchalar EKRAN koordinatasida yashaydi: kanvas chegarasi o'zgarsa ham (panel yashirinsa/chat ochilsa) ular sakramaydi
+    if (f.y > (SN.b || innerHeight) + 12) { f.y = (SN.t || 0) - 12; f.x = Math.random() * W; }
+    const yy = f.y - (SN.t || 0); if (yy < -14 || yy > H + 14) continue;
     const sp = snowSprite(f, dark, dpr), hs = sp.width / dpr / 2;
-    g.save(); g.translate(x, f.y); g.rotate(f.rot); g.drawImage(sp, -hs, -hs, hs * 2, hs * 2); g.restore();
+    g.save(); g.translate(x, yy); g.rotate(f.rot); g.drawImage(sp, -hs, -hs, hs * 2, hs * 2); g.restore();
   }
   SN.raf = requestAnimationFrame(snowFrame);
 }
