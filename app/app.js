@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.53.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.54.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -642,6 +642,7 @@ const sideBox = () => document.querySelector('.side');
 function sideInd(box) {
   let ind = box.querySelector(':scope > .nav-ind');
   if (!ind) { ind = document.createElement('span'); ind.className = 'nav-ind'; ind.setAttribute('aria-hidden', 'true'); box.prepend(ind); }
+  if (!box.querySelector(':scope > .ind-snow')) { const sn = document.createElement('span'); sn.className = 'ind-snow'; sn.setAttribute('aria-hidden', 'true'); box.prepend(sn); } // ❄️ pufak ustidagi qor (u bilan birga suzadi)
   box.classList.add('has-ind'); return ind;
 }
 function sidePaint() {
@@ -649,6 +650,7 @@ function sidePaint() {
   const st = Math.min(.22, Math.abs(SL.vy) / 2600);
   ind.style.width = SL.w + 'px'; ind.style.height = SL.h + 'px';
   ind.style.transform = `translate(${SL.x}px,${SL.y}px) scale(${1 - st * .25},${1 + st})`;
+  const sn = box.querySelector(':scope > .ind-snow'); if (sn) { sn.style.width = (SL.w - 28) + 'px'; sn.style.transform = `translate(${SL.x + 14}px,${SL.y - SL.h * st * .5 - 4}px)`; }
   sideGLFrame(box);
 }
 function sideTo(t, instant) {
@@ -2545,6 +2547,19 @@ function logoSnow() {
   });
 }
 addEventListener('resize', () => setTimeout(logoSnow, 50));
+// 🖱 Kompyuterda sichqoncha ortidan mayda qor uchqunlari (qish rejimida, juda yengil: 45 ms da ko'pi bilan bittasi, bir vaqtda 18 tadan oshmaydi)
+(() => {
+  if (!IS_DESK) return; let last = 0, live = 0;
+  addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse' || !document.documentElement.classList.contains('snowy') || live > 18) return;
+    const t = performance.now(); if (t - last < 45) return; last = t;
+    if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    const f = document.createElement('span'); f.className = 'csnow'; f.setAttribute('aria-hidden', 'true');
+    f.style.cssText = `left:${e.clientX + (Math.random() * 10 - 5)}px;top:${e.clientY + 6}px;--dx:${(Math.random() * 24 - 12).toFixed(1)}px;font-size:${(6 + Math.random() * 6).toFixed(1)}px`;
+    f.textContent = Math.random() < .5 ? '❄' : '•'; live++;
+    document.body.appendChild(f); setTimeout(() => { f.remove(); live--; }, 1200);
+  }, { passive: true });
+})();
 function snowHint() {
   if (document.getElementById('snow-hint') || !snowOn()) return;
   const d = document.createElement('div'); d.id = 'snow-hint'; d.setAttribute('role', 'status');
