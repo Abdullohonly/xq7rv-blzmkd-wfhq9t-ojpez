@@ -3773,6 +3773,14 @@ function updAuto(sec) {
   }, 500);
 }
 function updPrompt(v) {
+  // 🤫 Yangi versiya: hech qanday oyna chiqmaydi. Ilova fonga o'tganda (boshqa ilovaga o'tsangiz, ekran o'chsa)
+  // jimgina yangilanadi — keyingi ochganingizda hammasi bitta yangilanishda tayyor bo'ladi. Yozayotgan/o'ynayotgan bo'lsangiz kutadi.
+  if (v) UPD_V = v;
+  if (UPD_W) return; UPD_W = 1;
+  const tryNow = () => { if (!document.hidden || busy() || !!document.querySelector('.game-wrap')) return; try { sessionStorage.setItem('lahzam_upd', 'q'); } catch (e) {} location.reload(); };
+  document.addEventListener('visibilitychange', tryNow);
+}
+function updPromptOld(v) {
   if (v) UPD_V = v;
   if (playing()) { clearTimeout(UPD_W); UPD_W = setTimeout(() => updPrompt(''), 3000); return; } // o'yin paytida oyna ham chiqmaydi
   if (document.getElementById('upd-pr') || UPD_T) return;
