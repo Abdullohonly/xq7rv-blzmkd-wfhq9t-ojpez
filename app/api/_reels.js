@@ -23,6 +23,8 @@ const row = (r, uid) => ({ id: Number(r.id), uid: Number(r.user_id), un: r.usern
 const rnd = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 async function fver() { const v = await cget('rfv'); if (typeof v === 'string') return v; const n = rnd(); await cset('rfv', n, 30 * 86400); return n; }
 const fbump = () => cset('rfv', rnd(), 30 * 86400);
+// 🗑 o'chirilgan/yashirilgan reellar ro'yxati (keshda, bazasiz): telefonlar o'zida saqlab qo'yganini ham darhol olib tashlaydi
+async function gone(id, add = true) { const g = (await cget('rgone')) || []; const n = g.filter(x => x !== id); if (add) n.push(id); await cset('rgone', n.slice(-500), 30 * 86400); }
 export async function reelAct(t, { db, me, uid, b, res, admin, notify }) {
   res._noBump = true; // reels sync'ga kirmaydi: boshqalarning telefoni behuda to'liq sync qilmasin
   switch (t) {
@@ -68,7 +70,8 @@ export async function reelAct(t, { db, me, uid, b, res, admin, notify }) {
         list = rows.map(r => row(r, 0));
         if (!own) await cset(key, list, 120);
       }
-      return send(res, 200, { ok: true, list: list.map(x => (x.uid === uid ? { ...x, mine: true } : x)) });
+      const gn = await cget('rgone');
+      return send(res, 200, { ok: true, list: list.map(x => (x.uid === uid ? { ...x, mine: true } : x)), gone: Array.isArray(gn) && gn.length ? gn : undefined });
     }
     case 'rget': {
       const id = idOf(b.id); if (!id) return bad(res, 'reel');
@@ -125,7 +128,7 @@ export async function reelAct(t, { db, me, uid, b, res, admin, notify }) {
       const REASONS = { musiqa: 'Musiqa', '18': 'Behayo kontent', haqorat: 'Haqorat', spam: 'Spam', yolgon: 'Yolg‘on ma’lumot', boshqa: 'Boshqa' }, why = REASONS[b.reason] || 'Boshqa';
       const ins = await db`insert into reel_reports (reel_id, reporter_id, reason) select id, ${uid}, ${why} from reels where id = ${id} and user_id <> ${uid} on conflict do nothing returning reel_id`;
       if (ins.length) {
-        const hid = await db`update reels set is_hidden = true where id = ${id} and not is_hidden and (select count(*) from reel_reports where reel_id = ${id}) >= 3 returning id`; if (hid.length) await fbump();
+        const hid = await db`update reels set is_hidden = true where id = ${id} and not is_hidden and (select count(*) from reel_reports where reel_id = ${id}) >= 3 returning id`; if (hid.length) { await fbump(); await gone(id); }
         const [own] = await db`select id from users where lower(email) = ${OWNER_EMAIL} limit 1`;
         const [rr] = await db`select u.username, (select count(*)::int from reel_reports x where x.reel_id = r.id) as n from reels r join users u on u.id = r.user_id where r.id = ${id}`;
         if (own && rr) { res._noBump = false; await notify(db, Number(own.id), `🚩 Reel shikoyati (${why}): @${me.username} → @${rr.username} reeli${rr.n > 1 ? ` · jami ${rr.n} ta` : ''}`, `/r/${id}`, uid); }
@@ -136,13 +139,13 @@ export async function reelAct(t, { db, me, uid, b, res, admin, notify }) {
       if (!admin) return send(res, 403, { error: 'forbidden' });
       const id = idOf(b.id); if (!id) return bad(res, 'reel');
       const [r] = await db`update reels set is_hidden = ${b.hide !== false} where id = ${id} returning is_hidden`;
-      if (r && !r.is_hidden) await db`delete from reel_reports where reel_id = ${id}`; await fbump(); // tekshirildi — shikoyatlar tozalanadi
+      if (r && !r.is_hidden) await db`delete from reel_reports where reel_id = ${id}`; await fbump(); if (r) await gone(id, !!r.is_hidden); // tekshirildi — shikoyatlar tozalanadi
       return send(res, 200, { ok: true, hidden: !!(r && r.is_hidden) });
     }
     case 'rdel': {
       const id = idOf(b.id); if (!id) return bad(res, 'reel');
       const [r] = await db`delete from reels where id = ${id} and (user_id = ${uid} or ${admin}) returning url, poster, user_id`;
-      if (r) { await fbump(); await r2DeleteKey(keyOf(r.url)); if (r.poster) await r2DeleteUrl(r.poster).catch(() => {});
+      if (r) { await fbump(); await gone(id); await r2DeleteKey(keyOf(r.url)); if (r.poster) await r2DeleteUrl(r.poster).catch(() => {});
         if (admin && Number(r.user_id) !== uid) { res._noBump = false; await notify(db, Number(r.user_id), 'Moderator reelingizni o‘chirdi: Lahzam qoidalariga zid (musiqa yoki nomaqbul kontent).', '/qoidalar', uid); } }
       return send(res, 200, { ok: true });
     }
