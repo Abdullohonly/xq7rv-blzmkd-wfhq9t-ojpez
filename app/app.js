@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.52.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.52.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -286,9 +286,12 @@ const VIEWQ = new Set(); let viewT;
 function seen(p) { if (p.seen || !me()) return; p.seen = true; p.views = (p.views || 0) + 1; VIEWQ.add(p.id); clearTimeout(viewT); viewT = setTimeout(() => { const ids = [...VIEWQ]; VIEWQ.clear(); api('act', { method: 'POST', body: { t: 'views', posts: ids } }); }, 1500); }
 function markRead(c) {
   const u = me(); if (!u || !c || !c.members.includes(u.id)) return;
-  const last = c.msgs.length ? c.msgs[c.msgs.length - 1].t : 0;
-  c.read[u.id] = now();
-  if (last > (SYNC.readSent[c.id] || 0)) { SYNC.readSent[c.id] = last; api('act', { method: 'POST', body: { t: 'read', chat: c.id } }); }
+  // ✓ Telefon soati serverdan oldinda/orqada bo'lsa ham to'g'ri ishlashi uchun vaqt emas, oxirgi (haqiqiy) xabar ID'si solishtiriladi.
+  // (Avval: telefon soati oldinda bo'lsa "o'qildi" serverga yuborilmay qolardi va o'qilgan xabarlar yana "1" bo'lib chiqardi)
+  const real = c.msgs.filter(m => !m.tmp && !String(m.id).startsWith('tmp')), lastM = real[real.length - 1], last = lastM ? lastM.t : 0;
+  c.read[u.id] = Math.max(now(), last);
+  const key = lastM ? String(lastM.id) : '';
+  if (key && SYNC.readSent[c.id] !== key) { SYNC.readSent[c.id] = key; api('act', { method: 'POST', body: { t: 'read', chat: c.id } }); }
 }
 const realUsers = () => DB.users.filter(u => !u.system).sort((a, b) => a.id - b.id);
 const isFounder = u => !u.system && realUsers().findIndex(x => x.id === u.id) < 50;
