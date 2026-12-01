@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.52.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.52.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -279,11 +279,18 @@ async function server(body, okMsg) {
   if (r.status === 503 && r.error === 'maint') setMaint(r.maint);
   if (!r.ok) { toast(r.message || (r.status === 0 ? 'Internetga ulanib bo‘lmadi' : 'Bajarilmadi, qayta urinib ko‘ring'), true); if (r.status === 401 && r.error === 'auth') { adoptSession(null); go('/kirish'); return r; } }
   else if (okMsg) toast(okMsg);
-  syncNow(); // ⚡ faqat o'zgargan bo'limlar (avval har amaldan keyin HAMMA narsa qayta yuklanardi — chat sakrardi, sekinlashardi)
+  viewFlush(); syncNow(); // ⚡ faqat o'zgargan bo'limlar (avval har amaldan keyin HAMMA narsa qayta yuklanardi — chat sakrardi, sekinlashardi)
   return r;
 }
 const VIEWQ = new Set(); let viewT;
-function seen(p) { if (p.seen || !me()) return; p.seen = true; p.views = (p.views || 0) + 1; VIEWQ.add(p.id); clearTimeout(viewT); viewT = setTimeout(() => { const ids = [...VIEWQ]; VIEWQ.clear(); api('act', { method: 'POST', body: { t: 'views', posts: ids } }); }, 1500); }
+// 🐘 Ko'rishlar darhol emas, to'plab yuboriladi: 10 daqiqada bir marta yoki boshqa amal bilan birga (baza baribir uyg'oq bo'lganda).
+// Avval lentani ochgan har bir odam 1,5 soniyada bazani uyg'otardi.
+function viewFlush(keep) { clearTimeout(viewT); viewT = 0; if (!VIEWQ.size) return; const ids = [...VIEWQ].slice(0, 100); ids.forEach(i => VIEWQ.delete(i)); api('act', { method: 'POST', body: { t: 'views', posts: ids } }); viewSave(); }
+// yopilganda yuborilmay qolganlar telefonda saqlanadi va keyingi safar yuboriladi (bazani uyg'otmaslik uchun)
+function viewSave() { try { VIEWQ.size ? localStorage.setItem('lz_viewq', JSON.stringify([...VIEWQ].slice(0, 300))) : localStorage.removeItem('lz_viewq'); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (document.hidden) viewSave(); });
+try { (JSON.parse(localStorage.getItem('lz_viewq')) || []).forEach(i => VIEWQ.add(i)); } catch (e) {}
+function seen(p) { if (p.seen || !me()) return; p.seen = true; p.views = (p.views || 0) + 1; VIEWQ.add(p.id); if (VIEWQ.size >= 80) return viewFlush(); if (!viewT) viewT = setTimeout(viewFlush, 600e3); }
 function markRead(c) {
   const u = me(); if (!u || !c || !c.members.includes(u.id)) return;
   // ✓ Telefon soati serverdan oldinda/orqada bo'lsa ham to'g'ri ishlashi uchun vaqt emas, oxirgi (haqiqiy) xabar ID'si solishtiriladi.

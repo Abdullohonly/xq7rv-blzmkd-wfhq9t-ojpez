@@ -75,7 +75,7 @@ export default async function handler(req, res) {
     // Kalit = umumiy versiya (har yozishda yangilanadi) + kun + lahza holati + admin. Rejalashtirilgan post/xabar vaqti kelsa ham to'liq yo'lga o'tadi.
     const q = req.query || {}, token = readCookie(req), gv = await gver();
     const lvD0 = lvDay(), lvT0 = lvAt(lvD0), n0 = Date.now(), lvS0 = n0 < lvT0 ? 0 : n0 < lvT0 + LV_WIN ? 1 : 2;
-    const gkey = adm => gv ? [gv, lvD0, lvS0, adm ? 1 : 0, Math.floor(n0 / 1800e3)].join('.') : undefined; // + 30 daqiqalik xavfsizlik oralig'i
+    const gkey = adm => gv ? [gv, lvD0, lvS0, adm ? 1 : 0, Math.floor(n0 / 3600e3)].join('.') : undefined; // + 1 soatlik xavfsizlik oralig'i (har yarim soatda bazani uyg'otmasin)
     if (gv && token && q.g && q.s) {
       const sc = await cget(skey(token));
       const tp = sc && sc.id ? unsign(token) : null; // imzo tekshiriladi (bazasiz, tez)
