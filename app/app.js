@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.54.3'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.54.4'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -156,7 +156,13 @@ async function sync(force) {
   Object.assign(DB, upd);
   if (isAdminSession() && ADM.checked && r.admin !== ADM.verified) ADM.verified = r.admin;
   if (r.on) presenceApply(r.on, true);
-  save(); softRender();
+  save(); softRender(); warmImgs();
+}
+// 🖼 Lentadagi birinchi rasmlarni bo'sh vaqtda oldindan yuklab qo'yamiz — "Ochiq maydon"ga o'tganda darhol chiqadi (brauzer keshiga tushadi)
+const WARM = new Set();
+function warmImgs() {
+  const go = () => { let n = 0; for (const p of (DB.posts || [])) { if (n >= 12) break; [p.img, p.img2].forEach(src => { if (src && !WARM.has(src) && n < 12) { WARM.add(src); n++; const im = new Image(); im.decoding = 'async'; im.src = src; } }); } };
+  (window.requestIdleCallback || (f => setTimeout(f, 1200)))(go);
 }
 // 🟢 Onlayn holat keshdan keladi: ilovani ochgan zahoti "onlayn", 2 daqiqa faolsiz — "oflayn", "oxirgi marta" daqiqasigacha aniq.
 // Faqat o'zgargan bo'lsa ekrandagi kerakli joylar yangilanadi.
