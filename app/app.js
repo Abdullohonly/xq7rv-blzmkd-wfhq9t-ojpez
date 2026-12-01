@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.55.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.55.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -4174,7 +4174,7 @@ function rlCompress(f, meta, onP) {
       await started; v.pause(); v.currentTime = 0; await new Promise(r => { v.onseeked = r; setTimeout(r, 1500); });
       const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
       const stream = cv.captureStream(30); if (dst && !v.muted) dst.stream.getAudioTracks().forEach(t => stream.addTrack(t));
-      const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 1_800_000, audioBitsPerSecond: 96_000 }), parts = [];
+      const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 1_500_000, audioBitsPerSecond: 96_000 }), parts = [];
       rec.ondataavailable = e => e.data && e.data.size && parts.push(e.data);
       const done = new Promise(r => rec.onstop = r);
       g.drawImage(v, 0, 0, W, H); rec.start(1000); await v.play();
@@ -4202,7 +4202,7 @@ async function rlUpload() {
   RLUP.busy = true; const btn = $('#rl-go'); if (btn) btn.disabled = true;
   try {
     let blob = f, w = meta.w, h = meta.h;
-    const okType = /^video\/(mp4|webm|quicktime)$/.test(f.type) || /\.(mp4|mov|m4v|webm)$/i.test(f.name || ''), big = f.size > 12 * 1048576 || Math.max(meta.w, meta.h) > 1300 || Math.min(meta.w, meta.h) > 760;
+    const okType = /^video\/(mp4|webm|quicktime)$/.test(f.type) || /\.(mp4|mov|m4v|webm)$/i.test(f.name || ''), big = f.size > 15 * 1048576 || Math.max(meta.w, meta.h) > 1930; // ⚡ 15 MB gacha va 1080p gacha bo'lsa siqilmaydi — darhol yuklanadi
     if (big || !okType) {
       rlProg(0, 'Video siqilmoqda… ilovadan chiqmang');
       try { const c = await rlCompress(f, meta, k => rlProg(k * .5, `Siqilmoqda… ${Math.round(k * 100)}%`)); blob = c.blob; w = c.w; h = c.h; }
