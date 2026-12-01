@@ -94,7 +94,7 @@ export async function reelAct(t, { db, me, uid, b, res, admin, notify }) {
     }
     case 'rview': { // ko'rishlar to'plab yuboriladi
       const ids = (Array.isArray(b.ids) ? b.ids : []).slice(0, 50).map(idOf).filter(Boolean);
-      if (ids.length) { const ins = await db`insert into reel_views (reel_id, user_id) select id, ${uid} from reels where id = any(${ids}::bigint[]) on conflict do nothing returning reel_id`;
+      if (ids.length) { const ins = await db`insert into reel_views (reel_id, user_id) select id, ${uid} from reels where id = any(${ids}::bigint[]) and user_id <> ${uid} on conflict do nothing returning reel_id`;
         if (ins.length) await db`update reels set views = views + 1 where id = any(${ins.map(x => Number(x.reel_id))}::bigint[])`; }
       return send(res, 200, { ok: true });
     }
