@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.52.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.53.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -877,7 +877,7 @@ const after = {};
 let ALT = null, DK_LP = 0;
 async function accSheet() {
   const u = me(); if (!u) return;
-  sheet(`<h2>Akkauntlar</h2><div class="card" style="padding:4px 16px"><div class="li">${avatar(u, 42)}<span style="flex:1;min-width:0"><b>${esc(u.name)}</b><span class="muted" style="display:block">@${esc(u.u)}</span></span><span class="acc-ok" aria-label="Hozirgi akkaunt">✓</span></div><div id="acc-alt"><p class="muted" style="margin:8px 0 12px">Yuklanmoqda…</p></div></div>`);
+  sheet(`<h2>Akkauntlar</h2><div class="card" style="padding:4px 16px"><div class="li">${avatar(u, 42)}<span style="flex:1;min-width:0"><b>${esc(u.name)}</b><span class="muted" style="display:block">@${esc(u.u)}</span></span><span class="acc-ok" aria-label="Hozirgi akkaunt">✓</span></div><div id="acc-alt"><p class="muted" style="margin:8px 0 12px"><span class="ld-sf" aria-hidden="true"></span>Yuklanmoqda…</p></div></div>`);
   const r = await api('auth/me'); if (r.ok) ALT = r.alt || null;
   const box = $('#acc-alt'); if (!box) return;
   box.innerHTML = ALT ? `<button class="li" style="width:100%;text-align:left" data-act="accswitch">${avatar({ ...ALT, u: ALT.username, _in: 1 }, 42)}<span style="flex:1;min-width:0"><b>${esc(ALT.name)}</b><span class="muted" style="display:block">@${esc(ALT.username)} · o‘tish</span></span>›</button>`
@@ -970,7 +970,7 @@ const medalsOf = id => LBG.map(([g, name]) => {
   return pick && { m: ['🥇', '🥈', '🥉'][pick.n - 1], g: name + (pick.k === 'week' ? ' · hafta' : pick.k === 'last' ? ' · o‘tgan hafta' : '') };
 }).filter(Boolean);
 function lbCard() {
-  const u = me(), R = GLB.rows; if (!R) return `<div class="card lb"><b class="lb-h">🏆 Reyting</b><p class="muted" style="margin:8px 0 0">Yuklanmoqda…</p></div>`;
+  const u = me(), R = GLB.rows; if (!R) return `<div class="card lb"><b class="lb-h">🏆 Reyting</b><p class="muted" style="margin:8px 0 0"><span class="ld-sf" aria-hidden="true"></span>Yuklanmoqda…</p></div>`;
   const top = R.filter(r => r.g === GLB.g && r.k === GLB.tab && r.n <= 3).sort((a, b) => a.n - b.n), mine = R.find(r => r.g === GLB.g && r.k === GLB.tab && r.u === u.id);
   const unit = GLB.g === 'xo' ? ' g‘alaba' : '';
   const order = [top[1], top[0], top[2]];
@@ -1193,7 +1193,7 @@ function giftCover(p) {
 let GORD = null;
 function giftOrderSheet() {
   const u = me(); if (!u) return; const c = loadGifts(u.id);
-  if (!c || !c.list || (c.loading && !c.list.length)) { sheet('<h2>🎁 Sovg‘alar joylashuvi</h2><p class="muted">Yuklanmoqda…</p>'); setTimeout(() => { if (document.querySelector('.go-wait')) giftOrderSheet(); }, 900); document.querySelector('.sheet h2') && document.querySelector('.sheet h2').classList.add('go-wait'); return; }
+  if (!c || !c.list || (c.loading && !c.list.length)) { sheet('<h2>🎁 Sovg‘alar joylashuvi</h2><p class="muted"><span class="ld-sf" aria-hidden="true"></span>Yuklanmoqda…</p>'); setTimeout(() => { if (document.querySelector('.go-wait')) giftOrderSheet(); }, 900); document.querySelector('.sheet h2') && document.querySelector('.sheet h2').classList.add('go-wait'); return; }
   if (!c.list.length) { sheet('<h2>🎁 Sovg‘alar joylashuvi</h2><p class="muted">Sizda hali sovg‘a yo‘q. <a href="/sovgalar" data-link>Sovg‘alar do‘koni ›</a></p>'); return; }
   GORD = c.list.map(x => x.id);
   sheet(`<h2>🎁 Sovg‘alar joylashuvi</h2><p class="muted" style="margin:-4px 0 12px;font-size:14px">Sovg‘ani <b>bosib turing</b> va boshqa joyga surib qo‘yib yuboring. Birinchi 6 tasi profil muqovasida, qolganlari bio ostida turadi.</p>
@@ -1257,7 +1257,7 @@ const UZ_MON = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avg
 function archPage() {
   const u = me(); if (!u) return notFound();
   if (!LVA || Date.now() - LVA.at > 120000) { if (!LVA || !LVA.loading) { LVA = Object.assign(LVA || { list: [] }, { loading: true }); api('act', { method: 'POST', body: { t: 'lvarch' } }).then(r => { LVA = { list: r.ok ? r.list : [], at: Date.now(), err: r.ok ? '' : (r.message || 'Yuklab bo‘lmadi') }; if (route()[0] === 'arch') render(); }); } }
-  if (!LVA.at) return `<div class="shell">${backBar('🗓 Lahza arxivi')}<div class="pad"><div class="card muted">Yuklanmoqda…</div></div></div>`;
+  if (!LVA.at) return `<div class="shell">${backBar('🗓 Lahza arxivi')}<div class="pad"><div class="card muted"><span class="ld-sf" aria-hidden="true"></span>Yuklanmoqda…</div></div></div>`;
   const by = Object.fromEntries(LVA.list.map(x => [x.d, x]));
   const days = LVA.list.map(x => x.d).sort(); let best = 0, run = 0, prev = null;
   days.forEach(d => { const t = Date.parse(d + 'T00:00:00Z'); run = prev != null && t - prev === DAY ? run + 1 : 1; best = Math.max(best, run); prev = t; });
@@ -1277,7 +1277,7 @@ function archPage() {
 let STATS = null;
 function statsPage() {
   const u = me(); if (!u || !u.star) return starPage();
-  if (!STATS) { api('act', { method: 'POST', body: { t: 'stats' } }).then(r => { STATS = r.ok ? r : { err: r.message || 'Yuklab bo‘lmadi' }; if (route()[0] === 'stats') render(); }); return `<div class="shell">${backBar('📊 Statistika')}<div class="pad"><div class="card muted">Yuklanmoqda…</div></div></div>`; }
+  if (!STATS) { api('act', { method: 'POST', body: { t: 'stats' } }).then(r => { STATS = r.ok ? r : { err: r.message || 'Yuklab bo‘lmadi' }; if (route()[0] === 'stats') render(); }); return `<div class="shell">${backBar('📊 Statistika')}<div class="pad"><div class="card muted"><span class="ld-sf" aria-hidden="true"></span>Yuklanmoqda…</div></div></div>`; }
   if (STATS.err) return `<div class="shell">${backBar('📊 Statistika')}<div class="pad"><div class="card">${esc(STATS.err)}</div></div></div>`;
   const days = [...Array(14)].map((_, i) => { const d = new Date(Date.now() - (13 - i) * DAY), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; });
   const chart = (rows, label) => { const m = Object.fromEntries(rows.map(r => [r.d, r.n])), vals = days.map(d => m[d] || 0), mx = Math.max(1, ...vals), sum = vals.reduce((a, b) => a + b, 0);
@@ -1980,7 +1980,7 @@ function msgList(c) {
     const have = new Set(c.msgs.map(m => m.id)), old = CH.srv.list.filter(m => !have.has(m.id));
     if (old.length) out += `<div class="day">Eski xabarlar</div><div class="card old-res">${old.map(m => `<button class="li" style="width:100%;text-align:left" data-act="oldmsg" data-c="${c.id}" data-m="${m.id}"><span style="flex:1;min-width:0"><b>${esc((user(m.uid) || { name: '—' }).name)}</b> <span class="muted">${uzDate(m.t)}</span><span style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(m.text)}</span></span>›</button>`).join('')}</div>`;
   }
-  return out || `<div class="sys">${CH.q ? (CH.q.length > 1 && !(CH.srv && CH.srv.q === CH.q) ? 'Qidirilmoqda…' : 'Hech narsa topilmadi') : 'Hali xabar yo‘q. Birinchi bo‘lib yozing 👋'}</div>`;
+  return out || `<div class="sys">${CH.q ? (CH.q.length > 1 && !(CH.srv && CH.srv.q === CH.q) ? 'Qidirilmoqda…' : 'Hech narsa topilmadi') : (snowOn() ? '<span class="empty-snow">Hali xabar yo‘q. Birinchi bo‘lib yozing ❄️</span>' : 'Hali xabar yo‘q. Birinchi bo‘lib yozing 👋')}</div>`;
 }
 // 🏁 Turnir paneli: qolgan vaqt va jonli reyting
 function tourBar(c) {
@@ -2101,8 +2101,8 @@ function profile(name) {
   return `<div class="shell">
     <div class="phead${me() && GOWN[p.id] && GOWN[p.id].list && GOWN[p.id].list.length ? ' has-g' : ''}" style="${p.star && p.cover ? coverCss(p.cover) : ''}">${giftCover(p)}<button class="ibtn" data-act="back" aria-label="Orqaga">${I.back}</button>
       ${own ? `<div class="row" style="gap:6px"><button class="ibtn" data-act="proflink" aria-label="Profil havolasi">🔗</button><button class="ibtn" data-act="qr" aria-label="QR kod"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></button><button class="ibtn" data-act="logoutask" aria-label="Akkauntdan chiqish"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l5-5-5-5M15 12H4"/></svg></button><a href="/sozlamalar" data-link class="ibtn" aria-label="Sozlamalar">${I.gear}</a></div>` : ''}</div>
-    <div class="pmain">${own ? `<span class="av-edit">${p.photo ? `<button class="av-open" data-act="avview" data-src="${esc(p.photo)}" data-n="${esc(p.name)}" aria-label="Profil rasmini ochish">${avatar(p, 112)}</button>` : `<button class="av-open" data-act="editprofile" aria-label="Profil rasmini qo‘yish">${avatar(p, 112)}</button>`}<button class="cam" data-act="editprofile" aria-label="Profil rasmini almashtirish">📷</button></span>`
-      : p.photo ? `<button class="av-open" data-act="avview" data-src="${esc(p.photo)}" data-n="${esc(p.name)}" aria-label="Profil rasmini ochish">${avatar(p, 112)}</button>` : avatar(p, 112)}
+    <div class="pmain"><span class="pav">${own ? `<span class="av-edit">${p.photo ? `<button class="av-open" data-act="avview" data-src="${esc(p.photo)}" data-n="${esc(p.name)}" aria-label="Profil rasmini ochish">${avatar(p, 112)}</button>` : `<button class="av-open" data-act="editprofile" aria-label="Profil rasmini qo‘yish">${avatar(p, 112)}</button>`}<button class="cam" data-act="editprofile" aria-label="Profil rasmini almashtirish">📷</button></span>`
+      : p.photo ? `<button class="av-open" data-act="avview" data-src="${esc(p.photo)}" data-n="${esc(p.name)}" aria-label="Profil rasmini ochish">${avatar(p, 112)}</button>` : avatar(p, 112)}</span>
       <div class="pname">${NM(p, true)}</div>
       <div class="row" style="justify-content:center;gap:8px;margin-top:2px"><span class="muted" style="font-size:14px">@${esc(p.u)}</span>${p.owner ? OWNER_PILL : isFounder(p) ? '<span class="founder" title="Lahzamning birinchi 50 a’zosidan biri">OG</span>' : ''}${p.star && !p.owner ? '<a href="/plus" data-link class="founder star-pill">✦ Lahzam+</a>' : ''}</div>
       ${medalsOf(p.id).length ? `<a href="/oyinlar" data-link class="medals">${medalsOf(p.id).map(x => `<span>${x.m} ${esc(x.g)}</span>`).join('')}</a>` : ''}
@@ -2291,7 +2291,7 @@ function updates() {
       <label><span class="sr">Matn</span><textarea class="inp" id="up-b" maxlength="2000" style="height:120px;padding:12px 16px" placeholder="Nima yangilandi? Har bir o‘zgarishni yangi qatordan yozing"></textarea></label>
       <button class="btn acc full">E‘lon qilish</button></form>`
     : isAdminSession() ? `<a href="/musoojon" data-link class="card" style="display:block;text-decoration:none;background:#121212;color:#fff"><b>Yangilik yozish uchun admin frazani kiriting 🔐</b><span style="display:block;color:#bbb;font-size:13px;margin-top:4px">Admin panelga o‘tish →</span></a>` : '';
-  const items = list === null ? `<div class="card muted">${UPD.failed ? 'Yuklab bo‘lmadi. Internetni tekshiring.' : 'Yuklanmoqda…'}</div>`
+  const items = list === null ? `<div class="card muted">${UPD.failed ? 'Yuklab bo‘lmadi. Internetni tekshiring.' : '<span class="ld-sf" aria-hidden="true"></span>Yuklanmoqda…'}</div>`
     : list.map(x => `<article class="card stack upd" style="gap:6px"><div class="row" style="justify-content:space-between"><span class="tag">${fmtD(x.createdAt)}</span>${isAdmin() ? `<button class="link-btn" style="font-size:13px;color:var(--danger)" data-act="delupdate" data-id="${x.id}">O‘chirish</button>` : ''}</div>
         <h2 style="font-family:var(--head);font-size:18px;margin:0">${esc(x.title)}</h2>${x.body ? `<p class="txt" style="font-size:15px">${linkify(x.body)}</p>` : ''}</article>`).join('') || '<div class="card muted">Hozircha yangilik yo‘q. Tez orada shu yerda Lahzamdagi o‘zgarishlar chiqadi ✨</div>';
   if (list) DB.updSeen = now();
@@ -2360,7 +2360,7 @@ function admin() {
       <div class="kpi"><span class="muted">OG o‘rinlari</span><b>${Math.max(0, 50 - users.length)}</b><span class="muted">50 tadan qoldi</span></div>
     </div>
     <h2 style="font-family:var(--head);font-size:18px;margin:24px 0 10px">Server</h2>
-    <div id="srv-stats" class="grid4"><div class="kpi"><span class="muted">Yuklanmoqda…</span></div></div>
+    <div id="srv-stats" class="grid4"><div class="kpi"><span class="muted"><span class="ld-sf" aria-hidden="true"></span>Yuklanmoqda…</span></div></div>
     <label class="card row" style="margin-top:14px;position:sticky;top:8px;z-index:5"><span class="sr">Admin qidiruv</span>${I.search}<input id="adm-q" class="inp" style="border:0;height:40px;padding:0" placeholder="Foydalanuvchi, Gmail yoki guruh qidirish…" autocomplete="off" autocapitalize="none"></label>
     <h2 style="font-family:var(--head);font-size:18px;margin:24px 0 10px">Shikoyatlar</h2>
     <div class="card scroll"><table><thead><tr><th>Post</th><th>Muallif</th><th>Shikoyat</th><th>Holat</th><th>Amal</th></tr></thead><tbody>
@@ -2372,7 +2372,7 @@ function admin() {
       ${DB.spam.slice(-30).reverse().map(s => `<tr><td>${ago(s.t)}</td><td>@${esc(user(s.uid).u)}</td><td>${esc(s.reason)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">Hozircha toza.</td></tr>'}
     </tbody></table></div>
     <h2 style="font-family:var(--head);font-size:18px;margin:24px 0 10px">Foydalanuvchilar</h2>
-    <div class="card scroll" id="srv-users"><p class="muted">Yuklanmoqda…</p></div>
+    <div class="card scroll" id="srv-users"><p class="muted"><span class="ld-sf" aria-hidden="true"></span>Yuklanmoqda…</p></div>
     <h2 style="font-family:var(--head);font-size:18px;margin:24px 0 10px">Guruhlar (7 kunlik faollik)</h2>
     <div class="card">${topGroups.map(({ c, n }) => `<div class="li" data-q="${esc([c.name, c.cat, c.desc].join(' ').toLowerCase())}">${gAvIn(c, `background:${c.color};width:40px;height:40px;border-radius:12px`)}<span style="flex:1"><a href="/g/${c.id}" data-link style="text-decoration:none"><b>${esc(c.name)}</b></a><span class="muted" style="display:block">${esc(c.cat)} · ${c.members.length} a‘zo · ${ACCESS[c.access]} · ${n} xabar</span></span>
       <div class="row" style="gap:6px">${c.access === 'open' && c.full ? `<a class="pill" href="/c/${c.id}" data-link>Kirish</a>` : '<span class="tag" title="Shaxsiy guruh yozishmalari admin uchun ham yopiq">🔒 Shaxsiy</span>'}<button class="pill" style="color:var(--danger)" data-act="delgroup" data-id="${c.id}">O‘chirish</button></div></div>`).join('') || '<p class="muted">Guruh yo‘q.</p>'}</div>
@@ -2480,6 +2480,17 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && SN
 function snowFirst() {
   let first = false; try { if (!localStorage.getItem('lz_snow_v2')) { first = true; localStorage.setItem('lz_snow_v2', '1'); localStorage.setItem('lz_snow', 'on'); } } catch (e) {}
   snowApply(); if (first && SESSION) setTimeout(snowHint, 2500);
+}
+// ❤️ Like bosilganda qor parchalari sochiladi (faqat qish rejimida)
+function snowBurst(el) {
+  if (!snowOn() || !el || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const r = el.getBoundingClientRect(), x = r.left + Math.min(22, r.width / 2), y = r.top + r.height / 2;
+  for (let i = 0; i < 8; i++) {
+    const f = document.createElement('span'), a = (i / 8) * Math.PI * 2 + Math.random() * .4, d = 26 + Math.random() * 22;
+    f.className = 'sburst'; f.textContent = '❄'; f.setAttribute('aria-hidden', 'true');
+    f.style.cssText = `left:${x}px;top:${y}px;--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d - 10}px;--r:${(Math.random() * 240 - 120) | 0}deg;font-size:${9 + Math.random() * 7}px;animation-delay:${i * 12}ms`;
+    document.body.appendChild(f); setTimeout(() => f.remove(), 1100);
+  }
 }
 function snowHint() {
   if (document.getElementById('snow-hint') || !snowOn()) return;
@@ -2704,7 +2715,7 @@ document.addEventListener('click', async e => {
     case 'compose': openCompose(); break;
     case 'cmpclose': closeCompose(); break;
     case 'intro': openCompose(t => { t.value = `Salom! Men ${u.name}. `; t.dispatchEvent(new Event('input', { bubbles: true })); }); break;
-    case 'like': { if (!u) return go('/kirish'); const p = P(); if (!p) break; const i = p.likes.indexOf(u.id); if (i >= 0) p.likes.splice(i, 1); else p.likes.push(u.id); render(); server({ t: 'like', post: id }); break; }
+    case 'like': { if (!u) return go('/kirish'); const p = P(); if (!p) break; const i = p.likes.indexOf(u.id); if (i < 0) snowBurst(el); if (i >= 0) p.likes.splice(i, 1); else p.likes.push(u.id); render(); server({ t: 'like', post: id }); break; }
     case 'sharepost': { const url = location.origin + '/p/' + id; try { await navigator.clipboard.writeText(url); toast('Havola nusxalandi'); } catch (err) { sheet(`<h2>Havola</h2><input class="inp" readonly value="${esc(url)}"><button class="btn ghost full" style="margin-top:10px" data-act="close-sheet-btn">Yopish</button>`); } break; }
     case 'copy': try { await navigator.clipboard.writeText(el.dataset.text); toast('Nusxalandi'); } catch (err) { toast(el.dataset.text); } break;
     case 'sendpost': {
@@ -2778,7 +2789,7 @@ document.addEventListener('click', async e => {
     }
     case 'qr': {
       const url = `${location.origin}/@${u.u}`;
-      sheet(`<h2>Mening QR kodim</h2><p class="muted" style="margin-top:-6px">Buni faqat siz ko‘rasiz. Do‘stingiz skanerlasa, profilingiz ochiladi.</p><div class="card" style="display:flex;justify-content:center" id="qr-box">Yuklanmoqda…</div><p style="text-align:center;font-weight:700">${esc(location.host)}/@${esc(u.u)}</p><button class="btn ghost full" data-act="copy" data-text="${esc(url)}">Havolani nusxalash</button>`);
+      sheet(`<h2>Mening QR kodim</h2><p class="muted" style="margin-top:-6px">Buni faqat siz ko‘rasiz. Do‘stingiz skanerlasa, profilingiz ochiladi.</p><div class="card" style="display:flex;justify-content:center" id="qr-box"><span class="ld-sf" aria-hidden="true"></span>Yuklanmoqda…</div><p style="text-align:center;font-weight:700">${esc(location.host)}/@${esc(u.u)}</p><button class="btn ghost full" data-act="copy" data-text="${esc(url)}">Havolani nusxalash</button>`);
       loadQR(url); break;
     }
     case 'tour': { try { localStorage.removeItem(tourKey()); } catch (e) {} go('/'); setTimeout(() => tourOpen(0), 500); break; }
