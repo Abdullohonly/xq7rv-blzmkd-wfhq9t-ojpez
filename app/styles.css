@@ -1431,3 +1431,12 @@ body.rl-on .dock{z-index:20}
 .rl-ib.spin svg{animation:rlSpin .8s linear infinite}
 .rl-snd.pulse{animation:rlPulse 1.2s ease-in-out infinite;background:rgba(255,90,31,.85)}
 @keyframes rlPulse{50%{transform:scale(1.15)}}
+.pf-reels{width:100%;max-width:520px;margin:0 auto}
+.pf-rh{display:flex;justify-content:space-between;align-items:center;margin:14px 2px 8px;font-size:15px}
+.pf-rh a{font-size:13px;color:var(--acc);text-decoration:none;font-weight:700}
+.pf-rg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.pf-rt{position:relative;aspect-ratio:9/14;border:0;padding:0;border-radius:10px;overflow:hidden;background:#111;cursor:pointer;color:#fff}
+.pf-rt img{width:100%;height:100%;object-fit:cover;display:block}
+.pf-rt span{display:flex;height:100%;align-items:center;justify-content:center;font-size:30px}
+.pf-rt i{position:absolute;left:6px;bottom:5px;font:700 12px var(--body,Inter);font-style:normal;text-shadow:0 1px 4px rgba(0,0,0,.7)}
+.pf-rt em{position:absolute;right:6px;top:4px;font-style:normal}

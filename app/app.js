@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.58.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.59.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -836,6 +836,7 @@ function render() {
   document.title = name === 'home' ? 'Lahzam — Lahza hammamizni birlashtiradi' : (TITLES[name] || '') + ' · Lahzam';
   slideNav();
   after[name] && after[name](arg);
+  if (window.__rl && name === 'profile') rlProfile();
   if (SESSION && SESSION.termsOk === false && name !== 'doc') consentGate();
   if (me() && name === 'home') tourMaybe();
   try { instFab(); } catch (e) {}
@@ -2126,7 +2127,8 @@ function profile(name) {
       ${p.bd || p.sk ? `<div class="row" style="justify-content:center;gap:6px;margin-top:8px;flex-wrap:wrap">${p.sk ? `<span class="pchip" title="Kun savoliga ketma-ket javob bergan kunlar">🔥 ${p.sk} kun</span>` : ''}${p.bd ? `<span class="pchip${bdToday(p.bd) ? ' bd-on' : ''}">${bdToday(p.bd) ? '🎉 Bugun tug‘ilgan kuni!' : '🎂 ' + bdText(p.bd)}</span>` : ''}</div>` : ''}
       ${p.bio ? `<p style="margin:10px 0 0;max-width:320px">${linkify(p.bio, canLink(p))}</p>` : ''}
       ${giftShelf(p)}
-      <div class="row" style="justify-content:center;gap:8px;flex-wrap:wrap"><a href="/reels/@${esc(p.u)}" data-link class="pchip" style="margin-top:10px;text-decoration:none">🎬 Reels</a>${own ? '<a href="/arxiv" data-link class="pchip" style="margin-top:10px;text-decoration:none">🗓 Lahza arxivi</a>' : ''}</div>
+      <div class="row" style="justify-content:center;gap:8px;flex-wrap:wrap">${own ? '<a href="/arxiv" data-link class="pchip" style="margin-top:10px;text-decoration:none">🗓 Lahza arxivi</a>' : ''}</div>
+      <div class="pf-reels" id="pf-reels" data-uid="${p.id}" data-u="${esc(p.u)}" data-own="${own ? 1 : ''}"></div>
       ${own && (!p.bio || !p.photo) ? `<button class="link-btn" style="margin-top:8px" data-act="editprofile">+ ${!p.photo ? 'Rasm' : ''}${!p.photo && !p.bio ? ' va ' : ''}${!p.bio ? 'bio' : ''} qo‘shish</button>` : ''}
       ${p.blocked ? '<span class="tag red" style="margin-top:8px">Bloklangan</span>' : ''}</div>
     <div class="stats">
@@ -3949,6 +3951,7 @@ async function rlMore() {
     list.forEach(x => { if (RL_LIKED.has(x.id)) x.liked = true; });
     if (!RL.list.length) RL.at = Date.now();
     RL.list = RL.list.concat(list);
+    if (RL_START_ID && RL.byUser) { const k = RL.list.findIndex(x => x.id === RL_START_ID); if (k > 0) RL.idx = k; RL_START_ID = null; }
     if (!RL.offline && !RL.byUser) rlFeedSave();
   } finally { RL.loading = false; }
   rlBuild();
@@ -4030,6 +4033,17 @@ function rlSeen(id) { const x = RL.list.find(r => r.id === id), u = me(); if (!x
 function rlViewFlush() { clearTimeout(RL.vt); RL.vt = 0; if (!RL.vq.size) return; const ids = [...RL.vq]; RL.vq.clear(); api('act', { method: 'POST', body: { t: 'rview', ids } }); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { rlViewFlush(); document.querySelectorAll('.rl-s video').forEach(v => { try { v.pause(); } catch (e) {} }); } else if (route()[0] === 'reels') rlActivate(RL.idx, true); });
 
+/* 👤 Profildagi reellar: 3 ustunli muqovalar. Telefonda 2 daqiqa eslab qolinadi (server ham keshdan beradi) */
+const RL_PF = new Map(); let RL_START_ID = null;
+async function rlProfile() {
+  const box = $('#pf-reels'); if (!box) return; const uid = Number(box.dataset.uid), un = box.dataset.u, own = !!box.dataset.own;
+  const draw = list => { const b = $('#pf-reels'); if (!b || Number(b.dataset.uid) !== uid) return;
+    b.innerHTML = list.length ? `<div class="pf-rh"><b>🎬 Reels</b>${list.length >= 12 ? `<a href="/reels/@${rlEsc(un)}" data-link>Hammasi ›</a>` : ''}</div><div class="pf-rg">${list.map(x => `<button class="pf-rt" data-ract="pfopen" data-id="${x.id}" data-u="${rlEsc(un)}">${x.poster ? `<img src="${rlEsc(x.poster)}" alt="" loading="lazy">` : '<span>🎬</span>'}<i>▶ ${rlNum(x.views)}</i>${x.hid ? '<em>🚫</em>' : ''}</button>`).join('')}</div>`
+      : own ? `<button class="pchip" data-ract="up" style="margin-top:12px">🎬 Birinchi reelni joylash</button>` : ''; };
+  const c = RL_PF.get(uid); if (c) { draw(c.list); if (Date.now() - c.at < 120e3) return; }
+  const r = await api('act', { method: 'POST', body: { t: 'rfeed', user: uid, off: 0 } }); if (!r.ok) return;
+  RL_PF.set(uid, { at: Date.now(), list: r.list }); draw(r.list);
+}
 /* ---------------- 👆 Amallar ---------------- */
 let RL_TAPT = 0, RL_TAPX = null;
 document.addEventListener('click', async e => {
@@ -4068,6 +4082,7 @@ document.addEventListener('click', async e => {
     case 'csend': rlCmtSend(Number(el.dataset.id)); break;
     case 'cdel': { const cid = Number(el.dataset.cid), id = Number(el.dataset.id); const r = await api('act', { method: 'POST', body: { t: 'rcdel', cid } }); if (r.ok) { const xx = RL.list.find(q => q.id === id); if (xx) { xx.cmts = Math.max(0, xx.cmts - 1); rlCounts(xx); } rlCmts(xx || { id }); } break; }
     case 'pick': $('#rl-file')?.click(); break;
+    case 'pfopen': RL_START_ID = Number(el.dataset.id); RL.key = '#'; go('/reels/@' + el.dataset.u); break;
     case 'post': rlUpload(); break;
   }
 });
