@@ -1,4 +1,4 @@
-import { bump } from './_cache.js';
+import { bump, ubump } from './_cache.js';
 // Lahzam server yordamchilari: sessiya, Google tekshiruvi, parol xeshi
 import { neon } from '@neondatabase/serverless';
 import { createHmac, timingSafeEqual, scrypt as _scrypt, randomBytes } from 'node:crypto';
@@ -221,7 +221,7 @@ export async function checkPassword(pw, stored) {
 export function send(res, status, data) {
   const out = () => { res.setHeader('Cache-Control', 'no-store'); res.status(status).json(data); };
   const m = res.req && res.req.method;
-  if (m && m !== 'GET' && m !== 'HEAD' && m !== 'OPTIONS' && status < 400 && !res._noBump) return bump().catch(() => {}).then(out);
+  if (m && m !== 'GET' && m !== 'HEAD' && m !== 'OPTIONS' && status < 400 && !res._noBump) return (Array.isArray(res._ubump) && res._ubump.length ? ubump(res._ubump) : bump()).catch(() => {}).then(out);
   out();
 }
 export function onlyMethod(req, res, ...methods) {

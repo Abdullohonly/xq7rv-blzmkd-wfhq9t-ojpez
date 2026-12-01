@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { TERMS_VER, OWNER_EMAIL, isStar, clearSession, sql, currentUser, isOwnerEmail, isAdminEmail, hasAdminPass, rateLimit, tooMany, send, sameOrigin, vpnBlocked, vpnRes, lvDay, lvAt, LV_WIN, GIFTS, GIFT_SENDS, giftPrice, logDeleted } from './_lib.js';
+import { ADMIN_EMAILS, TERMS_VER, OWNER_EMAIL, isStar, clearSession, sql, currentUser, isOwnerEmail, isAdminEmail, hasAdminPass, rateLimit, tooMany, send, sameOrigin, vpnBlocked, vpnRes, lvDay, lvAt, LV_WIN, GIFTS, GIFT_SENDS, giftPrice, logDeleted } from './_lib.js';
 import { r2PutDataUrl, r2DeleteUrl } from './_r2.js';
 import { pushTo, pushHostOk } from './_push.js';
 import { clean } from './_clean.js';
@@ -32,6 +32,16 @@ async function chatOf(db, id, uid) {
   return c || null;
 }
 const isMember = c => c && c.my_status === 'member';
+// 🐘 Chat ichidagi o'zgarish (xabar, reaksiya, o'qildi...) faqat shu chat a'zolari va adminlarning versiyasini yangilaydi.
+// Katta guruhda (40+ a'zo) — umumiy versiya (keshga juda ko'p yozilmasin).
+let ADM_IDS = null;
+async function chatBump(db, res, cid) {
+  if (!cid) return;
+  const rows = await db`select user_id from chat_members where chat_id = ${cid} and status = 'member'`;
+  if (rows.length > 40) return;
+  if (!ADM_IDS) ADM_IDS = (await db`select id from users where lower(email) = any(${ADMIN_EMAILS}::text[])`).map(r => Number(r.id));
+  res._ubump = [...rows.map(r => Number(r.user_id)), ...ADM_IDS];
+}
 
 export default async function handler(req, res) {
   if (res && !res.req) res.req = req; // send() yozishni aniqlashi uchun (kesh versiyasi)
@@ -287,7 +297,7 @@ export default async function handler(req, res) {
       case 'chatclear': { // 🧹 tarixni faqat o'zimdan tozalash (boshqalarda qoladi)
         const cid = idOf(b.chat, 'c'); if (!cid) return bad(res, 'chat');
         const up = await db`update chat_members set cleared_at = now() where chat_id = ${cid} and user_id = ${uid} returning chat_id`;
-        return up.length ? send(res, 200, { ok: true }) : bad(res, 'chat');
+        res._ubump = [uid]; return up.length ? send(res, 200, { ok: true }) : bad(res, 'chat');
       }
       case 'chatdel': { // 🗑 shaxsiy chatni ikkala tomondan o'chirish
         const cid = idOf(b.chat, 'c'); if (!cid) return bad(res, 'chat');
@@ -346,7 +356,7 @@ export default async function handler(req, res) {
           values (${cid}, ${uid}, ${body}, ${game}, ${replyTo}, ${img}, ${poll ? JSON.stringify(poll) : null}::jsonb, ${fwd}, ${at}, true) returning id`
           : await db`insert into messages (chat_id, user_id, body, is_game, reply_to, img, poll, fwd_user, xo)
           values (${cid}, ${uid}, ${body}, ${game}, ${replyTo}, ${img}, ${poll ? JSON.stringify(poll) : null}::jsonb, ${fwd}, ${xo ? JSON.stringify(xo) : null}::jsonb) returning id`;
-        if (at) return send(res, 200, { ok: true, id: 'm' + m.id, scheduled: true });
+        if (at) { res._ubump = [uid]; return send(res, 200, { ok: true, id: 'm' + m.id, scheduled: true }); }
         await db`update chat_members set last_read = now() where chat_id = ${cid} and user_id = ${uid}`;
         // chat xabarlari bildirishnomalar ro'yxatiga tushmaydi, lekin telefonga push keladi
         const others = await db`select user_id, muted from chat_members where chat_id = ${cid} and status = 'member' and user_id <> ${uid}`;
@@ -359,11 +369,13 @@ export default async function handler(req, res) {
           else if (grp) { const ns = mentions(body); if (!ns.length) to = []; else { const rows = await db`select id from users where lower(username) = any(${ns}::text[])`; const ok = new Set(rows.map(r => Number(r.id))); to = to.filter(x => ok.has(x)); } }
           if (to.length) await pushTo(db, to, { title: grp ? (everyone ? '📣 ' : '') + c.name : who, body: (grp ? who + ': ' : '') + prev.slice(0, 160), url: '/c/c' + cid, tag: 'c' + cid, always: everyone });
         }
+        await chatBump(db, res, cid);
         return send(res, 200, { ok: true, id: 'm' + m.id });
       }
       case 'edit': {
         const mid = idOf(b.msg, 'm'), body = clean(str(b.body, 2000)); if (!mid || !body) return bad(res, 'Matn bo‘sh');
-        await db`update messages set body = ${body}, edited = true where id = ${mid} and user_id = ${uid} and not is_game and poll is null and body <> ${body}`;
+        const ed = await db`update messages set body = ${body}, edited = true where id = ${mid} and user_id = ${uid} and not is_game and poll is null and body <> ${body} returning chat_id`;
+        if (ed.length) await chatBump(db, res, Number(ed[0].chat_id)); else res._noBump = true;
         return send(res, 200, { ok: true });
       }
       case 'delmsg': {
@@ -376,12 +388,14 @@ export default async function handler(req, res) {
         const [gone] = await db`delete from messages where id = ${mid} returning img`;
         // xabar o'chsa, rasmi ham R2'dan o'chadi (havola tarqalgan bo'lsa ham endi ochilmaydi)
         if (gone && gone.img) await r2DeleteUrl(gone.img);
+        await chatBump(db, res, Number(m.chat_id));
         return send(res, 200, { ok: true });
       }
       case 'react': {
         const mid = idOf(b.msg, 'm'), emoji = String(b.emoji || ''); if (!mid || !REACTS.includes(emoji)) return bad(res, 'reaksiya');
-        const [m] = await db`select m.id from messages m join chat_members a on a.chat_id = m.chat_id and a.user_id = ${uid} and a.status = 'member' where m.id = ${mid}`;
+        const [m] = await db`select m.id, m.chat_id from messages m join chat_members a on a.chat_id = m.chat_id and a.user_id = ${uid} and a.status = 'member' where m.id = ${mid}`;
         if (!m) return send(res, 403, { error: 'forbidden' });
+        await chatBump(db, res, Number(m.chat_id));
         // ✦ Lahzam+: bitta xabarga 3 tagacha reaksiya; oddiy foydalanuvchi — 1 ta (boshqasini bossa almashadi)
         const del = await db`delete from reactions where message_id = ${mid} and user_id = ${uid} and emoji = ${emoji} returning emoji`;
         if (!del.length) {
@@ -413,12 +427,13 @@ export default async function handler(req, res) {
       case 'mute': {
         const cid = idOf(b.chat, 'c'); if (!cid) return bad(res, 'chat');
         await db`update chat_members set muted = ${!!b.on} where chat_id = ${cid} and user_id = ${uid}`;
-        return send(res, 200, { ok: true });
+        res._ubump = [uid]; return send(res, 200, { ok: true });
       }
       case 'vote': {
         const mid = idOf(b.msg, 'm'), opt = Number(b.opt);
-        const [m] = await db`select m.poll from messages m join chat_members a on a.chat_id = m.chat_id and a.user_id = ${uid} and a.status = 'member' where m.id = ${mid} and m.poll is not null`;
+        const [m] = await db`select m.poll, m.chat_id from messages m join chat_members a on a.chat_id = m.chat_id and a.user_id = ${uid} and a.status = 'member' where m.id = ${mid} and m.poll is not null`;
         if (!m) return send(res, 403, { error: 'forbidden' });
+        await chatBump(db, res, Number(m.chat_id));
         const P = typeof m.poll === 'string' ? JSON.parse(m.poll) : m.poll;
         if (!Number.isInteger(opt) || opt < 0 || opt >= P.opts.length) return bad(res, 'variant');
         const del = await db`delete from poll_votes where message_id = ${mid} and user_id = ${uid} and opt = ${opt} returning opt`;
@@ -431,11 +446,13 @@ export default async function handler(req, res) {
         const mid = b.msg ? idOf(b.msg, 'm') : null;
         if (mid) { const [m] = await db`select 1 from messages where id = ${mid} and chat_id = ${cid}`; if (!m) return bad(res, 'msg'); }
         await db`update chats set pin_id = ${mid} where id = ${cid}`;
+        await chatBump(db, res, cid);
         return send(res, 200, { ok: true });
       }
       case 'read': {
         const cid = idOf(b.chat, 'c'); if (!cid) return bad(res, 'chat');
         await db`update chat_members set last_read = now() where chat_id = ${cid} and user_id = ${uid} and status = 'member'`;
+        await chatBump(db, res, cid);
         return send(res, 200, { ok: true });
       }
       case 'flappy': {
@@ -589,6 +606,7 @@ export default async function handler(req, res) {
           if (G.w) await db`insert into messages (chat_id, user_id, body, is_sys) values (${m.chat_id}, null, ${G.w === 'd' ? '🤝 X/O: durang!' : (G.w === 'x' ? '❌' : '⭕') + ' @' + me.username + ' X/O o‘yinida yutdi! 🏆'}, true)`;
           else { const nxt = G.t === 'x' ? G.x : G.o; if (nxt) await pushTo(db, [nxt], { title: 'X/O ❌⭕', body: 'Sizning navbatingiz!', url: '/c/c' + m.chat_id, tag: 'xo' + mid }); }
         } catch (e) {}
+        if (!G.w) await chatBump(db, res, Number(m.chat_id)); // g'alaba reytingga yoziladi — unda umumiy versiya
         return send(res, 200, { ok: true, xo: G });
       }
       case 'pushsub': {

@@ -27,6 +27,13 @@ const rnd = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 // 🔁 Biror narsa yozilsa (post, xabar, like, javob…) umumiy versiya yangilanadi → hamma telefon keyingi sync'da yangisini oladi
 let BLOG = false;
 export async function bump() { let ok = await cset('gv', rnd(), 7 * 86400); for (let i = 0; !ok && i < 2 && rc(); i++) { const c = rc(); try { if (await withTimeout(c.set(NS + 'gv', JSON.stringify(rnd()), { ttl: 7 * 86400, name: 'lahzam-gv' }).then(() => 1), 1500)) ok = true; } catch (e) {}  } /* 💬 yozuv versiyasi yangilanmasa, telefonlar yangi xabarni ko'rmay qolardi */ if (ok && !BLOG) { BLOG = true; console.log('lzbump ok'); } }
+// 👤 Shaxsiy versiya: chat xabari faqat o'sha chat a'zolarini yangilaydi (boshqalarning telefoni bazani uyg'otmaydi)
+export async function ubump(ids) { await Promise.all([...new Set(ids)].map(id => cset('uv:' + id, rnd(), 7 * 86400))); }
+export async function uver(uid) {
+  if (!rc()) return null;
+  const v = await cget('uv:' + uid); if (typeof v === 'string' && v) return v;
+  const n = rnd(); return (await cset('uv:' + uid, n, 7 * 86400)) ? n : null;
+}
 // Joriy versiya; kesh bo'sh bo'lsa yangisini yozadi. Kesh ishlamasa null (unda tezkor yo'l o'chiq)
 export async function gver() {
   if (!rc()) return null;

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { sql, currentUser, isOwnerEmail, isAdminEmail, hasAdminPass, send, OWNER_EMAILS, vpnBlocked, vpnRes, lvDay, lvAt, LV_WIN, readCookie, isStar, unsign } from './_lib.js';
-import { gver, cget, cset, bump, skey, touch, cacheOn } from './_cache.js';
+import { gver, uver, cget, cset, bump, skey, touch, cacheOn } from './_cache.js';
 import { pushTo } from './_push.js';
 // 🔔 Aqlli bildirishnomalar: cron kerak emas — vaqti kelgach birinchi sync bajaradi (kuniga bir marta, bazadagi qulf bilan)
 const JOBS_DONE = new Set();
@@ -75,13 +75,13 @@ export default async function handler(req, res) {
     // Kalit = umumiy versiya (har yozishda yangilanadi) + kun + lahza holati + admin. Rejalashtirilgan post/xabar vaqti kelsa ham to'liq yo'lga o'tadi.
     const q = req.query || {}, token = readCookie(req), gv = await gver();
     const lvD0 = lvDay(), lvT0 = lvAt(lvD0), n0 = Date.now(), lvS0 = n0 < lvT0 ? 0 : n0 < lvT0 + LV_WIN ? 1 : 2;
-    const gkey = adm => gv ? [gv, lvD0, lvS0, adm ? 1 : 0, Math.floor(n0 / 3600e3)].join('.') : undefined; // + 1 soatlik xavfsizlik oralig'i (har yarim soatda bazani uyg'otmasin)
+    const gkey = (adm, uv) => gv ? [gv, uv || '', lvD0, lvS0, adm ? 1 : 0, Math.floor(n0 / 3600e3)].join('.') : undefined; // + 1 soatlik xavfsizlik oralig'i (har yarim soatda bazani uyg'otmasin)
     if (gv && token && q.g && q.s) {
       const sc = await cget(skey(token));
       const tp = sc && sc.id ? unsign(token) : null; // imzo tekshiriladi (bazasiz, tez)
       if (tp && tp.k === 's' && Number(tp.uid) === Number(sc.id)) {
         if (!isOwnerEmail(sc.email) && vpnBlocked(req)) return vpnRes(res);
-        const adm0 = isAdminEmail(sc.email) && hasAdminPass(req, { id: sc.id }), key = gkey(adm0), nt = await cget('nt');
+        const adm0 = isAdminEmail(sc.email) && hasAdminPass(req, { id: sc.id }), key = gkey(adm0, await uver(Number(sc.id))), nt = await cget('nt');
         if (q.g === key && !(nt && n0 >= nt)) {
           const on = await touch(Number(sc.id), !!sc.hid);
           res.setHeader('Cache-Control', 'private, no-store');
@@ -94,6 +94,7 @@ export default async function handler(req, res) {
     if (!LOGGED) { LOGGED = true; console.log('lzcache', gv ? 'on' : 'off'); }
     const me = await currentUser(req);
     if (!me) return send(res, 401, { error: 'auth' });
+    const uvMe = gv ? await uver(Number(me.id)) : null; // 👤 shaxsiy versiya (o'z chatlarim) — bazadan OLDIN o'qiladi
     const hid = isStar(me) && !!me.hide_online;
     if (gv && token) cset(skey(token), { id: Number(me.id), email: me.email, hid }, 300); // fonda; javobni kutmaydi
     if (!isOwnerEmail(me.email) && vpnBlocked(req)) return vpnRes(res);
@@ -147,7 +148,7 @@ export default async function handler(req, res) {
     const cs = String((req.query && req.query.s) || '').split('.'), cl = cs.length === KEYS.length ? Object.fromEntries(KEYS.map((k, i) => [k, cs[i]])) : null;
     const need = k => !cl || cl[k] !== F[k];
     const needC = need('c') || need('m'); // chatlar ro'yxati; xabarlarning o'zi faqat need('m') da (o'qildi belgisi o'zgarsa xabarlar qayta yuklanmaydi)
-    if ((req.query && req.query.fp === fp) || (cl && !KEYS.some(need))) { await seenQ.catch(() => {}); res.setHeader('Cache-Control', 'private, no-store'); const on = await onQ.catch(() => null); return send(res, 200, { same: 1, fs, g: gkey(admin), on: on || undefined }); }
+    if ((req.query && req.query.fp === fp) || (cl && !KEYS.some(need))) { await seenQ.catch(() => {}); res.setHeader('Cache-Control', 'private, no-store'); const on = await onQ.catch(() => null); return send(res, 200, { same: 1, fs, g: gkey(admin, uvMe), on: on || undefined }); }
     const [users, follows, posts0, likes, replies, myReports, chats, members, notifs, stars, daily, dq, pvotes] = await Promise.all([
       need('u') ? memo('u' + F.u, 60000, () => db`select id, username, name, bio, color, is_system, is_blocked, created_at, dm_from, rr_off, warns, lower(email) = any(${OWNER_EMAILS}) as is_owner, coalesce(star_until > now(), false) or lower(email) = any(${OWNER_EMAILS}) as is_star, star_color, cover, pinned_post, hide_online, hide_read, bday,
            case when streak_day >= (now() at time zone 'Asia/Tashkent')::date - 1 then streak else 0 end as sk,
@@ -264,7 +265,7 @@ export default async function handler(req, res) {
     }
     const payload = {
       lv: need('l') ? (lv || null) : undefined,
-      me: Number(me.id), admin, maint: fpRow.maint || undefined, fs, g: gkey(admin), on: (await onQ.catch(() => null)) || undefined,
+      me: Number(me.id), admin, maint: fpRow.maint || undefined, fs, g: gkey(admin, uvMe), on: (await onQ.catch(() => null)) || undefined,
       users: !need('u') ? undefined : users.filter(u => !u.is_blocked || admin || Number(u.id) === uid).map(u => ({
         id: Number(u.id), u: u.username, name: u.name, bio: u.bio, color: u.color, system: u.is_system || undefined,
         blocked: u.is_blocked || undefined, joined: ms(u.created_at), photo: PUB(u.purl) || photoUrl(u.id, u.ph), // R2/Google rasmi — to'g'ridan-to'g'ri (server orqali emas: tezroq, CPU sarflanmaydi)
