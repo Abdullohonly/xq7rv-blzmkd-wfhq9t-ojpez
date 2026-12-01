@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.55.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.56.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -3830,6 +3830,9 @@ if ('serviceWorker' in navigator) addEventListener('load', () => {
 */
 const RL = { list: [], off: 0, end: false, loading: false, idx: 0, muted: true, left: null, lim: 2, key: '', start: null, byUser: null, io: null, vq: new Set(), vt: 0, offline: false, built: '' };
 const RL_CACHE = 'lahzam-reels', RL_MAX = 60, RL_URLS = new Map();
+// ❤️ qaysi reelni layk qilganim telefonda saqlanadi (server har safar bazadan so'ramasin — Neon tejaladi)
+const RL_LIKED = (() => { try { return new Set(JSON.parse(localStorage.getItem('lz_rl_liked')) || []); } catch (e) { return new Set(); } })();
+const rlLikedSave = () => { try { localStorage.setItem('lz_rl_liked', JSON.stringify([...RL_LIKED].slice(-2000))); } catch (e) {} };
 const rlEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const rlNum = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.0', '') + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'K' : n >= 1e3 ? (n / 1e3).toFixed(1).replace('.0', '') + 'K' : String(n || 0);
 const RLI = {
@@ -3901,7 +3904,7 @@ async function rlMore() {
     const uid = RL.byUser ? (DB.users.find(x => x.u === RL.byUser) || {}).id : null;
     const r = await api('act', { method: 'POST', body: { t: 'rfeed', off: RL.off, user: uid || undefined } });
     if (r.ok) {
-      RL.offline = false; if (r.left != null) { RL.left = r.left; RL.lim = r.lim; }
+      RL.offline = false;
       const seen = new Set(RL.list.map(x => x.id).concat(list.map(x => x.id)));
       list = list.concat(r.list.filter(x => !seen.has(x.id))); RL.off += r.list.length; if (r.list.length < (uid ? 12 : 6)) RL.end = true;
     } else if (r.status === 0 && !RL.list.length) { // 📴 internet yo'q: telefonda saqlanganlar
@@ -3909,6 +3912,7 @@ async function rlMore() {
       for (const x of saved) if (await rlCached(x.url)) list.push(x);
       if (list.length) toast('📴 Internet yo‘q — telefonda saqlangan reellar');
     } else if (!r.ok) RL.end = true;
+    list.forEach(x => { if (RL_LIKED.has(x.id)) x.liked = true; });
     RL.list = RL.list.concat(list);
     if (!RL.offline && !RL.byUser) rlFeedSave();
   } finally { RL.loading = false; }
@@ -3985,7 +3989,7 @@ function rlProgress(s, v) {
   requestAnimationFrame(tick);
 }
 const rlSndIcons = () => document.querySelectorAll('.rl-snd').forEach(b => b.innerHTML = RLI.snd(!RL.muted));
-function rlSeen(id) { if (RL.vq.has(id)) return; RL.vq.add(id); const x = RL.list.find(r => r.id === id); if (x) x.views++; if (RL.vq.size >= 20) rlViewFlush(); else if (!RL.vt) RL.vt = setTimeout(rlViewFlush, 120e3); }
+function rlSeen(id) { if (RL.vq.has(id)) return; RL.vq.add(id); const x = RL.list.find(r => r.id === id); if (x) x.views++; if (RL.vq.size >= 30) rlViewFlush(); else if (!RL.vt) RL.vt = setTimeout(rlViewFlush, 300e3); /* 🐘 30 tadan yoki 5 daqiqada bir */ }
 function rlViewFlush() { clearTimeout(RL.vt); RL.vt = 0; if (!RL.vq.size) return; const ids = [...RL.vq]; RL.vq.clear(); api('act', { method: 'POST', body: { t: 'rview', ids } }); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { rlViewFlush(); document.querySelectorAll('.rl-s video').forEach(v => { try { v.pause(); } catch (e) {} }); } else if (route()[0] === 'reels') rlActivate(RL.idx, true); });
 
@@ -4023,10 +4027,16 @@ document.addEventListener('click', async e => {
 });
 function rlBurst(s, e) { const b = document.createElement('span'); b.className = 'rl-burst'; b.textContent = '❤️'; const r = s.getBoundingClientRect(); b.style.left = (e.clientX - r.left) + 'px'; b.style.top = (e.clientY - r.top) + 'px'; s.appendChild(b); setTimeout(() => b.remove(), 900); navigator.vibrate && navigator.vibrate(12); }
 function rlCounts(x) { const s = document.querySelector(`.rl-s[data-id="${x.id}"]`); if (!s) return; const l = s.querySelector('[data-ract=like]'); l.classList.toggle('on', !!x.liked); l.innerHTML = RLI.heart(x.liked) + `<span>${rlNum(x.likes)}</span>`; s.querySelector('[data-ract=cmts] span').textContent = rlNum(x.cmts); }
-async function rlLike(s, x) {
+// ❤️ layk darhol ko'rinadi, serverga esa 0,7 s dan keyin faqat oxirgi holat boradi (tez-tez bosilsa ham 1 ta so'rov)
+const RL_LK = new Map();
+function rlLike(s, x) {
   if (!x || RL.offline) return; const on = !x.liked; x.liked = on || undefined; x.likes = Math.max(0, x.likes + (on ? 1 : -1)); rlCounts(x);
-  const r = await api('act', { method: 'POST', body: { t: 'rlike', id: x.id, on } });
-  if (r.ok) { x.likes = r.likes; rlCounts(x); } else { x.liked = !on || undefined; x.likes += on ? -1 : 1; rlCounts(x); toast(r.message || 'Bo‘lmadi', true); }
+  if (on) RL_LIKED.add(x.id); else RL_LIKED.delete(x.id); rlLikedSave();
+  const st = RL_LK.get(x.id) || { sent: !on }; clearTimeout(st.t);
+  st.t = setTimeout(async () => { const want = !!x.liked; if (want === st.sent) return; st.sent = want;
+    const r = await api('act', { method: 'POST', body: { t: 'rlike', id: x.id, on: want } });
+    if (r.ok) { if (!!x.liked === want) { x.likes = r.likes; rlCounts(x); } } else { st.sent = !want; toast(r.message || 'Bo‘lmadi', true); } }, 700);
+  RL_LK.set(x.id, st);
 }
 function rlDrop(id) { const i = RL.list.findIndex(q => q.id === id); if (i < 0) return; RL.list.splice(i, 1); if (RL.idx >= RL.list.length) RL.idx = Math.max(0, RL.list.length - 1); rlFeedSave(); rlBuild(true); }
 
@@ -4098,15 +4108,16 @@ function rlUpSheet() {
   const u = me(); if (!u) return go('/kirish');
   if (RL.offline) return toast('Internet yo‘q', true);
   RLUP.file = null; RLUP.meta = null;
-  const left = RL.left != null ? RL.left : null, lim = u.star ? 10 : 2;
+  const lim = u.star ? 10 : 2;
   sheet(`<h2>🎬 Reel joylash</h2>
     <div class="rl-rules"><b>Qoidalar</b><span>🚫 Musiqa qo‘yilgan videolar</span><span>🚫 Behayo, avrat ochiq yoki haqoratli kontent</span><span>🚫 Birovning videosini ruxsatsiz joylash</span><span class="muted">Qoidaga zid reel shikoyatdan keyin o‘chiriladi.</span></div>
-    <p class="muted" style="margin:10px 0">1 daqiqagacha · bugun ${left != null ? `<b>${left}</b> ta qoldi` : `kuniga ${lim} ta`}${u.star ? '' : ' · ✦ Lahzam+ bilan kuniga 10 ta'}</p>
+    <p class="muted" style="margin:10px 0" id="rl-left">1 daqiqagacha · kuniga ${lim} ta${u.star ? '' : ' · ✦ Lahzam+ bilan kuniga 10 ta'}</p>
     <input type="file" id="rl-file" accept="video/mp4,video/quicktime,video/webm,video/*" hidden>
     <button class="rl-pick" data-ract="pick" id="rl-pk"><span style="font-size:40px">📹</span><b>Video tanlash</b><span class="muted">yoki kameradan</span></button>
     <textarea id="rl-cap" maxlength="${u.star ? 500 : 200}" rows="2" placeholder="Izoh (ixtiyoriy)" style="width:100%;margin-top:10px"></textarea>
     <div id="rl-prog" class="rl-prog" hidden><i></i><span></span></div>
     <button class="btn acc full" id="rl-go" data-ract="post" style="border-radius:999px;margin-top:10px" disabled>Joylash</button>`);
+  api('act', { method: 'POST', body: { t: 'rleft' } }).then(r => { const el = $('#rl-left'); if (!r.ok || !el) return; RL.left = r.left; el.innerHTML = `1 daqiqagacha · bugun <b>${r.left}</b> ta qoldi${u.star ? '' : ' · ✦ Lahzam+ bilan kuniga 10 ta'}`; });
 }
 document.addEventListener('change', async e => {
   if (e.target.id !== 'rl-file') return; const f = e.target.files && e.target.files[0]; if (!f) return;
