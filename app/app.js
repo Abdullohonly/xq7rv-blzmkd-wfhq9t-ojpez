@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.56.3'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.56.4'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -3992,7 +3992,9 @@ function rlProgress(s, v) {
   requestAnimationFrame(tick);
 }
 const rlSndIcons = () => document.querySelectorAll('.rl-snd').forEach(b => b.innerHTML = RLI.snd(!RL.muted));
-function rlSeen(id) { const x = RL.list.find(r => r.id === id), u = me(); if (!x || x.mine || (u && x.uid === u.id) || RL.vq.has(id)) return; /* o'zimnikini ko'rish hisoblanmaydi */ RL.vq.add(id); x.views++; if (RL.vq.size >= 30) rlViewFlush(); else if (!RL.vt) RL.vt = setTimeout(rlViewFlush, 300e3); /* 🐘 30 tadan yoki 5 daqiqada bir */ }
+// 👁 bir odam bitta reelni necha marta ko'rsa ham 1 ta prosmotr: ko'rilganlar telefonda eslab qolinadi (serverga ham qayta yuborilmaydi)
+const RL_SEEN = (() => { try { return new Set(JSON.parse(localStorage.getItem('lz_rl_seen')) || []); } catch (e) { return new Set(); } })();
+function rlSeen(id) { const x = RL.list.find(r => r.id === id), u = me(); if (!x || x.mine || (u && x.uid === u.id) || RL.vq.has(id) || RL_SEEN.has(id)) return; /* o'zimnikini ko'rish hisoblanmaydi */ RL.vq.add(id); RL_SEEN.add(id); try { localStorage.setItem('lz_rl_seen', JSON.stringify([...RL_SEEN].slice(-3000))); } catch (e) {} x.views++; if (RL.vq.size >= 30) rlViewFlush(); else if (!RL.vt) RL.vt = setTimeout(rlViewFlush, 300e3); /* 🐘 30 tadan yoki 5 daqiqada bir */ }
 function rlViewFlush() { clearTimeout(RL.vt); RL.vt = 0; if (!RL.vq.size) return; const ids = [...RL.vq]; RL.vq.clear(); api('act', { method: 'POST', body: { t: 'rview', ids } }); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { rlViewFlush(); document.querySelectorAll('.rl-s video').forEach(v => { try { v.pause(); } catch (e) {} }); } else if (route()[0] === 'reels') rlActivate(RL.idx, true); });
 
