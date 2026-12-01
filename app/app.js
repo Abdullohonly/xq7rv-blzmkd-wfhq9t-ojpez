@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.56.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.56.3'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -3889,6 +3889,8 @@ function reelsPage(arg) {
 after.reels = () => {
   document.body.classList.add('rl-on');
   const feed = $('#rl-feed'); if (!feed) return;
+  // 1 daqiqadan ko'p o'tgan bo'lsa — yangi reellar uchun lenta boshidan olinadi (kesh versiyasi tufayli bu arzon)
+  if (RL.list.length && Date.now() - (RL.at || 0) > 60e3 && !RL.start && !RL.offline) { RL.list = []; RL.off = 0; RL.end = false; RL.idx = 0; RL.built = ''; }
   if (RL.list.length) rlBuild(true); else rlMore();
 };
 // boshqa sahifaga o'tilganda videolar to'xtaydi va xotira bo'shaydi
@@ -3913,6 +3915,7 @@ async function rlMore() {
       if (list.length) toast('📴 Internet yo‘q — telefonda saqlangan reellar');
     } else if (!r.ok) RL.end = true;
     list.forEach(x => { if (RL_LIKED.has(x.id)) x.liked = true; });
+    if (!RL.list.length) RL.at = Date.now();
     RL.list = RL.list.concat(list);
     if (!RL.offline && !RL.byUser) rlFeedSave();
   } finally { RL.loading = false; }
