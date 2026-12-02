@@ -1458,3 +1458,32 @@ body.rl-on .dock{z-index:20}
 .cmt-bar:not(.on) .counter{display:none}
 .cmt-bar .cbar{margin:0}
 .is-desk .cmt-bar,.center .cmt-bar{position:sticky;left:auto;transform:none;bottom:0;max-width:none;border-radius:18px 18px 0 0}
+
+/* ⏩ Reels 2x */
+.rl-2x{position:absolute;top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:3;background:rgba(0,0,0,.55);color:#fff;font:800 14px var(--body,Inter);padding:6px 14px;border-radius:999px;opacity:0;transition:opacity .15s;pointer-events:none}
+.rl-s.fast .rl-2x{opacity:1}
+.rl-tap{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+/* 💬 Reels izohlari — butun ekran */
+.rl-cp{position:fixed;inset:0;z-index:60;background:var(--card,#fff);color:var(--ink,#111);display:flex;flex-direction:column;transform:translateY(100%);transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+.rl-cp.open{transform:none}
+.rl-cp-h{position:relative;display:flex;align-items:center;justify-content:center;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;border-bottom:1px solid rgba(128,128,128,.18);font-size:16px}
+.rl-cp-h b span{color:var(--mute,#888);font-weight:600;margin-left:4px}
+.rl-cp-x{position:absolute;right:10px;bottom:6px;width:40px;height:40px;border:0;border-radius:50%;background:rgba(128,128,128,.12);font-size:16px;cursor:pointer;color:inherit}
+.rl-cp-l{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:6px 14px calc(90px + var(--kb,0px));-webkit-overflow-scrolling:touch}
+.rl-cp-e{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:50vh;text-align:center}
+.rl-cp .rl-c{display:flex;gap:10px;padding:10px 0;align-items:flex-start}
+.rl-cp .rl-c.sub{padding-left:44px}
+.rl-cb{flex:1;min-width:0;font-size:14px}
+.rl-cb .muted{font-size:12px}
+.rl-cb p{margin:2px 0 4px;line-height:1.38;word-break:break-word}
+.rl-ca{display:flex;gap:14px}
+.rl-ca button{border:0;background:none;padding:2px 0;font:700 12px var(--body,Inter);color:var(--mute,#888);cursor:pointer}
+.rl-cl-h{flex:none;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--mute,#888);font:600 11px var(--body,Inter);padding:4px 2px;cursor:pointer;min-width:30px}
+.rl-cl-h.on{color:#FF3B5C}
+.rl-cp-in{position:absolute;left:0;right:0;bottom:var(--kb,0px);background:var(--card,#fff);border-top:1px solid rgba(128,128,128,.18);padding:8px 10px calc(8px + max(0px, env(safe-area-inset-bottom) - var(--kb,0px)));display:flex;flex-direction:column;gap:6px}
+.rl-cp-row{display:flex;align-items:flex-end;gap:8px}
+.rl-cp-row .av{flex:none;margin-bottom:6px}
+.rl-cp-in textarea{flex:1;min-width:0;min-height:44px;max-height:130px;resize:none;border-radius:22px;border:1px solid rgba(128,128,128,.28);background:var(--soft,#f2f2f2);color:inherit;padding:11px 16px;font:inherit;font-size:16px;line-height:1.35;outline:none}
+.rl-cp-s{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.rl-cp .cbar{margin:0}
+@media(min-width:700px){.rl-cp{left:auto;width:440px;box-shadow:-10px 0 40px rgba(0,0,0,.25)}}

@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.61.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.62.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
 if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) { const vp = document.querySelector('meta[name=viewport]'); if (vp && !/maximum-scale/.test(vp.content)) vp.content += ', maximum-scale=1'; }
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
@@ -1940,10 +1940,23 @@ function msgCtx(mEl, px, py) {
   box.style.left = x + 'px'; box.style.top = y + 'px';
   const f = box.querySelector('button'); f && f.focus({ preventScroll: true });
 }
+// 😍 reaksiyani bosib tursa / o'ng tugma: kim qanday reaksiya bosgani (hamma ko'ra oladi)
+function rxWho(c, m, only) {
+  const all = Object.entries(m.reacts || {}).filter(([, v]) => v && v.length), tot = all.reduce((n, [, v]) => n + v.length, 0); if (!tot) return;
+  const rows = all.filter(([e]) => !only || e === only).flatMap(([e, ids]) => ids.map(id => [e, user(id)])).filter(([, x]) => x);
+  sheet(`<h2>😍 Reaksiyalar (${tot})</h2><div class="row" style="gap:6px;flex-wrap:wrap;margin:-4px 0 10px"><button class="pill${!only ? ' on' : ''}" data-act="rxwho" data-c="${c.id}" data-m="${m.id}">Hammasi ${tot}</button>${all.map(([e, v]) => `<button class="pill${only === e ? ' on' : ''}" data-act="rxwho" data-c="${c.id}" data-m="${m.id}" data-e="${esc(e)}">${esc(e)} ${v.length}</button>`).join('')}</div>
+    <div class="card" style="padding:4px 16px">${rows.map(([e, x]) => `<a href="/@${esc(x.u)}" data-link class="li">${avatar(x, 40)}<span style="flex:1;min-width:0"><b>${esc(x.name)}</b><span class="muted" style="display:block">@${esc(x.u)}</span></span><span class="rd-rx">${esc(e)}</span></a>`).join('')}</div>`);
+}
+document.addEventListener('contextmenu', e => { const b = e.target.closest('#msgs .reacts .rx'); if (!b) return; e.preventDefault(); e.stopImmediatePropagation(); const c = DB.chats.find(x => x.id === b.dataset.c), m = c && c.msgs.find(x => x.id === b.dataset.m); if (m) rxWho(c, m, b.dataset.e); }, true);
+(() => { let t = null, sx = 0, sy = 0; // telefonda reaksiyani bosib turish
+  document.addEventListener('touchstart', e => { const b = e.target.closest('#msgs .reacts .rx'); clearTimeout(t); if (!b || e.touches.length > 1) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; t = setTimeout(() => { t = null; LP_FIRED = Date.now(); navigator.vibrate && navigator.vibrate(12); const c = DB.chats.find(x => x.id === b.dataset.c), m = c && c.msgs.find(x => x.id === b.dataset.m); if (m) rxWho(c, m, b.dataset.e); }, 420); }, { passive: true });
+  document.addEventListener('touchmove', e => { if (t && Math.hypot(e.touches[0].clientX - sx, e.touches[0].clientY - sy) > 8) { clearTimeout(t); t = null; } }, { passive: true });
+  ['touchend', 'touchcancel'].forEach(ev => document.addEventListener(ev, () => { clearTimeout(t); t = null; }, { passive: true, capture: true }));
+})();
 document.addEventListener('contextmenu', e => { const mEl = e.target.closest('#msgs .m[data-msg]'); if (!mEl || e.target.closest('a[href^="http"], img') && e.shiftKey) return; e.preventDefault(); msgCtx(mEl, e.clientX, e.clientY); });
 (() => { // telefonda: bosib turish (0,45 s)
   let t = null, sx = 0, sy = 0;
-  document.addEventListener('touchstart', e => { const mEl = e.target.closest('#msgs .m[data-msg]'); clearTimeout(t); if (!mEl || e.touches.length > 1) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; t = setTimeout(() => { t = null; LP_FIRED = Date.now(); msgCtx(mEl); }, 450); }, { passive: true });
+  document.addEventListener('touchstart', e => { const mEl = e.target.closest('#msgs .m[data-msg]'); clearTimeout(t); if (!mEl || e.touches.length > 1 || e.target.closest('.reacts .rx')) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; t = setTimeout(() => { t = null; LP_FIRED = Date.now(); msgCtx(mEl); }, 450); }, { passive: true });
   document.addEventListener('touchmove', e => { if (t && Math.hypot(e.touches[0].clientX - sx, e.touches[0].clientY - sy) > 8) { clearTimeout(t); t = null; } }, { passive: true });
   ['touchend', 'touchcancel', 'scroll'].forEach(ev => document.addEventListener(ev, () => { clearTimeout(t); t = null; }, { passive: true, capture: true }));
 })();
@@ -2971,6 +2984,7 @@ document.addEventListener('click', async e => {
       break;
     }
     case 'react': {
+      if (el.classList.contains('rx') && Date.now() - LP_FIRED < 800) break; // bosib turilgan edi — reaksiya almashmaydi
       const c = DB.chats.find(x => x.id === el.dataset.c), m = c && c.msgs.find(x => x.id === el.dataset.m), e2 = el.dataset.e; if (!m) break;
       m.reacts = m.reacts || {};
       const had = (m.reacts[e2] || []).includes(u.id), mineN = Object.keys(m.reacts).filter(k => (m.reacts[k] || []).includes(u.id)).length;
@@ -3188,8 +3202,9 @@ document.addEventListener('click', async e => {
     case 'cancelbar': CH.reply = null; CH.edit = null; render(); break;
     case 'm-copy': { const m = DB.chats.find(x => x.id === el.dataset.c).msgs.find(x => x.id === el.dataset.m); closeSheet(); try { await navigator.clipboard.writeText(m.text); toast('Nusxa olindi'); } catch (err) { toast('Nusxa olib bo‘lmadi', true); } break; }
     case 'm-pin': { const c = DB.chats.find(x => x.id === el.dataset.c); if (!c || !canPin(c)) break; const next = c.pin === el.dataset.m ? null : el.dataset.m; c.pin = next; closeSheet(); render(); server({ t: 'pin', chat: c.id, msg: next }, next ? 'Qadaldi 📌' : 'Olib tashlandi'); break; }
+    case 'rxwho': { const c = DB.chats.find(x => x.id === el.dataset.c), m = c && c.msgs.find(x => x.id === el.dataset.m); if (m) rxWho(c, m, el.dataset.e); break; }
     case 'm-fwd': {
-      const list = DB.chats.filter(x => x.members.includes(u.id));
+      const list = DB.chats.filter(x => x.members.includes(u.id)).sort((a, b) => (b.msgs.at(-1)?.t || 0) - (a.msgs.at(-1)?.t || 0)); // eng so'nggi suhbatlar tepada
       sheet(`<h2>Kimga uzatamiz?</h2><div class="card" style="padding:4px 16px">${list.map(x => `<button class="li" style="width:100%;text-align:left" data-act="fwdto" data-c="${el.dataset.c}" data-m="${el.dataset.m}" data-to="${x.id}">${chatAv(x, u, 40)}<b>${esc(chatName(x, u))}</b></button>`).join('')}</div>`);
       break;
     }
@@ -3615,7 +3630,7 @@ addEventListener('beforeinstallprompt', e => {
   e.preventDefault(); DEFER = e; instFab();
   if (document.querySelector('.inst-sheet')) showInstall(true); else instMaybe();
 });
-addEventListener('appinstalled', () => { try { localStorage.setItem('lz_and_inst', '1'); } catch (e) {} instDone(); DEFER = null; instFab(); if (document.querySelector('.inst-sheet')) closeSheet(); toast('Lahzam o‘rnatildi 🎉'); setTimeout(maybeAskPush, 1500); });
+addEventListener('appinstalled', () => { try { localStorage.setItem('lz_and_inst', '1'); } catch (e) {} instDone(); DEFER = null; instFab(); if (document.querySelector('.inst-sheet')) closeSheet(); toast('📲 Lahzam 1 daqiqa ichida bosh ekraningizga tushadi', false, 6000); setTimeout(maybeAskPush, 1500); });
 let FAB_OFF = false;
 // 🤖 Android'da ro'yxatdan o'tgandan keyin sayt o'rniga katta "O'rnatish" ekrani chiqadi — Lahzam ilova sifatida ishlatiladi
 const andNeed = () => ANDROID && !standalone() && !!SESSION && route()[0] !== 'auth';
@@ -3650,7 +3665,7 @@ async function doInstall() {
   if (!DEFER) { showInstall(true); return; }
   const d = DEFER; DEFER = null; instFab(); d.prompt();
   const ch = await d.userChoice.catch(() => ({}));
-  if (ch.outcome === 'accepted') { instDone(); try { localStorage.setItem('lz_and_inst', '1'); } catch (e) {} closeSheet(); toast('Lahzam o‘rnatilmoqda 📲'); }
+  if (ch.outcome === 'accepted') { instDone(); try { localStorage.setItem('lz_and_inst', '1'); } catch (e) {} closeSheet(); toast('📲 Lahzam 1 daqiqa ichida bosh ekraningizga tushadi', false, 6000); }
   else { instLater(); closeSheet(); toast('1 daqiqadan keyin yana eslatamiz 📲'); }
 }
 const instKey = 'lahzam_inst_never', INST_LATER = 'lahzam_inst_later';
@@ -3946,7 +3961,7 @@ after.reels = () => {
 // boshqa sahifaga o'tilganda videolar to'xtaydi va xotira bo'shaydi
 window.addEventListener('popstate', () => setTimeout(rlLeaveCheck, 0));
 document.addEventListener('click', e => { if (e.target.closest('a[data-link]')) setTimeout(rlLeaveCheck, 0); }, true);
-function rlLeaveCheck() { if (route()[0] === 'reels') return; document.body.classList.remove('rl-on'); document.querySelectorAll('.rl-s video').forEach(v => { try { v.pause(); } catch (e) {} }); rlViewFlush(); }
+function rlLeaveCheck() { if (route()[0] === 'reels') return; if ($('#rl-cp')) rlCmtClose(true); document.body.classList.remove('rl-on'); document.querySelectorAll('.rl-s video').forEach(v => { try { v.pause(); } catch (e) {} }); rlViewFlush(); }
 
 async function rlMore() {
   if (RL.loading || RL.end) return; RL.loading = true;
@@ -3980,6 +3995,7 @@ function rlSlide(x, i) {
     <video class="${tall ? 'cover' : ''}" playsinline webkit-playsinline loop muted preload="none" ${x.poster ? `poster="${rlEsc(x.poster)}"` : ''} disablepictureinpicture></video>
     <div class="rl-tap" data-ract="tap" aria-hidden="true"></div>
     <span class="rl-big" aria-hidden="true"></span>
+    <span class="rl-2x" aria-hidden="true">2x ▶▶</span>
     ${x.hid ? '<span class="rl-hid">🚫 Yashirilgan (faqat siz va moderator ko‘radi)</span>' : ''}
     <div class="rl-side">
       <button data-ract="like" aria-label="Yoqtirish" class="${x.liked ? 'on' : ''}">${RLI.heart(x.liked)}<span>${rlNum(x.likes)}</span></button>
@@ -4061,7 +4077,17 @@ async function rlProfile() {
   RL_PF.set(uid, { at: Date.now(), list: r.list }); draw(r.list);
 }
 /* ---------------- 👆 Amallar ---------------- */
-let RL_TAPT = 0, RL_TAPX = null;
+let RL_TAPT = 0, RL_TAPX = null, RL_FAST = 0;
+// ⏩ chekkasini bosib tursa — 2x tezlik (qo'yib yuborsa — oddiy). O'rtasi — oddiy bosish
+(() => { let t = null, v = null, sx = 0, sy = 0;
+  const stop = () => { clearTimeout(t); t = null; if (v) { v.playbackRate = 1; v.closest('.rl-s')?.classList.remove('fast'); v = null; RL_FAST = Date.now(); } };
+  document.addEventListener('pointerdown', e => { const tap = e.target.closest('.rl-tap'); if (!tap || e.button > 0) return; const r = tap.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width; if (fx > .28 && fx < .72) return;
+    sx = e.clientX; sy = e.clientY; const vid = tap.closest('.rl-s').querySelector('video');
+    t = setTimeout(() => { t = null; if (vid.paused) return; v = vid; v.playbackRate = 2; v.closest('.rl-s').classList.add('fast'); navigator.vibrate && navigator.vibrate(10); }, 300); });
+  document.addEventListener('pointermove', e => { if (t && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) { clearTimeout(t); t = null; } });
+  ['pointerup', 'pointercancel'].forEach(ev => document.addEventListener(ev, stop));
+  document.addEventListener('contextmenu', e => { if (e.target.closest('.rl-tap')) e.preventDefault(); });
+})();
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-ract]'); if (!el) return;
   e.preventDefault();
@@ -4078,6 +4104,7 @@ document.addEventListener('click', async e => {
     }
     case 'mute': if (RL.forced) { RL.forced = false; RL.muted = false; } else RL.muted = !RL.muted; try { localStorage.setItem('lz_rl_mute', RL.muted ? '1' : '0'); } catch (er) {} document.querySelectorAll('.rl-s video').forEach(v => v.muted = RL.muted); { const cv = document.querySelectorAll('.rl-s video')[RL.idx]; cv && cv.play().catch(() => {}); } rlSndIcons(); break;
     case 'tap': { // bir marta: pauza/davom; ikki marta: layk ❤️
+      if (Date.now() - RL_FAST < 400) break; // 2x tezlikdan qo'yib yuborildi — pauza qilinmaydi
       const v = s.querySelector('video'), t = Date.now();
       if (RL.forced && !RL.muted) { RL.forced = false; document.querySelectorAll('.rl-s video').forEach(x => x.muted = false); v.play().catch(() => {}); rlSndIcons(); break; } // brauzer ovozni to'sgan bo'lsa — birinchi bosish ovozni yoqadi
       if (t - RL_TAPT < 300) { clearTimeout(RL_TAPX); RL_TAPT = 0; rlBurst(s, e); if (!x.liked) rlLike(s, x); break; }
@@ -4095,8 +4122,12 @@ document.addEventListener('click', async e => {
     case 'open': closeSheet(); go('/r/' + el.dataset.id); break;
     case 'sendto': rlSendTo(Number(el.dataset.id), el.dataset.c); break;
     case 'copy': { const url = location.origin + '/r/' + el.dataset.id; closeSheet(); try { if (navigator.share) await navigator.share({ title: 'Lahzam Reels', url }); else { await navigator.clipboard.writeText(url); toast('🔗 Havola nusxalandi'); } } catch (er) {} break; }
-    case 'csend': rlCmtSend(Number(el.dataset.id)); break;
-    case 'cdel': { const cid = Number(el.dataset.cid), id = Number(el.dataset.id); const r = await api('act', { method: 'POST', body: { t: 'rcdel', cid } }); if (r.ok) { const xx = RL.list.find(q => q.id === id); if (xx) { xx.cmts = Math.max(0, xx.cmts - 1); rlCounts(xx); } rlCmts(xx || { id }); } break; }
+    case 'csend': rlCmtSend(); break;
+    case 'cclose': rlCmtClose(); break;
+    case 'clike': rlCLike(Number(el.dataset.cid)); break;
+    case 'creply': { const c = RLC.list.find(q => q.id === Number(el.dataset.cid)); if (!c) break; RLC.reply = { id: c.id, un: c.un }; rlReplyBar(); const t = $('#rl-ct'); if (t) t.focus(); break; }
+    case 'creply-x': RLC.reply = null; rlReplyBar(); $('#rl-ct')?.focus(); break;
+    case 'cdel': { const cid = Number(el.dataset.cid), id = RLC.id; if (!confirm('Izoh o‘chirilsinmi?')) break; const gone = new Set([cid, ...RLC.list.filter(c => c.p === cid).map(c => c.id)]); RLC.list = RLC.list.filter(c => !gone.has(c.id)); rlCmtDraw(); RL_CMTS.set(id, RLC.list.slice()); const xx = RL.list.find(q => q.id === id); if (xx) { xx.cmts = Math.max(0, xx.cmts - gone.size); rlCounts(xx); } const r = await api('act', { method: 'POST', body: { t: 'rcdel', cid } }); if (!r.ok) toast(r.message || 'Bo‘lmadi', true); break; }
     case 'pick': $('#rl-file')?.click(); break;
     case 'pfopen': RL_START_ID = Number(el.dataset.id); RL.key = '#'; go('/reels/@' + el.dataset.u); break;
     case 'post': rlUpload(); break;
@@ -4129,27 +4160,65 @@ function rlForget(ids) {
 }
 function rlDrop(id) { rlForget([id]); rlFeedSave(); if (route()[0] === 'reels') rlBuild(true); else if (route()[0] === 'profile') rlProfile(); }
 
-/* 💬 Izohlar */
+/* 💬 Izohlar — Instagramdek butun ekran: layk, javob, yozish maydoni klaviatura ustida */
+const RLC = { id: 0, list: [], reply: null };
+const RL_CLIKED = (() => { try { return new Set(JSON.parse(localStorage.getItem('lz_rl_cliked')) || []); } catch (e) { return new Set(); } })();
+const rlCLikedSave = () => { try { localStorage.setItem('lz_rl_cliked', JSON.stringify([...RL_CLIKED].slice(-3000))); } catch (e) {} };
+function rlCmtRow(c, own) {
+  const a = user(c.uid), u = me(), liked = RL_CLIKED.has(c.id), n = (c.lk || 0);
+  return `<div class="rl-c${c.p ? ' sub' : ''}" data-cid="${c.id}">${a ? avatar(a, c.p ? 28 : 34) : `<span class="av" style="width:34px;height:34px;border-radius:50%;background:#555;display:inline-flex;align-items:center;justify-content:center">${rlEsc((c.nm || '?')[0])}</span>`}
+    <div class="rl-cb"><div><b>${rlEsc(c.nm || c.un)}</b> <span class="muted">${c.tmp ? 'yuborilmoqda…' : ago(c.t)}</span></div><p>${linkify(c.text, false)}</p>
+      <div class="rl-ca">${c.tmp ? '' : `<button data-ract="creply" data-cid="${c.id}">Javob berish</button>`}${u && !c.tmp && (c.uid === u.id || own || isAdmin()) ? `<button data-ract="cdel" data-cid="${c.id}" data-id="${RLC.id}">O‘chirish</button>` : ''}</div></div>
+    ${c.tmp ? '' : `<button class="rl-cl-h${liked ? ' on' : ''}" data-ract="clike" data-cid="${c.id}" aria-label="Yoqtirish">${RLI.heart(liked).replace('width="30" height="30"', 'width="18" height="18"').replace(/stroke="#fff"/, 'stroke="currentColor"')}<span>${n ? rlNum(n) : ''}</span></button>`}</div>`;
+}
+function rlCmtDraw() {
+  const cl = $('#rl-cl'); if (!cl) return; const x = RL.list.find(q => q.id === RLC.id), own = x && x.mine;
+  const top = RLC.list.filter(c => !c.p || !RLC.list.some(p => p.id === c.p)), kids = id => RLC.list.filter(c => c.p === id);
+  cl.innerHTML = RLC.list.length ? top.map(c => rlCmtRow(c, own) + kids(c.id).map(k => rlCmtRow(k, own)).join('')).join('') : '<div class="rl-cp-e"><div style="font-size:44px">💬</div><b>Hali izoh yo‘q</b><span class="muted">Birinchi bo‘lib yozing</span></div>';
+  const h = $('#rl-cp .rl-cp-h b span'); if (h) h.textContent = RLC.list.length || '';
+}
+function rlReplyBar() { const r = $('#rl-rbar'), t = $('#rl-ct'); if (!r) return; r.innerHTML = RLC.reply ? `<span>↩️ <b>@${rlEsc(RLC.reply.un)}</b> ga javob</span><button type="button" data-ract="creply-x" aria-label="Bekor qilish">✕</button>` : ''; r.hidden = !RLC.reply; if (t) t.placeholder = RLC.reply ? '@' + RLC.reply.un + ' ga javob…' : 'Izoh yozing…'; }
+const rlGrow = t => { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 130) + 'px'; };
 async function rlCmts(x) {
-  if (!x) return;
-  const box = $('#rl-cl');
-  if (!box) sheet(`<h2>Izohlar</h2><div id="rl-cl" class="rl-cl"><div class="rl-empty" style="min-height:120px"><span class="rl-spin dark"></span></div></div>
-    <div class="rl-cin"><input id="rl-ct" maxlength="300" placeholder="Izoh yozing…" autocomplete="off" enterkeyhint="send" data-id="${x.id}"><button class="btn acc" data-ract="csend" data-id="${x.id}" style="border-radius:999px">Yuborish</button></div>`);
-  const r = await api('act', { method: 'POST', body: { t: 'rcmts', id: x.id } }), cl = $('#rl-cl'); if (!cl) return;
-  if (!r.ok) { cl.innerHTML = `<p class="muted">${rlEsc(r.message || 'Yuklab bo‘lmadi')}</p>`; return; }
-  const u = me(), own = RL.list.find(q => q.id === x.id);
-  cl.innerHTML = r.list.length ? r.list.map(c => { const a = user(c.uid); return `<div class="rl-c">${a ? avatar(a, 32) : ''}<div style="flex:1;min-width:0"><b>${rlEsc(c.nm)}</b> <span class="muted" style="font-size:12px">${ago(c.t)}</span><p>${linkify(c.text, false)}</p></div>
-    ${u && (c.uid === u.id || (own && own.mine) || isAdmin()) ? `<button class="rl-cx" data-ract="cdel" data-cid="${c.id}" data-id="${x.id}" aria-label="O‘chirish">✕</button>` : ''}</div>`; }).join('') : '<p class="muted" style="text-align:center;padding:20px 0">Hali izoh yo‘q. Birinchi bo‘ling 💬</p>';
-  cl.scrollTop = cl.scrollHeight;
+  if (!x) return; const u = me(); RLC.id = x.id; RLC.reply = null;
+  if (!$('#rl-cp')) {
+    const d = document.createElement('div'); d.id = 'rl-cp'; d.className = 'rl-cp'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Izohlar');
+    d.innerHTML = `<div class="rl-cp-h"><b>Izohlar <span></span></b><button class="rl-cp-x" data-ract="cclose" aria-label="Yopish">✕</button></div>
+      <div class="rl-cp-l" id="rl-cl"><div class="rl-cp-e"><span class="rl-spin dark"></span></div></div>
+      ${u ? `<div class="rl-cp-in"><div class="cbar" id="rl-rbar" hidden></div><div class="rl-cp-row">${avatar(u, 32)}<textarea id="rl-ct" rows="1" maxlength="300" placeholder="Izoh yozing…" enterkeyhint="send" autocomplete="off"></textarea><button class="rl-cp-s" data-ract="csend" aria-label="Yuborish"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div></div>` : ''}`;
+    document.body.appendChild(d); requestAnimationFrame(() => d.classList.add('open'));
+    const t = $('#rl-ct'); if (t) { t.addEventListener('input', () => rlGrow(t)); t.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); rlCmtSend(); } }); }
+    try { history.pushState({ rlcp: 1 }, ''); } catch (e) {}
+  }
+  rlReplyBar();
+  const hit = RL_CMTS.get(x.id); if (hit) { RLC.list = hit.slice(); rlCmtDraw(); }
+  const r = await api('act', { method: 'POST', body: { t: 'rcmts', id: x.id } }); if (RLC.id !== x.id || !$('#rl-cp')) return;
+  if (!r.ok) { if (!hit) $('#rl-cl').innerHTML = `<div class="rl-cp-e"><span class="muted">${rlEsc(r.message || 'Yuklab bo‘lmadi')}</span></div>`; return; }
+  RLC.list = r.list.concat(RLC.list.filter(c => c.tmp)); RL_CMTS.set(x.id, r.list); rlCmtDraw();
 }
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'rl-ct') { e.preventDefault(); rlCmtSend(Number(e.target.dataset.id)); } });
-async function rlCmtSend(id) {
-  const inp = $('#rl-ct'); const body = (inp && inp.value || '').trim(); if (!body) return; if (typeof guard === 'function' && !guard('reply', body)) return;
-  inp.value = ''; const r = await api('act', { method: 'POST', body: { t: 'rcmt', id, body } });
-  if (!r.ok) { inp.value = body; toast(r.message || 'Bo‘lmadi', true); return; }
-  const x = RL.list.find(q => q.id === id); if (x) { x.cmts++; rlCounts(x); } rlCmts(x || { id });
+const RL_CMTS = new Map();
+function rlCmtClose(fromPop) { const d = $('#rl-cp'); if (!d) return; d.classList.remove('open'); setTimeout(() => d.remove(), 220); RLC.reply = null; if (!fromPop) try { if (history.state && history.state.rlcp) history.back(); } catch (e) {} }
+window.addEventListener('popstate', () => { if ($('#rl-cp')) rlCmtClose(true); });
+async function rlCmtSend() {
+  const t = $('#rl-ct'), id = RLC.id; const body = (t && t.value || '').trim(); if (!body || !id) return; if (typeof guard === 'function' && !guard('reply', body)) return;
+  const u = me(), parent = RLC.reply ? RLC.reply.id : undefined, tmp = { id: 'tmp' + Date.now(), uid: u.id, un: u.u, nm: u.name, text: body, t: Date.now(), tmp: true, p: parent };
+  if (parent) { const pc = RLC.list.find(c => c.id === parent); if (pc && pc.p) tmp.p = pc.p; }
+  RLC.list.push(tmp); t.value = ''; rlGrow(t); RLC.reply = null; rlReplyBar(); rlCmtDraw(); t.focus(); // ⚡ darhol ko'rinadi, klaviatura yopilmaydi
+  const row = document.querySelector(`.rl-c[data-cid="${tmp.id}"]`); row && row.scrollIntoView({ block: 'nearest' });
+  const r = await api('act', { method: 'POST', body: { t: 'rcmt', id, body, parent } });
+  const i = RLC.list.indexOf(tmp);
+  if (!r.ok) { if (i > -1) RLC.list.splice(i, 1); rlCmtDraw(); if (t && !t.value) t.value = body; toast(r.message || 'Bo‘lmadi', true); return; }
+  if (i > -1) { RLC.list[i] = { ...tmp, id: r.id, tmp: undefined }; } RL_CMTS.set(id, RLC.list.filter(c => !c.tmp)); rlCmtDraw();
+  const x = RL.list.find(q => q.id === id); if (x) { x.cmts++; rlCounts(x); }
 }
-
+const RL_CLK = new Map();
+function rlCLike(cid) {
+  const c = RLC.list.find(q => q.id === cid); if (!c || c.tmp) return; const on = !RL_CLIKED.has(cid);
+  if (on) RL_CLIKED.add(cid); else RL_CLIKED.delete(cid); rlCLikedSave(); c.lk = Math.max(0, (c.lk || 0) + (on ? 1 : -1)); rlCmtDraw(); navigator.vibrate && navigator.vibrate(8);
+  const st = RL_CLK.get(cid) || { sent: !on }; clearTimeout(st.t);
+  st.t = setTimeout(async () => { const want = RL_CLIKED.has(cid); if (want === st.sent) return; st.sent = want; const r = await api('act', { method: 'POST', body: { t: 'rclike', cid, on: want } }); if (!r.ok) st.sent = !want; }, 700);
+  RL_CLK.set(cid, st);
+}
 /* 📤 Ulashish: chatga (karta bo'lib boradi) yoki havola */
 function rlShare(x) {
   if (!x) return; const u = me(); if (!u) return go('/kirish');

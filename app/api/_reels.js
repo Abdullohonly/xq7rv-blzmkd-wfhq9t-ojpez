@@ -6,7 +6,7 @@ import { r2Ready, r2PresignPut, r2PublicUrl, r2Head, r2DeleteKey, r2EnsureCors, 
 import { cget, cset, cdel } from './_cache.js';
 import { clean } from './_clean.js';
 
-export const REEL_ACTS = ['rleft', 'rup', 'rpost', 'rfeed', 'rget', 'rlike', 'rview', 'rcmts', 'rcmt', 'rcdel', 'rreport', 'rhide', 'rdel', 'rmod', 'ruser'];
+export const REEL_ACTS = ['rclike', 'rleft', 'rup', 'rpost', 'rfeed', 'rget', 'rlike', 'rview', 'rcmts', 'rcmt', 'rcdel', 'rreport', 'rhide', 'rdel', 'rmod', 'ruser'];
 const LIMIT_FREE = 2, LIMIT_PLUS = 10, MAX_BYTES = 40 * 1024 * 1024, MAX_DUR = 61;
 const TYPES = { 'video/mp4': 'mp4', 'video/webm': 'webm' };
 const PUB = u => u ? String(u).replace(/^https:\/\/pub-[a-z0-9]+\.r2\.dev\//, 'https://img.lahzam.uz/') : u;
@@ -104,23 +104,38 @@ export async function reelAct(t, { db, me, uid, b, res, admin, notify }) {
     case 'rcmts': {
       const id = idOf(b.id); if (!id) return bad(res, 'reel');
       const hit = await cget('rc:' + id); if (Array.isArray(hit)) return send(res, 200, { ok: true, list: hit });
-      const rows = await db`select c.id, c.user_id, c.body, c.created_at, u.username, u.name, u.photo from reel_cmts c join users u on u.id = c.user_id where c.reel_id = ${id} order by c.id desc limit 200`;
-      const list = rows.reverse().map(c => ({ id: Number(c.id), uid: Number(c.user_id), un: c.username, nm: c.name, ph: PUB(c.photo && /^https:/.test(c.photo) ? c.photo : null) || undefined, text: c.body, t: new Date(c.created_at).getTime() }));
+      const rows = await db`select c.id, c.user_id, c.body, c.created_at, c.parent_id, c.likes, u.username, u.name, u.photo from reel_cmts c join users u on u.id = c.user_id where c.reel_id = ${id} order by c.id desc limit 300`;
+      const list = rows.reverse().map(c => ({ id: Number(c.id), uid: Number(c.user_id), un: c.username, nm: c.name, ph: PUB(c.photo && /^https:/.test(c.photo) ? c.photo : null) || undefined, text: c.body, t: new Date(c.created_at).getTime(), p: c.parent_id ? Number(c.parent_id) : undefined, lk: c.likes || undefined }));
       await cset('rc:' + id, list, 600); return send(res, 200, { ok: true, list });
     }
     case 'rcmt': {
       const id = idOf(b.id), body = clean(String(b.body || '').replace(/\r/g, '').trim().slice(0, 300)); if (!id || !body) return bad(res, 'Izoh bo‘sh');
       if (!(await rateLimit('rcmt:' + uid, 20, 60))) return send(res, 429, { error: 'rate', message: 'Shoshmang 🙂' });
-      const ins = await db`insert into reel_cmts (reel_id, user_id, body) select id, ${uid}, ${body} from reels where id = ${id} and not is_hidden returning id`;
+      let par = idOf(b.parent) || null, parUid = null;
+      if (par) { const [pc] = await db`select id, user_id, parent_id from reel_cmts where id = ${par} and reel_id = ${id}`; if (!pc) par = null; else { parUid = Number(pc.user_id); if (pc.parent_id) par = Number(pc.parent_id); } } // javobga javob — o'sha ip ichida qoladi
+      const ins = await db`insert into reel_cmts (reel_id, user_id, body, parent_id) select id, ${uid}, ${body}, ${par} from reels where id = ${id} and not is_hidden returning id`;
       if (!ins.length) return send(res, 404, { error: 'gone', message: 'Reel topilmadi' });
       const [r] = await db`update reels set cmts = cmts + 1 where id = ${id} returning user_id`; await cdel('rc:' + id);
       if (r && Number(r.user_id) !== uid) { res._noBump = false; await notify(db, Number(r.user_id), `@${me.username} reelingizga izoh yozdi: “${body.slice(0, 60)}”`, `/r/${id}`, uid); }
+      if (parUid && parUid !== uid && (!r || parUid !== Number(r.user_id))) { res._noBump = false; await notify(db, parUid, `@${me.username} izohingizga javob berdi: “${body.slice(0, 60)}”`, `/r/${id}`, uid); }
       return send(res, 200, { ok: true, id: Number(ins[0].id) });
+    }
+    case 'rclike': { // ❤️ izohga layk
+      const cid = idOf(b.cid); if (!cid) return bad(res, 'izoh');
+      if (!(await rateLimit('rclike:' + uid, 120, 60))) return send(res, 429, { error: 'rate' });
+      let rid = null;
+      if (b.on !== false) { const ins = await db`insert into reel_cmt_likes (cmt_id, user_id) select id, ${uid} from reel_cmts where id = ${cid} on conflict do nothing returning cmt_id`;
+        if (ins.length) { const [c] = await db`update reel_cmts set likes = likes + 1 where id = ${cid} returning reel_id, user_id, likes`; rid = c && Number(c.reel_id);
+          if (c && Number(c.user_id) !== uid && [1, 10, 100].includes(c.likes)) { res._noBump = false; await notify(db, Number(c.user_id), `@${me.username} izohingizni yoqtirdi ❤️`, `/r/${rid}`, uid); } } }
+      else { const del = await db`delete from reel_cmt_likes where cmt_id = ${cid} and user_id = ${uid} returning cmt_id`; if (del.length) { const [c] = await db`update reel_cmts set likes = greatest(0, likes - 1) where id = ${cid} returning reel_id`; rid = c && Number(c.reel_id); } }
+      if (rid) await cdel('rc:' + rid);
+      return send(res, 200, { ok: true });
     }
     case 'rcdel': {
       const cid = idOf(b.cid); if (!cid) return bad(res, 'izoh');
+      const [kids] = await db`select count(*)::int as n from reel_cmts where parent_id = ${cid}`; // javoblari ham birga o'chadi
       const del = await db`delete from reel_cmts c using reels r where c.id = ${cid} and r.id = c.reel_id and (c.user_id = ${uid} or r.user_id = ${uid} or ${admin}) returning c.reel_id`;
-      if (del.length) { await db`update reels set cmts = greatest(0, cmts - 1) where id = ${del[0].reel_id}`; await cdel('rc:' + Number(del[0].reel_id)); }
+      if (del.length) { await db`update reels set cmts = greatest(0, cmts - ${1 + kids.n}) where id = ${del[0].reel_id}`; await cdel('rc:' + Number(del[0].reel_id)); }
       return send(res, 200, { ok: true });
     }
     case 'rreport': { // 🚩 shikoyat: 3 ta bo'lsa avtomatik yashiriladi, owner'ga darhol xabar
