@@ -1365,9 +1365,14 @@ html.snowy .lz-add .lz-ring::after{left:-4px;right:-4px;top:-5%}
 .on-nm{font-size:12px;font-weight:600;max-width:62px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* ===== 🎬 Reels ===== */
+/* 📱 pastki panel: 6 ta tugma ekran kengligini teng to'ldiradi — iPhone (390px) va Android (412px) da bir xil katta */
 .dock .ico{width:56px}
-@media(max-width:400px){.dock .ico{width:52px}.dock{gap:2px}}
-@media(max-width:350px){.dock .ico{width:47px;font-size:9px}}
+@media (max-width:1079px){
+  .dock{gap:0;padding-left:4px;padding-right:4px}
+  .dock .ico,.dock button.ico{flex:1 1 0;width:auto;min-width:0;max-width:84px;height:54px;font-size:11px;letter-spacing:-.01em}
+  .dock .ico .ni{width:25px;height:25px}
+  .dock .num{right:calc(50% - 22px)}
+}
 body.rl-on{overflow:hidden;overscroll-behavior:none;background:#000}
 .rl-page{position:fixed;inset:0;background:#000;color:#fff;z-index:5}
 .rl-page.desk{position:relative;inset:auto;height:calc(100vh - 32px);margin:16px auto;max-width:440px;border-radius:24px;overflow:hidden}
@@ -1440,3 +1445,4 @@ body.rl-on .dock{z-index:20}
 .pf-rt span{display:flex;height:100%;align-items:center;justify-content:center;font-size:30px}
 .pf-rt i{position:absolute;left:6px;bottom:5px;font:700 12px var(--body,Inter);font-style:normal;text-shadow:0 1px 4px rgba(0,0,0,.7)}
 .pf-rt em{position:absolute;right:6px;top:4px;font-style:normal}
+.rd-rx{font-size:24px;line-height:1;flex:none;margin-left:8px}

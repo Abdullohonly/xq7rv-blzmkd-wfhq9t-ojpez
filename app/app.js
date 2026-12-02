@@ -2,7 +2,9 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.59.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.60.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+// 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
+if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) { const vp = document.querySelector('meta[name=viewport]'); if (vp && !/maximum-scale/.test(vp.content)) vp.content += ', maximum-scale=1'; }
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const LIMIT = { reply: 300, msg: 2000 };
 Object.defineProperty(LIMIT, 'post', { get: () => (typeof me === 'function' && me() && me().star ? 1500 : 500) });
@@ -3167,8 +3169,11 @@ document.addEventListener('click', async e => {
     }
     case 'readers': {
       const c = DB.chats.find(x => x.id === el.dataset.c), m = c && c.msgs.find(x => x.id === el.dataset.m); if (!m) break;
-      const r = readersOf(c, m).map(id => user(id)).filter(Boolean);
-      sheet(`<h2>👁 O‘qiganlar (${r.length})</h2><div class="card" style="padding:4px 16px">${r.map(x => `<a href="/@${esc(x.u)}" data-link class="li">${avatar(x, 40)}<span style="flex:1"><b>${esc(x.name)}</b><span class="muted" style="display:block">${clock(c.read[x.id])} da o‘qidi</span></span></a>`).join('')}</div>`); break;
+      // 👁 o'qiganlar + 😍 kim qanday reaksiya bosgan (reaksiya bosgan — albatta o'qigan)
+      const rx = {}; Object.entries(m.reacts || {}).forEach(([e, ids]) => (ids || []).forEach(id => { (rx[id] = rx[id] || []).push(e); }));
+      const ids = [...new Set([...readersOf(c, m), ...Object.keys(rx).map(Number).filter(id => id !== m.uid)])].sort((a, b) => (rx[b] ? 1 : 0) - (rx[a] ? 1 : 0) || (c.read[a] || 0) - (c.read[b] || 0));
+      const r = ids.map(id => user(id)).filter(Boolean), nrx = r.filter(x => rx[x.id]).length;
+      sheet(`<h2>👁 O‘qiganlar (${r.length})</h2>${nrx ? `<p class="muted" style="margin:-6px 0 10px">😍 ${nrx} kishi reaksiya bosgan</p>` : ''}<div class="card" style="padding:4px 16px">${r.map(x => `<a href="/@${esc(x.u)}" data-link class="li">${avatar(x, 40)}<span style="flex:1;min-width:0"><b>${esc(x.name)}</b><span class="muted" style="display:block">${c.read[x.id] && c.read[x.id] >= m.t ? clock(c.read[x.id]) + ' da o‘qidi' : 'reaksiya bosdi'}</span></span>${rx[x.id] ? `<span class="rd-rx">${rx[x.id].map(e => esc(e)).join('')}</span>` : ''}</a>`).join('')}</div>`); break;
     }
     case 'm-reply': closeSheet(); ctxClose(); replyTo(el.dataset.m); break;
     case 'm-edit': CH.edit = el.dataset.m; CH.reply = null; closeSheet(); render(); break;
