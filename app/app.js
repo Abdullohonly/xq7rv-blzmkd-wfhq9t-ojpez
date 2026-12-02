@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.62.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.62.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
 if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) { const vp = document.querySelector('meta[name=viewport]'); if (vp && !/maximum-scale/.test(vp.content)) vp.content += ', maximum-scale=1'; }
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
@@ -1919,14 +1919,15 @@ ${meta}</div></div>`;
 }
 
 /* 💬 Xabar menyusi: kompyuterda o'ng tugma, telefonda bosib turish. Tepada reaksiyalar, pastda amallar */
-const CTXI = { rep: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', fwd: '<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0-6 6v3"/>', save: '<path d="M6 4h12v17l-6-4-6 4z"/>', pin: '<path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/>', del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>' };
+const CTXI = { eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', rep: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', fwd: '<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0-6 6v3"/>', save: '<path d="M6 4h12v17l-6-4-6 4z"/>', pin: '<path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/>', del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>' };
 function ctxClose() { ['mctx', 'mctx-dim'].forEach(i => { const e = document.getElementById(i); if (e) e.remove(); }); document.querySelectorAll('.m.ctx-on').forEach(x => x.classList.remove('ctx-on')); }
 function msgCtx(mEl, px, py) {
   const u = me(); if (!u || !CH.cid) return; const c = DB.chats.find(x => x.id === CH.cid), m = c && c.msgs.find(x => x.id === mEl.dataset.msg); if (!m || m.sys) return;
   ctxClose(); navigator.vibrate && navigator.vibrate(12);
   const mine = m.uid === u.id, plain = !m.game && !m.poll, my = Object.keys(m.reacts || {}).find(k => (m.reacts[k] || []).includes(u.id));
   const B = (act2, ic, label, red) => `<button role="menuitem" class="mc-i${red ? ' red' : ''}" data-act="${act2}" data-c="${c.id}" data-m="${m.id}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CTXI[ic]}</svg>${label}</button>`;
-  const items = (m.tmp || m.sched ? '' : B('m-reply', 'rep', 'Javob berish')) + (m.text ? B('m-copy', 'copy', 'Nusxa olish') : '') + (mine && plain && m.text && !m.tmp ? B('m-edit', 'edit', 'Tahrirlash') : '')
+  const nSeen = mine && !m.tmp && !m.sched && !isSaved(c) ? readersOf(c, m).length + Object.values(m.reacts || {}).flat().filter(x => x !== u.id).length : 0; // 👁 har qanday o'z xabarim — kim ko'rdi
+  const items = (mine && !m.tmp && !m.sched && !isSaved(c) ? B('readers', 'eye', nSeen ? `Kim ko‘rdi (${readersOf(c, m).length})` : 'Hali hech kim ko‘rmadi') : '') + (m.tmp || m.sched ? '' : B('m-reply', 'rep', 'Javob berish')) + (m.text ? B('m-copy', 'copy', 'Nusxa olish') : '') + (mine && plain && m.text && !m.tmp ? B('m-edit', 'edit', 'Tahrirlash') : '')
     + (!m.game && !m.tmp ? B('m-fwd', 'fwd', 'Uzatish') : '') + (!m.game && !m.tmp && !isSaved(c) ? B('m-save', 'save', 'Saqlash') : '') + (canPin(c) && !m.tmp ? B('m-pin', 'pin', c.pin === m.id ? 'Qadashni olib tashlash' : 'Qadash') : '')
     + (canDelMsg(c, m) ? B('delmsg', 'del', 'O‘chirish', true) : '');
   const dim = document.createElement('div'); dim.id = 'mctx-dim'; document.body.appendChild(dim);
