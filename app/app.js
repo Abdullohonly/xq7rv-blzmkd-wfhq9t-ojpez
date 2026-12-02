@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.62.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.62.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
 if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) { const vp = document.querySelector('meta[name=viewport]'); if (vp && !/maximum-scale/.test(vp.content)) vp.content += ', maximum-scale=1'; }
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
@@ -398,7 +398,9 @@ const OWNER_PILL = '<span class="founder owner-pill">Owner</span>';
 const LEVELS = [[200, '🎓', 'Ustoz'], [50, '📚', 'Bilimdon'], [10, '🤝', 'Yordamchi']];
 const levelOf = u => u && !u.system ? LEVELS.find(([n]) => foydaliCount(u.id) >= n) : null;
 const levelPill = u => { const l = levelOf(u); return l ? ` <span class="lvl" title="${l[2]}: ${l[0]}+ ⭐">${l[1]} ${l[2]}</span>` : ''; };
-const founderPill = u => !u ? '' : (u.owner ? ' ' + OWNER_PILL : isFounder(u) ? ' <span class="founder" title="Lahzamning birinchi 50 a’zosidan biri">OG</span>' : '') + levelPill(u);
+// 🏅 maxsus nishon (masalan "67" — 67-a'zo) — OG o'rnida chiqadi
+const badgeHtml = u => u.badge ? `<span class="founder" title="Lahzamning ${esc(u.badge)}-a’zosi">${esc(u.badge)}</span>` : isFounder(u) ? '<span class="founder" title="Lahzamning birinchi 50 a’zosidan biri">OG</span>' : '';
+const founderPill = u => !u ? '' : (u.owner ? ' ' + OWNER_PILL : (u.badge || isFounder(u)) ? ' ' + badgeHtml(u) : '') + levelPill(u);
 let toastT;
 function toast(msg, warn) { const el = $('#toast'); el.textContent = msg; el.className = 'toast show' + (warn ? ' warn' : ''); clearTimeout(toastT); toastT = setTimeout(() => el.className = 'toast', warn ? 3200 : 2000); }
 async function hash(s) { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('lahzam:' + s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); } catch (e) { return 'x' + s.length + s; } }
@@ -2138,7 +2140,7 @@ function profile(name) {
     <div class="pmain"><span class="pav">${own ? `<span class="av-edit">${p.photo ? `<button class="av-open" data-act="avview" data-src="${esc(p.photo)}" data-n="${esc(p.name)}" aria-label="Profil rasmini ochish">${avatar(p, 112)}</button>` : `<button class="av-open" data-act="editprofile" aria-label="Profil rasmini qo‘yish">${avatar(p, 112)}</button>`}<button class="cam" data-act="editprofile" aria-label="Profil rasmini almashtirish">📷</button></span>`
       : p.photo ? `<button class="av-open" data-act="avview" data-src="${esc(p.photo)}" data-n="${esc(p.name)}" aria-label="Profil rasmini ochish">${avatar(p, 112)}</button>` : avatar(p, 112)}</span>
       <div class="pname">${NM(p, true)}</div>
-      <div class="row" style="justify-content:center;gap:8px;margin-top:2px"><span class="muted" style="font-size:14px">@${esc(p.u)}</span>${p.owner ? OWNER_PILL : isFounder(p) ? '<span class="founder" title="Lahzamning birinchi 50 a’zosidan biri">OG</span>' : ''}${p.star && !p.owner ? '<a href="/plus" data-link class="founder star-pill">✦ Lahzam+</a>' : ''}</div>
+      <div class="row" style="justify-content:center;gap:8px;margin-top:2px"><span class="muted" style="font-size:14px">@${esc(p.u)}</span>${p.owner ? OWNER_PILL : (p.badge || isFounder(p)) ? badgeHtml(p) : ''}${p.star && !p.owner ? '<a href="/plus" data-link class="founder star-pill">✦ Lahzam+</a>' : ''}</div>
       ${medalsOf(p.id).length ? `<a href="/oyinlar" data-link class="medals">${medalsOf(p.id).map(x => `<span>${x.m} ${esc(x.g)}</span>`).join('')}</a>` : ''}
       ${p.bd || p.sk ? `<div class="row" style="justify-content:center;gap:6px;margin-top:8px;flex-wrap:wrap">${p.sk ? `<span class="pchip" title="Kun savoliga ketma-ket javob bergan kunlar">🔥 ${p.sk} kun</span>` : ''}${p.bd ? `<span class="pchip${bdToday(p.bd) ? ' bd-on' : ''}">${bdToday(p.bd) ? '🎉 Bugun tug‘ilgan kuni!' : '🎂 ' + bdText(p.bd)}</span>` : ''}</div>` : ''}
       ${p.bio ? `<p style="margin:10px 0 0;max-width:320px">${linkify(p.bio, canLink(p))}</p>` : ''}
@@ -2291,7 +2293,7 @@ function settings() {
     <h3 class="set-h">Akkaunt</h3>
     <div class="card" style="padding:2px 16px">
       ${row('📧 Gmail', esc(S.email || '—'), '<span class="tag green">Google ✓</span>')}
-      ${row('🏅 Raqamingiz', `Lahzamdagi #${realUsers().findIndex(x => x.id === u.id) + 1}-foydalanuvchi`, u.owner ? OWNER_PILL : isFounder(u) ? '<span class="founder" title="Lahzamning birinchi 50 a’zosidan biri">OG</span>' : '')}
+      ${row('🏅 Raqamingiz', `Lahzamdagi #${realUsers().findIndex(x => x.id === u.id) + 1}-foydalanuvchi`, u.owner ? OWNER_PILL : (u.badge || isFounder(u)) ? badgeHtml(u) : '')}
       ${row('📅 Qo‘shilgan sana', uzDate(u.joined, true), '')}
       ${IS_PWA ? lockRows() : ''}
       ${isOwnerSession() ? '' : `<button class="li set-row" id="set-pw" style="width:100%;text-align:left" data-act="pwchange"><span style="flex:1"><b>🔑 ${S.hasPassword ? 'Parolni almashtirish' : 'Parol qo‘yish'}</b><span class="muted" style="display:block">Username va parol bilan kirish uchun</span></span>›</button>
