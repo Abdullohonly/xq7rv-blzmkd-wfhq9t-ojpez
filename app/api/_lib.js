@@ -249,6 +249,7 @@ export const GIFTS = {
   btc: { n: 'Bitcoin', total: 10, base: 10000, r: 'noyob', fixed: true },
   gramcoin: { n: 'Gramcoin', total: 10, base: 5000, r: 'noyob', fixed: true },
   ferz: { n: 'Ferz', total: 1, base: 0, r: 'yagona', special: true }, // 👑 faqat @raxmatullo uchun, sotilmaydi va jo'natilmaydi
+  xlop: { n: 'Oltin xlopushka', total: 1, base: 0, r: 'yagona', special: true }, // 🎬 Lahzamdagi birinchi reel uchun (@zak1rovna_2502), sotilmaydi va jo'natilmaydi
 };
 export const GIFT_LAUNCH_END = Date.parse('2026-12-06T19:00:00+05:00'); // ilk hafta: 20% arzon
 export const GIFT_SENDS = 3;

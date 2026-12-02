@@ -114,7 +114,7 @@ export default async function handler(req, res) {
         rd as (select chat_id from my union select id from chats where ${admin} and kind = 'group' and access = 'open'),
         vis as (select id from chats where id in (select chat_id from chat_members where user_id = ${uid}) or (kind = 'group' and access in ('open', 'ask')))
       select (now() at time zone 'Asia/Tashkent')::date::text as day,
-      concat_ws(':', (select count(*) || '.' || coalesce(sum(hashtext(concat_ws('|', username, name, bio, color, star_color, cover, star_until, is_blocked, pinned_post, hide_online, hide_read, length(photo), right(photo, 24), warns, dm_from, rr_off, bday, streak, streak_day, badge))), 0) from users),
+      concat_ws(':', (select count(*) || '.' || coalesce(sum(hashtext(concat_ws('|', username, name, bio, color, star_color, cover, star_until, is_blocked, pinned_post, hide_online, hide_read, length(photo), right(photo, 24), warns, dm_from, rr_off, bday, streak, streak_day, badge, gift_new))), 0) from users),
         (select count(*) || '.' || coalesce(sum(hashtext(follower_id || '>' || followee_id)), 0) from follows)) as u,
       concat_ws(':', (select count(*) || '.' || coalesce(max(id), 0) || '.' || coalesce(sum(length(body)), 0) || '.' || count(*) filter (where is_hidden) || '.' || count(*) filter (where created_at > now()) || '.' || coalesce(sum(hashtext(coalesce(poll::text, ''))), 0) || '.' || coalesce(sum(hashtext(coalesce(boost_until::text, '') || coalesce(right(img2, 24), ''))), 0) from posts),
         (select count(*) || '.' || coalesce(sum(hashtext(post_id || '>' || user_id)), 0) from post_likes), (select count(*) || '.' || coalesce(sum(opt), 0) from post_votes),
@@ -150,7 +150,7 @@ export default async function handler(req, res) {
     const needC = need('c') || need('m'); // chatlar ro'yxati; xabarlarning o'zi faqat need('m') da (o'qildi belgisi o'zgarsa xabarlar qayta yuklanmaydi)
     if ((req.query && req.query.fp === fp) || (cl && !KEYS.some(need))) { await seenQ.catch(() => {}); res.setHeader('Cache-Control', 'private, no-store'); const on = await onQ.catch(() => null); return send(res, 200, { same: 1, fs, g: gkey(admin, uvMe), on: on || undefined }); }
     const [users, follows, posts0, likes, replies, myReports, chats, members, notifs, stars, daily, dq, pvotes] = await Promise.all([
-      need('u') ? memo('u' + F.u, 60000, () => db`select id, username, name, bio, color, badge, is_system, is_blocked, created_at, dm_from, rr_off, warns, lower(email) = any(${OWNER_EMAILS}) as is_owner, coalesce(star_until > now(), false) or lower(email) = any(${OWNER_EMAILS}) as is_star, star_color, cover, pinned_post, hide_online, hide_read, bday,
+      need('u') ? memo('u' + F.u, 60000, () => db`select id, username, name, bio, color, badge, gift_new, is_system, is_blocked, created_at, dm_from, rr_off, warns, lower(email) = any(${OWNER_EMAILS}) as is_owner, coalesce(star_until > now(), false) or lower(email) = any(${OWNER_EMAILS}) as is_star, star_color, cover, pinned_post, hide_online, hide_read, bday,
            case when streak_day >= (now() at time zone 'Asia/Tashkent')::date - 1 then streak else 0 end as sk,
            case when photo is null then null else substr(md5(photo), 1, 10) end as ph, case when photo like 'https://%' then photo end as purl,
            coalesce(last_seen > now() - interval '150 seconds', false) as online, (extract(epoch from date_trunc('minute', last_seen)) * 1000)::bigint as ls
@@ -270,7 +270,7 @@ export default async function handler(req, res) {
         id: Number(u.id), u: u.username, name: u.name, bio: u.bio, color: u.color, system: u.is_system || undefined,
         blocked: u.is_blocked || undefined, joined: ms(u.created_at), photo: PUB(u.purl) || photoUrl(u.id, u.ph), // R2/Google rasmi — to'g'ridan-to'g'ri (server orqali emas: tezroq, CPU sarflanmaydi)
         owner: u.is_owner || undefined,
-        badge: u.badge || undefined, star: u.is_star || undefined, starColor: u.is_star ? (u.star_color || 'tilla') : undefined, cover: u.is_star && u.cover ? u.cover : undefined, pin: u.is_star && u.pinned_post ? 'p' + u.pinned_post : undefined,
+        badge: u.badge || undefined, gnew: u.gift_new && Number(u.id) === Number(me.id) ? Number(u.gift_new) : undefined, star: u.is_star || undefined, starColor: u.is_star ? (u.star_color || 'tilla') : undefined, cover: u.is_star && u.cover ? u.cover : undefined, pin: u.is_star && u.pinned_post ? 'p' + u.pinned_post : undefined,
         // ⭐ Ko'rinmas rejim: onlayn holat va oxirgi ko'rilgan vaqt boshqalarga ko'rinmaydi
         on: u.online && Number(u.id) !== uid && !(u.is_star && u.hide_online) || undefined, ls: u.ls && !(u.is_star && u.hide_online && Number(u.id) !== uid) ? Number(u.ls) : undefined,
         bd: u.bday || undefined, sk: u.sk > 0 ? u.sk : undefined,

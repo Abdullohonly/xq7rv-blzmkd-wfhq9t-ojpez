@@ -1487,3 +1487,17 @@ body.rl-on .dock{z-index:20}
 .rl-cp-s{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .rl-cp .cbar{margin:0}
 @media(min-width:700px){.rl-cp{left:auto;width:440px;box-shadow:-10px 0 40px rgba(0,0,0,.25)}}
+
+/* 🎁 Yangi sovg'a oynasi */
+.gnew{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(6,6,10,.82);opacity:0;transition:opacity .25s ease;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.gnew.on{opacity:1}
+.gnew-rays{position:absolute;left:50%;top:42%;width:900px;height:900px;margin:-450px 0 0 -450px;background:repeating-conic-gradient(from 0deg,rgba(255,214,107,.16) 0 8deg,transparent 8deg 22deg);border-radius:50%;-webkit-mask:radial-gradient(circle,#000 18%,transparent 62%);mask:radial-gradient(circle,#000 18%,transparent 62%);animation:gnewSpin 18s linear infinite;pointer-events:none}
+@keyframes gnewSpin{to{transform:rotate(360deg)}}
+.gnew-in{position:relative;width:100%;max-width:380px;text-align:center;color:#F4F1EA;background:radial-gradient(circle at 50% 30%,var(--glow) 0,#15151C 70%);border:1px solid rgba(255,214,107,.35);border-radius:30px;padding:26px 22px 22px;box-shadow:0 30px 80px rgba(0,0,0,.5),0 0 60px rgba(255,214,107,.15);transform:scale(.86);transition:transform .35s cubic-bezier(.2,1.4,.4,1)}
+.gnew.on .gnew-in{transform:none}
+.gnew-t{margin:0;font:900 22px var(--head,Inter);letter-spacing:-.01em}
+.gnew-art{margin:6px auto 2px;width:260px;height:260px}
+.gnew-art img{width:100%;height:100%}
+.gnew-in h2{margin:0 0 8px;font:900 24px var(--head,Inter)}
+.gnew-in h2 span{color:#FFD86B}
+.gnew-why{margin:12px 0 0;font-weight:700;color:#FFE7A0}

@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.62.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.63.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
 if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) { const vp = document.querySelector('meta[name=viewport]'); if (vp && !/maximum-scale/.test(vp.content)) vp.content += ', maximum-scale=1'; }
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
@@ -841,6 +841,7 @@ function render() {
   slideNav();
   after[name] && after[name](arg);
   if (window.__rl && name === 'profile') rlProfile();
+  if (me() && me().gnew) setTimeout(giftNewPop, 900); // 🎁
   if (SESSION && SESSION.termsOk === false && name !== 'doc') consentGate();
   if (me() && name === 'home') tourMaybe();
   try { instFab(); } catch (e) {}
@@ -1092,10 +1093,11 @@ const GIFTS = {
   btc: { n: 'Bitcoin', total: 10, base: 10000, r: 'noyob', fixed: true },
   gramcoin: { n: 'Gramcoin', total: 10, base: 5000, r: 'noyob', fixed: true },
   ferz: { n: 'Ferz', total: 1, base: 0, r: 'yagona', special: true },
+  xlop: { n: 'Oltin xlopushka', total: 1, base: 0, r: 'yagona', special: true, why: '🎬 Lahzamdagi birinchi reel uchun' },
 };
 const GIFT_MODEL_N = { kok: 'Ko‘k', oq: 'Oq', pushti: 'Pushti', qora: 'Qora' };
 const GIFT_R = { afsonaviy: 'Afsonaviy', noyob: 'Noyob', kamyob: 'Kamyob', yagona: '👑 Yagona' };
-const GIFT_GLOW = { humo: '#2E3B55', toj: '#4A3612', olmos: '#12324A', tuzuk: '#4A3612', hilol: '#12352F', quzuk: '#262433', tasbeh: '#3A2216', kuzuk: '#2A313B', kepka: '#1C2A44', btc: '#5A3508', gramcoin: '#0B2E66', ferz: '#8A5E12' };
+const GIFT_GLOW = { humo: '#2E3B55', toj: '#4A3612', olmos: '#12324A', tuzuk: '#4A3612', hilol: '#12352F', quzuk: '#262433', tasbeh: '#3A2216', kuzuk: '#2A313B', kepka: '#1C2A44', btc: '#5A3508', gramcoin: '#0B2E66', ferz: '#8A5E12', xlop: '#5A420E' };
 const GIFT_LAUNCH_END = Date.parse('2026-12-06T19:00:00+05:00'), GIFT_SENDS = 3;
 const PLUS_BUY = 'https://t.me/xarp01';
 function giftPrice(kind, sold, plus) {
@@ -1158,15 +1160,15 @@ function giftOwnSheet(uid, id) {
   const dots = [0, 1, 2].map(i => `<i class="${i < x.sends ? 'on' : ''}"></i>`).join('');
   sheet(`<div class="g-sheet${g.special ? ' g-special' : ''}" style="--glow:${GIFT_GLOW[x.k] || '#333'}"><div class="g-stage">${giftArt(x.k, x.m, 240)}</div>
     <h2 style="padding:0;text-align:center">${esc(g.n)} <span class="muted">#${x.s}</span></h2>
-    <div class="row" style="justify-content:center;gap:8px"><span class="g-r r-${g.r}">${GIFT_R[g.r]}</span><span class="tag">${g.special ? 'Dunyoda bitta' : g.total + ' tadan biri'}</span>${x.m ? `<span class="tag">${GIFT_MODEL_N[x.m]}</span>` : ''}</div>
+    <div class="row" style="justify-content:center;gap:8px"><span class="g-r r-${g.r}">${GIFT_R[g.r]}</span><span class="tag">${g.special ? 'Dunyoda bitta · №1/1' : g.total + ' tadan biri'}</span>${x.m ? `<span class="tag">${GIFT_MODEL_N[x.m]}</span>` : ''}</div>${g.why ? `<p style="text-align:center;margin:10px 0 0;font-weight:700">${esc(g.why)}</p>` : ''}
     <div class="card" style="margin:14px 0 0;padding:2px 16px">
       ${row('Egasi', owner ? `<a href="/@${esc(owner.u)}" data-link>@${esc(owner.u)}</a>` : '—')}
-      ${row('Sovg‘a qildi', x.giver ? `<a href="/@${esc(x.giver)}" data-link>@${esc(x.giver)}</a>` : 'Lahzam do‘koni')}
+      ${row('Sovg‘a qildi', x.giver ? `<a href="/@${esc(x.giver)}" data-link>@${esc(x.giver)}</a>` : g.special ? 'Lahzam jamoasi' : 'Lahzam do‘koni')}
       ${mine ? row('Jo‘natildi', `<span class="g-dots">${dots}</span> ${x.sends} / ${GIFT_SENDS}`) : ''}
       ${row('Sana', uzDate(x.t, true))}</div>
     ${mine ? (g.special ? '<p class="muted" style="margin:14px 0 0;text-align:center">👑 Maxsus siz uchun yasalgan — umrbod sizda qoladi</p>' : left > 0 ? `<button class="btn acc full" style="margin-top:14px;height:52px" data-act="giftsendask" data-id="${x.id}">Do‘stga jo‘natish · ${left} ta qoldi</button>` : '<p class="muted" style="margin:14px 0 0;text-align:center">🔒 3 marta jo‘natilgan: sovg‘a sizda umrbod qoladi</p>') : `<button class="btn ghost full" style="margin-top:14px" data-act="giftshop" data-id="${x.k}">🎁 Menga ham shunday sovg‘a</button>`}</div>`);
 }
-const GIFT_LIGHT = { btc: '#FFA51F', gramcoin: '#3C9BFF', ferz: '#FFE08A', humo: '#9EC5FF', toj: '#FFC94D', tuzuk: '#FFC94D', hilol: '#5FE3C8', quzuk: '#B49CFF', tasbeh: '#FF9A5A', kuzuk: '#DDE6F2', 'olmos-kok': '#4FA3FF', 'olmos-oq': '#E6F4FF', 'olmos-pushti': '#FF7EB6', 'kepka-kok': '#4F8BFF', 'kepka-oq': '#FFFFFF', 'kepka-qora': '#9A9AA6' };
+const GIFT_LIGHT = { xlop: '#FFD86B', btc: '#FFA51F', gramcoin: '#3C9BFF', ferz: '#FFE08A', humo: '#9EC5FF', toj: '#FFC94D', tuzuk: '#FFC94D', hilol: '#5FE3C8', quzuk: '#B49CFF', tasbeh: '#FF9A5A', kuzuk: '#DDE6F2', 'olmos-kok': '#4FA3FF', 'olmos-oq': '#E6F4FF', 'olmos-pushti': '#FF7EB6', 'kepka-kok': '#4F8BFF', 'kepka-oq': '#FFFFFF', 'kepka-qora': '#9A9AA6' };
 const giftLight = x => GIFT_LIGHT[x.k + (x.m ? '-' + x.m : '')] || GIFT_LIGHT[x.k] || '#FFD36B';
 // 🎁 Profil muqovasida: Telegram kabi avatar atrofida yonib, sekin suzib turadi (eng ko'pi 6 ta; qolgani bio ostida)
 const GSLOT = [[-102, 142, 56], [102, 142, 56], [-158, 104, 42], [158, 104, 42], [-160, 164, 34], [160, 164, 34]];
@@ -1253,6 +1255,22 @@ function giftOrderTiles() {
   document.addEventListener('pointerup', end, true); document.addEventListener('pointercancel', end, true);
   document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.go-t')) e.preventDefault(); }, true);
 })();
+// 🎁 "Siz uchun yangi sovg'a!" — ilovaga kirganda bir marta chiqadi (NFT kabi: №, egasi, sababi)
+let GNEW_SHOWN = 0;
+function giftNewPop() {
+  const u = me(); if (!u || !u.gnew || GNEW_SHOWN === u.gnew || document.getElementById('gnew')) return; GNEW_SHOWN = u.gnew;
+  loadGifts(u.id, true); let tries = 0;
+  const show = () => { const cc = GOWN[u.id], x = cc && cc.list && cc.list.find(q => q.id === u.gnew); if (!x) { if (++tries < 20) setTimeout(show, 600); return; } const g = GIFTS[x.k] || { n: 'Sovg‘a' };
+    const d = document.createElement('div'); d.id = 'gnew'; d.className = 'gnew'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Yangi sovg‘a');
+    d.innerHTML = `<div class="gnew-rays" aria-hidden="true"></div><div class="gnew-in" style="--glow:${GIFT_GLOW[x.k] || '#333'}"><p class="gnew-t">🎁 Siz uchun yangi sovg‘a!</p>
+      <div class="gnew-art">${giftArt(x.k, x.m, 260)}</div><h2>${esc(g.n)} <span>#${x.s}</span></h2>
+      <div class="row" style="justify-content:center;gap:8px"><span class="g-r r-${g.r}">${GIFT_R[g.r] || ''}</span><span class="tag">${g.special ? 'Dunyoda bitta · №1/1' : g.total + ' tadan biri'}</span></div>
+      ${g.why ? `<p class="gnew-why">${esc(g.why)}</p>` : ''}
+      <button class="btn acc full" data-act="gnew-go" style="height:52px;margin-top:16px">Profilimda ko‘rish</button><button class="btn ghost full" data-act="gnew-x" style="margin-top:8px">Yopish</button></div>`;
+    document.body.appendChild(d); requestAnimationFrame(() => d.classList.add('on')); navigator.vibrate && navigator.vibrate([20, 60, 20]); };
+  show();
+}
+function giftNewDone(goProfile) { const d = document.getElementById('gnew'); if (d) { d.classList.remove('on'); setTimeout(() => d.remove(), 250); } const u = me(); if (u) u.gnew = undefined; api('act', { method: 'POST', body: { t: 'giftseen' } }); if (goProfile && u) go('/@' + u.u); }
 function giftShelf(p) {
   if (!me()) return '';
   const c = loadGifts(p.id); if (!c || !c.list || c.list.length <= 6) return '';
@@ -3205,6 +3223,8 @@ document.addEventListener('click', async e => {
     case 'cancelbar': CH.reply = null; CH.edit = null; render(); break;
     case 'm-copy': { const m = DB.chats.find(x => x.id === el.dataset.c).msgs.find(x => x.id === el.dataset.m); closeSheet(); try { await navigator.clipboard.writeText(m.text); toast('Nusxa olindi'); } catch (err) { toast('Nusxa olib bo‘lmadi', true); } break; }
     case 'm-pin': { const c = DB.chats.find(x => x.id === el.dataset.c); if (!c || !canPin(c)) break; const next = c.pin === el.dataset.m ? null : el.dataset.m; c.pin = next; closeSheet(); render(); server({ t: 'pin', chat: c.id, msg: next }, next ? 'Qadaldi 📌' : 'Olib tashlandi'); break; }
+    case 'gnew-go': giftNewDone(true); break;
+    case 'gnew-x': giftNewDone(false); break;
     case 'rxwho': { const c = DB.chats.find(x => x.id === el.dataset.c), m = c && c.msgs.find(x => x.id === el.dataset.m); if (m) rxWho(c, m, el.dataset.e); break; }
     case 'm-fwd': {
       const list = DB.chats.filter(x => x.members.includes(u.id)).sort((a, b) => (b.msgs.at(-1)?.t || 0) - (a.msgs.at(-1)?.t || 0)); // eng so'nggi suhbatlar tepada
@@ -4077,7 +4097,7 @@ async function rlProfile() {
       : own ? `<button class="pchip" data-ract="up" style="margin-top:12px">🎬 Birinchi reelni joylash</button>` : ''; };
   const c = RL_PF.get(uid); if (c) { draw(c.list); if (Date.now() - c.at < 120e3) return; }
   const r = await api('act', { method: 'POST', body: { t: 'rfeed', user: uid, off: 0 } }); if (!r.ok) return; if (r.gone) rlForget(r.gone);
-  RL_PF.set(uid, { at: Date.now(), list: r.list }); draw(r.list);
+  const lst = Array.isArray(r.list) ? r.list : []; RL_PF.set(uid, { at: Date.now(), list: lst }); draw(lst);
 }
 /* ---------------- 👆 Amallar ---------------- */
 let RL_TAPT = 0, RL_TAPX = null, RL_FAST = 0;
