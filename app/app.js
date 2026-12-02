@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.60.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.61.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
 if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) { const vp = document.querySelector('meta[name=viewport]'); if (vp && !/maximum-scale/.test(vp.content)) vp.content += ', maximum-scale=1'; }
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
@@ -279,7 +279,7 @@ function softRender() {
   if (busy()) { SYNC.pending = true; return; }
   const y = scrollY; render(true); if (name !== 'chat') scrollTo(0, y);
 }
-const busy = () => { const a = document.activeElement; return !!(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.value) || !!$('#modal-root').innerHTML || !!document.querySelector('.rx-bar, #cmp-layer, #mctx'); };
+const busy = () => { const a = document.activeElement; return !!(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && (a.value || a.id === 'reply-text')) || /* 💬 javob maydoni bosilgan bo'lsa (bo'sh bo'lsa ham) sahifa qayta chizilmaydi — klaviatura yopilmasin */ !!$('#modal-root').innerHTML || !!document.querySelector('.rx-bar, #cmp-layer, #mctx'); };
 document.addEventListener('focusout', () => setTimeout(() => { if (SYNC.pending && !busy()) { SYNC.pending = false; softRender(); } }, 300));
 // Amal serverga yuboriladi; xato bo'lsa aytiladi va haqiqiy holat qayta olinadi
 async function server(body, okMsg) {
@@ -2153,15 +2153,23 @@ function post(id) {
   const u = me();
   return `<div class="shell">${backBar('Suhbat', `${p.replies.length} javob`)}
   <div class="pad stack">${postCard(p, true)}
-    ${u ? `<form class="card comp" data-form="reply" data-id="${p.id}">${RTO && RTO.post === p.id ? `<div class="cbar" style="margin-bottom:8px"><span>↩️ <b>@${esc(user(RTO.uid).u)}</b> ga javob<em>${esc(RTO.text.slice(0, 80))}</em></span><button type="button" data-act="replyto-x" aria-label="Bekor qilish">✕</button></div>` : ''}<label><span class="sr">Javob</span><textarea id="reply-text" rows="2" maxlength="400" placeholder="${RTO && RTO.post === p.id ? 'Javobingiz…' : 'Javobingizni yozing'}"></textarea></label>
-      <div class="row" style="justify-content:flex-end;gap:10px"><span class="counter" id="reply-count"></span><button class="btn acc" style="height:40px;border-radius:999px">Javob</button></div></form>` : `<a href="/kirish" data-link class="btn acc full">Javob yozish uchun kiring</a>`}
+    ${u ? '' : `<a href="/kirish" data-link class="btn acc full">Javob yozish uchun kiring</a>`}
     <div class="card" style="padding:4px 16px">${threadOrder(p.replies).map(r => { const a = user(r.uid), par = r.parent && p.replies.find(x => x.id === r.parent), pa = par && user(par.uid); const real = !String(r.id).startsWith('tmp'); return `<div class="li${r.parent ? ' sub' : ''}" id="r-${r.id}" style="align-items:flex-start">${avatar(a, r.parent ? 32 : 38)}<span style="flex:1;min-width:0"><span><a href="/@${esc(a.u)}" data-link style="text-decoration:none" class="name">${NM(a)}</a>${founderPill(a)} <span class="muted">· ${ago(r.t)}</span></span>
       ${r.parent ? `<button class="rquote" data-act="jumpr" data-r="${r.parent}">↩ ${par ? `<b>@${esc(pa.u)}</b> ${esc(par.text.slice(0, 60))}` : 'o‘chirilgan komment'}</button>` : ''}
       <p class="txt" style="font-size:15px">${linkify(r.text, canLink(a))}</p>
       <span class="row" style="gap:14px;margin-top:2px">${u && real ? `<button class="link-btn" style="font-size:13px" data-act="replyto" data-id="${p.id}" data-r="${r.id}">↩ Javob berish</button>` : ''}${u && (r.uid === u.id || isAdmin()) && real ? `<button class="link-btn" style="font-size:13px;color:var(--mute)" data-act="delreply" data-id="${p.id}" data-r="${r.id}">O‘chirish</button>` : ''}</span></span></div>`; }).join('') || '<p class="muted">Birinchi bo‘lib javob yozing.</p>'}</div>
-  </div></div>`;
+  </div><div style="height:${u ? 150 : 40}px"></div>
+  ${u ? `<form class="cmt-bar" data-form="reply" data-id="${p.id}">${RTO && RTO.post === p.id ? `<div class="cbar"><span>↩️ <b>@${esc(user(RTO.uid).u)}</b> ga javob<em>${esc(RTO.text.slice(0, 80))}</em></span><button type="button" data-act="replyto-x" aria-label="Bekor qilish">✕</button></div>` : ''}
+    <div class="cmt-row">${avatar(u, 34)}<label style="flex:1;min-width:0"><span class="sr">Javob</span><textarea id="reply-text" rows="1" maxlength="400" enterkeyhint="enter" placeholder="${RTO && RTO.post === p.id ? '@' + esc(user(RTO.uid).u) + ' ga javob…' : 'Javob yozing…'}"></textarea></label>
+    <button class="btn cmt-send" aria-label="Yuborish"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div>
+    <span class="counter" id="reply-count"></span></form>` : ''}</div>`;
 }
-after.post = () => bindCounter('#reply-text', '#reply-count', LIMIT.reply);
+// 💬 Instagramdek: javob maydoni pastda, klaviatura ustida; bosilganda 3 qatorlik bo'lib ochiladi va yozgan sari o'sadi
+function cmtGrow(t) { if (!t) return; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 150) + 'px'; }
+after.post = () => { bindCounter('#reply-text', '#reply-count', LIMIT.reply); const t = $('#reply-text'); if (!t) return; cmtGrow(t);
+  t.addEventListener('input', () => cmtGrow(t)); t.addEventListener('focus', () => { t.closest('.cmt-bar').classList.add('on'); cmtGrow(t); }); t.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== t && !t.value) t.closest('.cmt-bar')?.classList.remove('on'); }, 150)); };
+// ⌨️ klaviatura balandligi (iPhone va Android): pastdagi maydonlar klaviatura ustida tursin
+if (window.visualViewport) { const kb = () => { const v = visualViewport, h = Math.max(0, Math.round(innerHeight - v.height - v.offsetTop)); document.documentElement.style.setProperty('--kb', (h > 60 ? h : 0) + 'px'); }; visualViewport.addEventListener('resize', kb); visualViewport.addEventListener('scroll', kb); }
 // Kommentlar: har bir javob o'z kommenti ostida (vaqt bo'yicha)
 function threadOrder(list) {
   const byId = new Map(list.map(r => [r.id, r])), root = r => { let x = r, n = 0; while (x.parent && byId.has(x.parent) && n++ < 50) x = byId.get(x.parent); return x; };
@@ -3329,8 +3337,8 @@ document.addEventListener('click', async e => {
       sheet(`<h2>${isFl ? 'Kuzatuvchilar' : 'Kuzatmoqda'} · ${list.length}</h2><p class="muted" style="margin:-6px 0 10px">@${esc(who.u)}</p><div class="card" style="padding:4px 16px">${list.map(x => `<div class="li"><a href="/@${esc(x.u)}" data-link class="row" style="flex:1;text-decoration:none;min-width:0">${avatar(x, 42)}<span style="min-width:0"><b>${esc(x.name)}</b>${founderPill(x)}<span class="muted" style="display:block">@${esc(x.u)}</span></span></a>${u && x.id !== u.id && !x.system ? `<button class="btn ${isFollowing(u.id, x.id) ? 'ghost' : 'ink'}" style="height:36px;font-size:13px;border-radius:999px" data-act="follow" data-id="${x.id}">${isFollowing(u.id, x.id) ? 'Kuzatilmoqda' : 'Kuzatish'}</button>` : ''}</div>`).join('') || `<p class="muted">${isFl ? 'Hali hech kim kuzatmayapti.' : 'Hali hech kimni kuzatmayapti.'}</p>`}</div>`);
       break;
     }
-    case 'replyto': { const p = P(), r = p && p.replies.find(x => x.id === el.dataset.r); if (!r) break; RTO = { post: p.id, id: r.id, uid: r.uid, text: r.text }; render(); const t = $('#reply-text'); if (t) { t.focus(); t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } break; }
-    case 'replyto-x': RTO = null; render(); break;
+    case 'replyto': { const p = P(), r = p && p.replies.find(x => x.id === el.dataset.r); if (!r) break; const keep = $('#reply-text')?.value || ''; RTO = { post: p.id, id: r.id, uid: r.uid, text: r.text }; render(); const t = $('#reply-text'); if (t) { if (keep) t.value = keep; t.focus(); cmtGrow(t); } break; } // ⚡ darhol klaviatura ochiladi
+    case 'replyto-x': { const keep = $('#reply-text')?.value || ''; RTO = null; render(); const t = $('#reply-text'); if (t) { t.value = keep; t.focus(); cmtGrow(t); } break; }
     case 'jumpr': { const t = document.getElementById('r-' + el.dataset.r); if (t) { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); t.classList.add('flash'); setTimeout(() => t.classList.remove('flash'), 1400); } return; }
     case 'boost': { closeSheet(); const r = await server({ t: 'boost', id }, '🚀 Post 1 soat Ochiq maydon tepasida turadi'); break; }
     case 'vanish': { const c = DB.chats.find(x => x.id === id); if (!c) break; if (!u.star) { closeSheet(); go('/plus'); toast('Yo‘qoladigan xabarlar ✦ Lahzam+ a’zolari uchun'); break; } closeSheet(); c.vanish = !c.vanish; render(); server({ t: 'vanish', chat: c.id, on: c.vanish }, c.vanish ? '⏳ Yangi xabarlar 24 soatdan keyin o‘chadi' : 'Yo‘qoladigan xabarlar o‘chirildi'); break; }
@@ -3503,7 +3511,9 @@ document.addEventListener('submit', async e => {
     if (!guard('reply', text)) return save();
     const parent = RTO && RTO.post === p.id ? RTO.id : undefined; RTO = null;
     p.replies.push({ id: 'tmp' + uid(), uid: u.id, text: text.trim(), t: now(), parent });
-    render(); server({ t: 'reply', post: p.id, body: text.trim(), parent }); return;
+    render(); const nt = $('#reply-text'); if (nt) { nt.focus(); cmtGrow(nt); } // ⚡ klaviatura yopilmaydi — ketma-ket yozish tez
+    const last = p.replies[p.replies.length - 1], el2 = last && document.getElementById('r-' + last.id); if (el2) el2.scrollIntoView({ block: 'center' });
+    server({ t: 'reply', post: p.id, body: text.trim(), parent }); return;
   }
   if (kind === 'msg') {
     const c = DB.chats.find(x => x.id === f.dataset.id), inp = $('#msg-in'), text = inp.value; if (!c) return;

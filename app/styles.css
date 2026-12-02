@@ -1446,3 +1446,15 @@ body.rl-on .dock{z-index:20}
 .pf-rt i{position:absolute;left:6px;bottom:5px;font:700 12px var(--body,Inter);font-style:normal;text-shadow:0 1px 4px rgba(0,0,0,.7)}
 .pf-rt em{position:absolute;right:6px;top:4px;font-style:normal}
 .rd-rx{font-size:24px;line-height:1;flex:none;margin-left:8px}
+
+/* 💬 Post javoblari: Instagramdek pastki maydon (klaviatura ustida) */
+.cmt-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:var(--kb,0px);width:100%;max-width:560px;z-index:26;background:var(--card,#fff);border-top:1px solid rgba(128,128,128,.18);padding:8px 10px calc(8px + max(0px, env(safe-area-inset-bottom) - var(--kb,0px)));display:flex;flex-direction:column;gap:6px;box-shadow:0 -8px 24px rgba(0,0,0,.08);transition:bottom .12s ease}
+.cmt-row{display:flex;align-items:flex-end;gap:8px}
+.cmt-row .av{flex:none;margin-bottom:5px}
+.cmt-bar textarea{width:100%;display:block;min-height:44px;max-height:150px;resize:none;border-radius:22px;border:1px solid rgba(128,128,128,.28);background:var(--soft,#f2f2f2);padding:11px 16px;font:inherit;font-size:16px;line-height:1.35;outline:none;overflow-y:auto;transition:min-height .15s ease}
+.cmt-bar.on textarea{min-height:88px;border-radius:18px}
+.cmt-send{flex:none;width:44px;height:44px;padding:0;border-radius:50%;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center}
+.cmt-bar .counter{align-self:flex-end;font-size:11px;min-height:0}
+.cmt-bar:not(.on) .counter{display:none}
+.cmt-bar .cbar{margin:0}
+.is-desk .cmt-bar,.center .cmt-bar{position:sticky;left:auto;transform:none;bottom:0;max-width:none;border-radius:18px 18px 0 0}
