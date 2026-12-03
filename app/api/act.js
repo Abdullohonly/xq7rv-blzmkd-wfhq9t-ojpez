@@ -37,6 +37,8 @@ const isMember = c => c && c.my_status === 'member';
 // Katta guruhda (40+ a'zo) — umumiy versiya (keshga juda ko'p yozilmasin).
 let ADM_IDS = null;
 // 🐘 Texnik rejim bayrog'i: 60 soniya keshda (har harakatda bazadan o'qilmaydi)
+// ✍️ Lahza izohi: oddiy 140 belgi; @none uchun cheksiz (amalda 10 000)
+const LV_CAP_MAX = u => (u && u.username === 'none') ? 10000 : 140;
 async function maintFlag(db) {
   const c = await cget('maint'); if (c && typeof c === 'object') return c.v ? { value: c.v } : null;
   const [mt] = await db`select value from app_flags where key = 'maint' and value is not null`;
@@ -501,12 +503,12 @@ export default async function handler(req, res) {
           if (had.retaken) return bad(res, 'Bugun allaqachon qayta oldingiz');
           if (nowT - at > LV_WIN) return bad(res, 'Qayta olish faqat 2 daqiqalik oynada mumkin');
           const nimg = (await r2PutDataUrl(b.img, 'lv').catch(() => null)) || b.img;
-          await db`update lv_posts set img = ${nimg}, caption = ${clean(str(b.cap, 140)).trim() || null}, retaken = true where id = ${had.id}`;
+          await db`update lv_posts set img = ${nimg}, caption = ${clean(str(b.cap, LV_CAP_MAX(me))).trim() || null}, retaken = true where id = ${had.id}`;
           if (had.img && had.img !== nimg) await r2DeleteUrl(had.img).catch(() => {});
           return send(res, 200, { ok: true, late: 0 });
         }
         if (had) return send(res, 409, { error: 'dup', message: 'Bugun allaqachon joyladingiz' });
-        const cap = clean(str(b.cap, 140)).trim() || null, late = nowT - at <= LV_WIN ? 0 : Math.ceil((nowT - at) / 60e3); // signaldan necha daqiqa keyin
+        const cap = clean(str(b.cap, LV_CAP_MAX(me))).trim() || null, late = nowT - at <= LV_WIN ? 0 : Math.ceil((nowT - at) / 60e3); // signaldan necha daqiqa keyin
         const img = (await r2PutDataUrl(b.img, 'lv').catch(() => null)) || b.img;
         const [ins] = await db`insert into lv_posts (day, user_id, img, caption, late_min) values (${d}::date, ${uid}, ${img}, ${cap}, ${late}) on conflict (day, user_id) do nothing returning id`;
         if (!ins) { if (img !== b.img) await r2DeleteUrl(img).catch(() => {}); return send(res, 409, { error: 'dup', message: 'Bugun allaqachon joyladingiz' }); }

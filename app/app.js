@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.64.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.64.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -1577,7 +1577,7 @@ document.addEventListener('change', async e => {
   const file = e.target.files[0]; e.target.value = '';
   try { LV_IMG = await compressImage(file); } catch (err) { toast('Rasmni o‘qib bo‘lmadi', true); return; }
   sheet(`<h2>📸 Lahzangiz</h2><img src="${LV_IMG}" alt="Tanlangan surat" style="width:100%;max-height:60vh;object-fit:cover;border-radius:18px;display:block">
-    <input class="inp" id="lv-cap" maxlength="140" placeholder="Izoh (ixtiyoriy): hozir nima qilyapsiz?" style="margin-top:10px">
+    <input class="inp" id="lv-cap" ${me() && me().u === 'none' ? '' : 'maxlength="140"'} placeholder="Izoh (ixtiyoriy): hozir nima qilyapsiz?" style="margin-top:10px">
     <button class="btn acc full" style="margin-top:10px" data-act="lvsend">Joylash</button><label class="btn ghost full" style="margin-top:8px" for="lv-file" role="button" data-lvcam="${DB.lv && DB.lv.at + DB.lv.win > now() ? 1 : ''}">Boshqa surat</label>`);
 });
 // ✍️ Post yozish: lentada emas, alohida oynada (chetida ✕). Holati (matn, rasm, Lahza) qayta chizilganda saqlanadi
