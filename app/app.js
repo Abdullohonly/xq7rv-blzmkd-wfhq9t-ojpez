@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.63.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.63.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
 if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) { const vp = document.querySelector('meta[name=viewport]'); if (vp && !/maximum-scale/.test(vp.content)) vp.content += ', maximum-scale=1'; }
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
@@ -399,7 +399,7 @@ const LEVELS = [[200, '🎓', 'Ustoz'], [50, '📚', 'Bilimdon'], [10, '🤝', '
 const levelOf = u => u && !u.system ? LEVELS.find(([n]) => foydaliCount(u.id) >= n) : null;
 const levelPill = u => { const l = levelOf(u); return l ? ` <span class="lvl" title="${l[2]}: ${l[0]}+ ⭐">${l[1]} ${l[2]}</span>` : ''; };
 // 🏅 maxsus nishon (masalan "67" — 67-a'zo) — OG o'rnida chiqadi
-const badgeHtml = u => u.badge ? `<span class="founder" title="Lahzamning ${esc(u.badge)}-a’zosi">${esc(u.badge)}</span>` : isFounder(u) ? '<span class="founder" title="Lahzamning birinchi 50 a’zosidan biri">OG</span>' : '';
+const badgeHtml = u => u.badge === 'VIP' ? '<span class="founder vip-pill" title="Lahzam VIP a’zosi">VIP</span>' : u.badge ? `<span class="founder" title="Lahzamning ${esc(u.badge)}-a’zosi">${esc(u.badge)}</span>` : isFounder(u) ? '<span class="founder" title="Lahzamning birinchi 50 a’zosidan biri">OG</span>' : '';
 const founderPill = u => !u ? '' : (u.owner ? ' ' + OWNER_PILL : (u.badge || isFounder(u)) ? ' ' + badgeHtml(u) : '') + levelPill(u);
 let toastT;
 function toast(msg, warn) { const el = $('#toast'); el.textContent = msg; el.className = 'toast show' + (warn ? ' warn' : ''); clearTimeout(toastT); toastT = setTimeout(() => el.className = 'toast', warn ? 3200 : 2000); }
@@ -1793,7 +1793,7 @@ after.auth = () => {
 const STAR_COLOR_LIST = [['tilla', 'Tilla'], ['olov', 'Lahzam olovi'], ['platina', 'Platina'], ['yoqut', 'Yoqut'], ['zumrad', 'Zumrad']];
 const STAR_I = '<svg class="star-i" width="13" height="13" viewBox="0 0 24 24" aria-label="Lahzam+ a’zosi" role="img"><path d="M12 2.5l2.9 6.2 6.8.8-5 4.7 1.3 6.7L12 17.6l-6 3.3 1.3-6.7-5-4.7 6.8-.8z" fill="currentColor"/></svg>';
 const NM = (x, big) => !x ? '' : NM0(x, big) + (bdToday(x.bd) ? ' <span title="Bugun tug‘ilgan kuni">🎂</span>' : '');
-const NM0 = (x, big) => (x.star && !x.owner) ? `<span class="ntag star c-${esc(x.starColor || 'tilla')}${big ? ' big' : ''}"><span class="in">${STAR_I}<span class="gtx">${esc(x.name)}</span></span></span>` : x.owner ? `<span class="ntag${big ? ' big' : ''}"><span class="in"><span class="gtx">${esc(x.name)}</span></span></span>` : esc(x.name);
+const NM0 = (x, big) => (x.badge === 'VIP' && !x.star && !x.owner) ? `<span class="vipn">${esc(x.name)}</span>` : (x.star && !x.owner) ? `<span class="ntag star c-${esc(x.starColor || 'tilla')}${x.badge === 'VIP' ? ' vip' : ''}${big ? ' big' : ''}"><span class="in">${STAR_I}<span class="gtx">${esc(x.name)}</span></span></span>` : x.owner ? `<span class="ntag${big ? ' big' : ''}"><span class="in"><span class="gtx">${esc(x.name)}</span></span></span>` : esc(x.name);
 // ⭐ Yulduz profil muqovalari: 10 gradient + 10 naqsh
 const GRADS = ['linear-gradient(135deg,#FF5A1F,#FFB547)', 'linear-gradient(135deg,#0B1026,#2B2F6B)', 'linear-gradient(135deg,#0EA5E9,#22D3EE)', 'linear-gradient(135deg,#FF8FA3,#FFC3A0)', 'linear-gradient(135deg,#7C3AED,#DB2777)',
   'linear-gradient(135deg,#059669,#34D399)', 'linear-gradient(135deg,#8A6410,#F5C542)', 'linear-gradient(135deg,#64748B,#CBD5E1)', 'linear-gradient(135deg,#121212,#FF3D00)', 'linear-gradient(120deg,#5FD3F3,#B07CFF,#FF8FD8)'];
