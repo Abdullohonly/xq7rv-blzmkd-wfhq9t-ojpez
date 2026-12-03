@@ -6,7 +6,7 @@ export default async function handler(req, res) {
   if (!onlyMethod(req, res, 'POST')) return;
   if (!sameOrigin(req)) return send(res, 403, { error: 'origin' });
   if (vpnBlocked(req)) return vpnRes(res);
-  const { ticket, username, name, password, agree } = req.body || {};
+  const { ticket, username, name, password, agree, ref } = req.body || {};
   const t = unsign(ticket);
   if (!t || t.k !== 't') return send(res, 401, { error: 'ticket', message: 'Vaqt tugadi, Google bilan qayta kiring' });
   const owner = isOwnerEmail(t.email);
@@ -26,6 +26,12 @@ export default async function handler(req, res) {
     const [{ n }] = await db`select count(*)::int as n from users`;
     const [u] = await db`insert into users (username, name, email, google_sub, password_hash, photo, color, terms_ver, terms_at)
       values (${un}, ${nm}, ${t.email}, ${t.sub}, ${ph}, ${t.picture || null}, ${COLORS[n % COLORS.length]}, ${TERMS_VER}, now()) returning *`;
+    // 🔗 Taklif: kim olib kelgan bo'lsa, unga +1 (o'zini o'zi taklif qila olmaydi)
+    const rf = String(ref || '').trim().toLowerCase();
+    if (/^[a-z0-9_.]{3,32}$/.test(rf) && rf !== un) {
+      try { const [r] = await db`update users set invites = coalesce(invites, 0) + 1 where username = ${rf} and not is_blocked and id <> ${u.id} returning id`;
+        if (r) await db`update users set invited_by = ${r.id} where id = ${u.id}`; } catch (e) {}
+    }
     setSession(res, u);
     return send(res, 201, { user: publicUser(u) });
   } catch (e) {

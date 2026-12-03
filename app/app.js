@@ -2,7 +2,9 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.63.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.64.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+/* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
+try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
 if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) { const vp = document.querySelector('meta[name=viewport]'); if (vp && !/maximum-scale/.test(vp.content)) vp.content += ', maximum-scale=1'; }
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
@@ -400,7 +402,9 @@ const levelOf = u => u && !u.system ? LEVELS.find(([n]) => foydaliCount(u.id) >=
 const levelPill = u => { const l = levelOf(u); return l ? ` <span class="lvl" title="${l[2]}: ${l[0]}+ ⭐">${l[1]} ${l[2]}</span>` : ''; };
 // 🏅 maxsus nishon (masalan "67" — 67-a'zo) — OG o'rnida chiqadi
 const badgeHtml = u => u.badge === 'VIP' ? '<span class="founder vip-pill" title="Lahzam VIP a’zosi">VIP</span>' : u.badge ? `<span class="founder" title="Lahzamning ${esc(u.badge)}-a’zosi">${esc(u.badge)}</span>` : isFounder(u) ? '<span class="founder" title="Lahzamning birinchi 50 a’zosidan biri">OG</span>' : '';
-const founderPill = u => !u ? '' : (u.owner ? ' ' + OWNER_PILL : (u.badge || isFounder(u)) ? ' ' + badgeHtml(u) : '') + levelPill(u);
+const INV_GOAL = 3;
+const elchiPill = u => u && u.inv >= INV_GOAL ? ' <span class="founder elchi-pill" title="Lahzamga ' + u.inv + ' do‘st taklif qilgan">🎖 Elchi</span>' : '';
+const founderPill = u => !u ? '' : (u.owner ? ' ' + OWNER_PILL : (u.badge || isFounder(u)) ? ' ' + badgeHtml(u) : '') + elchiPill(u) + levelPill(u);
 let toastT;
 function toast(msg, warn) { const el = $('#toast'); el.textContent = msg; el.className = 'toast show' + (warn ? ' warn' : ''); clearTimeout(toastT); toastT = setTimeout(() => el.className = 'toast', warn ? 3200 : 2000); }
 async function hash(s) { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('lahzam:' + s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); } catch (e) { return 'x' + s.length + s; } }
@@ -2158,12 +2162,12 @@ function profile(name) {
     <div class="pmain"><span class="pav">${own ? `<span class="av-edit">${p.photo ? `<button class="av-open" data-act="avview" data-src="${esc(p.photo)}" data-n="${esc(p.name)}" aria-label="Profil rasmini ochish">${avatar(p, 112)}</button>` : `<button class="av-open" data-act="editprofile" aria-label="Profil rasmini qo‘yish">${avatar(p, 112)}</button>`}<button class="cam" data-act="editprofile" aria-label="Profil rasmini almashtirish">📷</button></span>`
       : p.photo ? `<button class="av-open" data-act="avview" data-src="${esc(p.photo)}" data-n="${esc(p.name)}" aria-label="Profil rasmini ochish">${avatar(p, 112)}</button>` : avatar(p, 112)}</span>
       <div class="pname">${NM(p, true)}</div>
-      <div class="row" style="justify-content:center;gap:8px;margin-top:2px"><span class="muted" style="font-size:14px">@${esc(p.u)}</span>${p.owner ? OWNER_PILL : (p.badge || isFounder(p)) ? badgeHtml(p) : ''}${p.star && !p.owner ? '<a href="/plus" data-link class="founder star-pill">✦ Lahzam+</a>' : ''}</div>
+      <div class="row" style="justify-content:center;gap:8px;margin-top:2px"><span class="muted" style="font-size:14px">@${esc(p.u)}</span>${p.owner ? OWNER_PILL : (p.badge || isFounder(p)) ? badgeHtml(p) : ''}${elchiPill(p)}${p.star && !p.owner ? '<a href="/plus" data-link class="founder star-pill">✦ Lahzam+</a>' : ''}</div>
       ${medalsOf(p.id).length ? `<a href="/oyinlar" data-link class="medals">${medalsOf(p.id).map(x => `<span>${x.m} ${esc(x.g)}</span>`).join('')}</a>` : ''}
       ${p.bd || p.sk ? `<div class="row" style="justify-content:center;gap:6px;margin-top:8px;flex-wrap:wrap">${p.sk ? `<span class="pchip" title="Kun savoliga ketma-ket javob bergan kunlar">🔥 ${p.sk} kun</span>` : ''}${p.bd ? `<span class="pchip${bdToday(p.bd) ? ' bd-on' : ''}">${bdToday(p.bd) ? '🎉 Bugun tug‘ilgan kuni!' : '🎂 ' + bdText(p.bd)}</span>` : ''}</div>` : ''}
       ${p.bio ? `<p style="margin:10px 0 0;max-width:320px">${linkify(p.bio, canLink(p))}</p>` : ''}
       ${giftShelf(p)}
-      <div class="row" style="justify-content:center;gap:8px;flex-wrap:wrap">${own ? '<a href="/arxiv" data-link class="pchip" style="margin-top:10px;text-decoration:none">🗓 Lahza arxivi</a>' : ''}</div>
+      <div class="row" style="justify-content:center;gap:8px;flex-wrap:wrap">${own ? '<a href="/arxiv" data-link class="pchip" style="margin-top:10px;text-decoration:none">🗓 Lahza arxivi</a><button type="button" class="pchip" data-act="invite" style="margin-top:10px">💌 Taklif qilish · ' + Math.min(p.inv || 0, INV_GOAL) + '/' + INV_GOAL + '</button>' : ''}</div>
       <div class="pf-reels" id="pf-reels" data-uid="${p.id}" data-u="${esc(p.u)}" data-own="${own ? 1 : ''}"></div>
       ${own && (!p.bio || !p.photo) ? `<button class="link-btn" style="margin-top:8px" data-act="editprofile">+ ${!p.photo ? 'Rasm' : ''}${!p.photo && !p.bio ? ' va ' : ''}${!p.bio ? 'bio' : ''} qo‘shish</button>` : ''}
       ${p.blocked ? '<span class="tag red" style="margin-top:8px">Bloklangan</span>' : ''}</div>
@@ -2330,7 +2334,7 @@ function settings() {
       <a href="/maxfiylik" data-link class="li set-row"><span style="flex:1"><b>🔒 Maxfiylik siyosati</b></span>›</a>
       <a href="/qoidalar" data-link class="li set-row"><span style="flex:1"><b>🤝 Jamiyat qoidalari</b></span>›</a>
       <a href="/reyting" data-link class="li set-row"><span style="flex:1"><b>🏆 Foydali reytingi</b><span class="muted" style="display:block">Eng ko‘p ⭐ olganlar</span></span>›</a>
-      <button class="li set-row" style="width:100%;text-align:left" data-act="sharelahzam"><span style="flex:1"><b>💌 Do‘stlarni taklif qilish</b><span class="muted" style="display:block">Birinchi 50 kishi “OG” bo‘ladi</span></span>›</button>
+      <button class="li set-row" style="width:100%;text-align:left" data-act="invite"><span style="flex:1"><b>💌 Do‘stlarni taklif qilish</b><span class="muted" style="display:block">3 do‘st olib keling — “🎖 Elchi” nishonini oling</span></span>›</button>
     </div>
 
     ${isAdminSession() ? '<a href="/musoojon" data-link class="btn ink full">Admin panel 🔐</a>' : ''}
@@ -3299,7 +3303,16 @@ document.addEventListener('click', async e => {
     case 'dmfrom': { const r = await api('auth/me', { method: 'PATCH', body: { dmFrom: el.dataset.v } }); if (r.user) { SESSION = r.user; DB.sess = SESSION; toast('Saqlandi'); } else toast('Saqlab bo‘lmadi', true); render(); break; }
     case 'notif': { const r = await api('auth/me', { method: 'PATCH', body: { notifOff: !(SESSION && SESSION.notifOff) } }); if (r.user) { SESSION = r.user; DB.sess = SESSION; } else toast('Saqlab bo‘lmadi', true); render(); break; }
     case 'rr': { const r = await api('auth/me', { method: 'PATCH', body: { rrOff: !(SESSION && SESSION.rrOff) } }); if (r.user) { SESSION = r.user; DB.sess = SESSION; } else toast('Saqlab bo‘lmadi', true); render(); break; }
-    case 'sharelahzam': { const url = location.origin; try { if (navigator.share) await navigator.share({ title: 'Lahzam', text: 'Lahzam — Lahza hammamizni birlashtiradi! Qo‘shil:', url }); else { await navigator.clipboard.writeText(url); toast('Havola nusxalandi 💌'); } } catch (err) {} break; }
+    case 'invite': { const m0 = me(); if (!m0) break; const n = m0.inv || 0, done = n >= INV_GOAL, pct = Math.min(100, Math.round(n / INV_GOAL * 100)), link = location.origin + '/?ref=' + m0.u;
+      sheet(`<div class="inv"><div class="inv-top">💌</div><h3 style="margin:6px 0 4px">Do‘stlarni taklif qiling</h3>
+        <p class="muted" style="margin:0 0 14px">Havolangiz orqali <b>${INV_GOAL} ta</b> do‘stingiz ro‘yxatdan o‘tsa, profilingizga <b>🎖 Elchi</b> nishoni beriladi.</p>
+        <div class="inv-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${INV_GOAL}" aria-valuenow="${Math.min(n, INV_GOAL)}"><i style="width:${pct}%"></i></div>
+        <div class="row" style="justify-content:space-between;margin:8px 0 14px"><span class="muted">Taklif qilganlaringiz</span><b>${n} / ${INV_GOAL}${done ? ' · 🎖 Elchi' : ''}</b></div>
+        <div class="inv-link"><span>${esc(link.replace(/^https?:\/\//, ''))}</span></div>
+        <div class="row" style="gap:8px;margin-top:12px"><button class="btn acc" style="flex:1" data-act="invshare">📤 Ulashish</button><button class="btn" style="flex:1" data-act="invcopy">🔗 Nusxalash</button></div></div>`); break; }
+    case 'invcopy': case 'invshare': { const m0 = me(); if (!m0) break; const url = location.origin + '/?ref=' + m0.u, txt = 'Lahzam — Lahza hammamizni birlashtiradi! Men bilan qo‘shil 👋';
+      try { if (act === 'invshare' && navigator.share) await navigator.share({ title: 'Lahzam', text: txt, url }); else { await navigator.clipboard.writeText(url); toast('🔗 Havola nusxalandi'); } } catch (err) {} break; }
+    case 'sharelahzam': { const url = location.origin + (me() ? '/?ref=' + me().u : ''); try { if (navigator.share) await navigator.share({ title: 'Lahzam', text: 'Lahzam — Lahza hammamizni birlashtiradi! Qo‘shil:', url }); else { await navigator.clipboard.writeText(url); toast('Havola nusxalandi 💌'); } } catch (err) {} break; }
     case 'lbtab': LB_TAB = el.dataset.v; render(); break;
     case 'delupdate': {
       if (!isAdmin() || !confirmInline(el, 'O‘chirilsinmi? Yana bosing')) break;
@@ -3468,7 +3481,7 @@ document.addEventListener('submit', async e => {
     const un = $('#un').value.trim(), nm = $('#nm').value.trim(), pw = $('#pw') ? $('#pw').value : '';
     const btn = $('#su-btn'); btn.disabled = true;
     if (!$('#agree2').checked) { $('#su-hint').textContent = 'Avval 13 yoshdan kattaligingizni va shartlarga rozilikni belgilang'; btn.disabled = false; return; }
-    const r = await api('auth/signup', { method: 'POST', body: { ticket: AUTH.ticket, username: un, name: nm, password: pw, agree: true } });
+    const r = await api('auth/signup', { method: 'POST', body: { ticket: AUTH.ticket, username: un, name: nm, password: pw, agree: true, ref: (() => { try { return localStorage.getItem('lz_ref') || undefined; } catch (e) {} })() } });
     if (!r.user) { btn.disabled = false; $('#su-hint').textContent = r.message || 'Ro‘yxatdan o‘tib bo‘lmadi'; if (r.error === 'ticket') { AUTH = { step: 'start' }; render(); } return; }
     adoptSession(r.user); AUTH = { step: 'start' };
     save(); go(afterLogin()); toast('Xush kelibsiz 👋 Lahza hammamizni birlashtiradi'); sync(true); return;

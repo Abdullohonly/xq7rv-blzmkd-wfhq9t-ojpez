@@ -1506,3 +1506,8 @@ body.rl-on .dock{z-index:20}
 .founder.vip-pill{background:linear-gradient(90deg,#FF1F3D,#FF7A59,#C8102E,#FF1F3D);background-size:200% auto;color:#fff;animation:nshine 2.6s linear infinite;letter-spacing:.08em;font-weight:800;text-shadow:0 1px 2px rgba(0,0,0,.3);border:0}
 .vipn{font-weight:800;background:linear-gradient(90deg,#FF2D47,#FF9AA6,#E11D48,#FF7A59,#FF2D47);background-size:200% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:nshine 3s linear infinite}
 .ntag.star.vip{--gold:conic-gradient(from var(--na),#C8102E,#FF7A59 12%,#FF1F3D 25%,#FFB3BD 37%,#E11D48 50%,#FF7A59 62%,#C8102E 75%,#FF9AA6 88%,#C8102E);--gt:linear-gradient(90deg,#FF2D47,#FF9AA6,#E11D48,#FF7A59,#FF2D47);--sc:#FF5A6E;box-shadow:0 2px 14px rgba(255,45,71,.5)}
+/* 💌 Taklif qilish */
+.inv{text-align:center}.inv-top{font-size:44px;line-height:1}
+.inv-bar{height:12px;border-radius:999px;background:var(--soft);overflow:hidden}.inv-bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--acc),#FFB547)}
+.inv-link{padding:12px 14px;border-radius:14px;background:var(--soft);border:1px dashed var(--line);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.founder.elchi-pill{background:linear-gradient(90deg,#0F7A5A,#2BB673,#0F7A5A);background-size:200% auto;color:#fff;animation:nshine 3.2s linear infinite;border:0}
