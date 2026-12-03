@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { ADMIN_EMAILS, TERMS_VER, OWNER_EMAIL, isStar, clearSession, sql, currentUser, isOwnerEmail, isAdminEmail, hasAdminPass, rateLimit, tooMany, send, sameOrigin, vpnBlocked, vpnRes, lvDay, lvAt, LV_WIN, GIFTS, GIFT_SENDS, giftPrice, logDeleted } from './_lib.js';
 import { r2PutDataUrl, r2DeleteUrl } from './_r2.js';
+import { cget, cset } from './_cache.js';
 import { pushTo, pushHostOk } from './_push.js';
 import { clean } from './_clean.js';
 import { REEL_ACTS, reelAct } from './_reels.js';
@@ -35,6 +36,12 @@ const isMember = c => c && c.my_status === 'member';
 // 🐘 Chat ichidagi o'zgarish (xabar, reaksiya, o'qildi...) faqat shu chat a'zolari va adminlarning versiyasini yangilaydi.
 // Katta guruhda (40+ a'zo) — umumiy versiya (keshga juda ko'p yozilmasin).
 let ADM_IDS = null;
+// 🐘 Texnik rejim bayrog'i: 60 soniya keshda (har harakatda bazadan o'qilmaydi)
+async function maintFlag(db) {
+  const c = await cget('maint'); if (c && typeof c === 'object') return c.v ? { value: c.v } : null;
+  const [mt] = await db`select value from app_flags where key = 'maint' and value is not null`;
+  await cset('maint', { v: mt ? mt.value : null }, 60); return mt || null;
+}
 async function chatBump(db, res, cid) {
   if (!cid) return;
   const rows = await db`select user_id from chat_members where chat_id = ${cid} and status = 'member'`;
@@ -54,7 +61,7 @@ export default async function handler(req, res) {
     const admin = isAdminEmail(me.email) && hasAdminPass(req, me);
     if (!(await rateLimit('act:' + uid, 240, 60))) return tooMany(res);
     if (!isOwnerEmail(me.email) && vpnBlocked(req)) return vpnRes(res);
-    if (!isAdminEmail(me.email)) { const [mt] = await db`select value from app_flags where key = 'maint' and value is not null`; if (mt) return send(res, 503, { error: 'maint', maint: mt.value, message: '🛠 Sayt ustida ishlanmoqda. Birozdan keyin urinib ko‘ring' }); }
+    if (!isAdminEmail(me.email)) { const mt = await maintFlag(db); if (mt) return send(res, 503, { error: 'maint', maint: mt.value, message: '🛠 Sayt ustida ishlanmoqda. Birozdan keyin urinib ko‘ring' }); }
 
     if (t === 'stats') {
       // ⭐ Kengaytirilgan statistika: oxirgi 14 kun
@@ -90,7 +97,8 @@ export default async function handler(req, res) {
     }
     if (REEL_ACTS.includes(t)) { const out = await reelAct(t, { db, me, uid, b, res, admin, notify }); if (out !== null) return out; }
     // 🐘 faqat o'qiydigan yoki faqat o'zingizga tegishli amallar umumiy versiyani yangilamaydi (boshqalarning telefoni behuda to'liq sync qilmasin)
-    if (['xoget', 'msearch', 'lboard', 'gifts', 'mctx', 'typing', 'pushsub', 'pushoff', 'views'].includes(t)) res._noBump = true;
+    if (['xoget', 'msearch', 'lboard', 'gifts', 'mctx', 'typing', 'pushsub', 'pushoff', 'views', 'xobot', 'xobotsync', 'gscore', 'giftpos', 'giftorder', 'lvarch', 'stats'].includes(t)) res._noBump = true;
+    if (t === 'notifread') res._ubump = [uid]; // faqat o'zimning bildirishnomalarim
     switch (t) {
       /* ---------- Ochiq maydon ---------- */
       case 'post': {
@@ -462,6 +470,7 @@ export default async function handler(req, res) {
         if (up.length) {
           await db`insert into messages (chat_id, user_id, body, is_sys) values (${cid}, null, ${'@' + me.username + ' dan rekord ' + score + ' ta!'}, true)`;
         }
+        if (up.length) await chatBump(db, res, cid); else res._noBump = true;
         return send(res, 200, { ok: true, record: up.length > 0 });
       }
       case '2048': {
@@ -469,6 +478,7 @@ export default async function handler(req, res) {
         if (!isMember(c) || !Number.isInteger(score) || score < 4 || score > 9999999) return bad(res, 'score');
         const up = await db`update chats set g2048_score = ${score}, g2048_user = ${uid} where id = ${cid} and coalesce(g2048_score, 0) < ${score} returning id`;
         if (up.length) await db`insert into messages (chat_id, user_id, body, is_sys) values (${cid}, null, ${'🔢 @' + me.username + ' 2048 rekordi: ' + score + ' ochko!'}, true)`;
+        if (up.length) await chatBump(db, res, cid); else res._noBump = true;
         return send(res, 200, { ok: true, record: up.length > 0 });
       }
       case 'mines': {
@@ -476,6 +486,7 @@ export default async function handler(req, res) {
         if (!isMember(c) || !Number.isInteger(score) || score < 1 || score > 1000) return bad(res, 'score');
         const up = await db`update chats set mines_score = ${score}, mines_user = ${uid} where id = ${cid} and coalesce(mines_score, 0) < ${score} returning id`;
         if (up.length) await db`insert into messages (chat_id, user_id, body, is_sys) values (${cid}, null, ${'💣 @' + me.username + ' Mina rekordi: ' + score + ' ochko!'}, true)`;
+        if (up.length) await chatBump(db, res, cid); else res._noBump = true;
         return send(res, 200, { ok: true, record: up.length > 0 });
       }
       /* ---------- O'yinlar reytingi (har o'yinchiga o'yin boshiga ko'pi bilan 3 qator: umrbod, bu hafta, o'tgan hafta) ---------- */
@@ -675,6 +686,7 @@ export default async function handler(req, res) {
         if (!isMember(c) || !Number.isInteger(score) || score < 1 || score > 999999) return bad(res, 'score');
         const up = await db`update chats set tetris_score = ${score}, tetris_user = ${uid} where id = ${cid} and coalesce(tetris_score, 0) < ${score} returning id`;
         if (up.length) await db`insert into messages (chat_id, user_id, body, is_sys) values (${cid}, null, ${'🧱 @' + me.username + ' Tetris rekordi: ' + score + ' ochko!'}, true)`;
+        if (up.length) await chatBump(db, res, cid); else res._noBump = true;
         return send(res, 200, { ok: true, record: up.length > 0 });
       }
       /* ---------- Kun savoli ---------- */
@@ -695,6 +707,7 @@ export default async function handler(req, res) {
         const v = b.on ? (clean(str(b.text, 200)).trim() || 'Sayt yangilanmoqda. Tez orada qaytamiz!') : null;
         if (v) await db`insert into app_flags (key, value) values ('maint', ${v}) on conflict (key) do update set value = excluded.value, updated_at = now()`;
         else await db`delete from app_flags where key = 'maint'`;
+        await cset('maint', { v }, 60);
         await db`insert into admin_log (admin_id, action, note) values (${uid}, ${v ? 'maint_on' : 'maint_off'}, ${v})`.catch(() => {});
         return send(res, 200, { ok: true, maint: v });
       }

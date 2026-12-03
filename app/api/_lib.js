@@ -1,4 +1,4 @@
-import { bump, ubump } from './_cache.js';
+import { bump, ubump, cget, cset, cacheOn } from './_cache.js';
 // Lahzam server yordamchilari: sessiya, Google tekshiruvi, parol xeshi
 import { neon } from '@neondatabase/serverless';
 import { createHmac, timingSafeEqual, scrypt as _scrypt, randomBytes } from 'node:crypto';
@@ -111,6 +111,13 @@ export async function requireAdmin(req) {
 export const clientIp = req => String(req.headers['x-real-ip'] || (req.headers['x-forwarded-for'] || '').split(',')[0] || 'unknown').trim().slice(0, 64);
 // key bo'yicha window soniya ichida limit tadan ko'p urinish bo'lsa false qaytaradi
 export async function rateLimit(key, limit, windowSec) {
+  // 🐘 Neon tejash: hisoblagich Vercel keshida — har bir harakat bazani uyg'otmaydi
+  if (windowSec <= 86400 && cacheOn()) {
+    const k = 'rl:' + key, now = Date.now(), v = await cget(k);
+    let n = 1, r = now + windowSec * 1000;
+    if (v && typeof v === 'object' && v.r > now) { n = (Number(v.n) || 0) + 1; r = v.r; }
+    if (await cset(k, { n, r }, Math.max(1, Math.ceil((r - now) / 1000)))) return n <= limit;
+  }
   const [r] = await sql()`insert into rate_limits (k, n, reset_at) values (${key}, 1, now() + make_interval(secs => ${windowSec}))
     on conflict (k) do update set
       n = case when rate_limits.reset_at < now() then 1 else rate_limits.n + 1 end,

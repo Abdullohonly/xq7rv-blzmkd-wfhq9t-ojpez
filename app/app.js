@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.64.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.64.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -3756,12 +3756,16 @@ async function pushEnable(ask) {
     const reg = await navigator.serviceWorker.ready, key = u8(cfg.vapid); let sub = await reg.pushManager.getSubscription();
     if (sub && sub.options && sub.options.applicationServerKey && new Uint8Array(sub.options.applicationServerKey).join() !== key.join()) { await sub.unsubscribe(); sub = null; }
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    // 🐘 Neon tejash: obuna o'zgarmagan bo'lsa serverga har ochilishda qayta yubormaymiz (haftada bir yangilaymiz)
+    let pk = null; try { pk = JSON.parse(localStorage.getItem('lz_push_ep') || 'null'); } catch (e) {}
+    if (!ask && pk && pk.e === sub.endpoint && Date.now() - pk.t < 7 * 864e5) { try { localStorage.setItem('lahzam_push', '1'); } catch (e) {} return 'ok'; }
     const r = await api('act', { method: 'POST', body: { t: 'pushsub', sub: sub.toJSON() } }); if (!r.ok) return 'no';
+    try { localStorage.setItem('lz_push_ep', JSON.stringify({ e: sub.endpoint, t: Date.now() })); } catch (e) {}
     try { localStorage.setItem('lahzam_push', '1'); } catch (e) {} return 'ok';
   } catch (e) { return 'no'; }
 }
 async function pushDisable() {
-  try { localStorage.setItem('lahzam_push', '0'); const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+  try { localStorage.setItem('lahzam_push', '0'); localStorage.removeItem('lz_push_ep'); const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
     if (sub) { await api('act', { method: 'POST', body: { t: 'pushoff', endpoint: sub.endpoint } }); await sub.unsubscribe(); } } catch (e) {}
 }
 // Ilovada (o'rnatilgan) bildirishnomaga ruxsat har ochilganda so'raladi, "Qayta ko'rsatilmasin" bosilmaguncha
