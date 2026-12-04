@@ -149,7 +149,7 @@ export default async function handler(req, res) {
     const need = k => !cl || cl[k] !== F[k];
     const needC = need('c') || need('m'); // chatlar ro'yxati; xabarlarning o'zi faqat need('m') da (o'qildi belgisi o'zgarsa xabarlar qayta yuklanmaydi)
     if ((req.query && req.query.fp === fp) || (cl && !KEYS.some(need))) { await seenQ.catch(() => {}); res.setHeader('Cache-Control', 'private, no-store'); const on = await onQ.catch(() => null); return send(res, 200, { same: 1, fs, g: gkey(admin, uvMe), on: on || undefined }); }
-    const [users, follows, posts0, likes, replies, myReports, chats, members, notifs, stars, daily, dq, pvotes] = await Promise.all([
+    const [users, follows, posts0, likes, replies, myReports, chats, members, notifs, stars, daily, dq, pvotes, myRel] = await Promise.all([
       need('u') ? memo('u' + F.u, 60000, () => db`select id, username, name, bio, color, badge, gift_new, invites, is_system, is_blocked, created_at, dm_from, rr_off, warns, lower(email) = any(${OWNER_EMAILS}) as is_owner, coalesce(star_until > now(), false) or lower(email) = any(${OWNER_EMAILS}) as is_star, star_color, cover, pinned_post, hide_online, hide_read, bday,
            case when streak_day >= (now() at time zone 'Asia/Tashkent')::date - 1 then streak else 0 end as sk,
            case when photo is null then null else substr(md5(photo), 1, 10) end as ph, case when photo like 'https://%' then photo end as purl,
@@ -182,7 +182,11 @@ export default async function handler(req, res) {
          from daily_answers d where d.day = (now() at time zone 'Asia/Tashkent')::date
          order by likes desc, d.created_at desc limit 100` : [],
       need('d') ? memo('q' + F.d, 60000, () => db`select body from daily_q where day = (now() at time zone 'Asia/Tashkent')::date`) : [],
-      need('p') ? memo('v' + F.p, 60000, () => db`select v.post_id, v.user_id, v.opt from post_votes v join (select id from posts where poll is not null order by created_at desc limit 200) p on p.id = v.post_id`) : []
+      need('p') ? memo('v' + F.p, 60000, () => db`select v.post_id, v.user_id, v.opt from post_votes v join (select id from posts where poll is not null order by created_at desc limit 200) p on p.id = v.post_id`) : [],
+      // 🚫 bloklar va 📇 kontaktlar — faqat meniki (bitta kichik so'rov)
+      db`select 'b' as k, blocked_id as id, null as n from user_blocks where blocker_id = ${uid}
+         union all select 'B', blocker_id, null from user_blocks where blocked_id = ${uid}
+         union all select 'c', user_id, name from contacts where owner_id = ${uid}`.catch(() => [])
     ]);
     // 👤 menga tegishli qism: rejalashtirilgan postlarim va qaysilarini ko'rganim (kichik so'rovlar)
     let posts = posts0, seenSet = new Set();
@@ -311,6 +315,7 @@ export default async function handler(req, res) {
       daily: !need('d') ? undefined : daily.map(d => ({ id: 'q' + d.id, uid: Number(d.user_id), text: d.body, t: ms(d.created_at), likes: d.likes, liked: d.liked || undefined })),
       notifs: !need('n') ? undefined : notifs.map(n => ({ id: 'n' + n.id, text: n.body, link: n.link, read: n.is_read, t: ms(n.created_at) })),
       stars: !need('s') ? undefined : Object.fromEntries(stars.map(s => [Number(s.receiver), { all: s.total, week: s.week }])),
+      my: { blocks: myRel.filter(r => r.k === 'b').map(r => Number(r.id)), blockedBy: myRel.filter(r => r.k === 'B').map(r => Number(r.id)), contacts: Object.fromEntries(myRel.filter(r => r.k === 'c').map(r => [Number(r.id), r.n])) },
       fp
     };
     // O'zgarmagan bo'lsa 304: telefon hech narsa yuklamaydi (trafik va tezlik)

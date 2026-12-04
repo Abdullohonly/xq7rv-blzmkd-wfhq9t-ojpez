@@ -36,6 +36,11 @@ const isMember = c => c && c.my_status === 'member';
 // 🐘 Chat ichidagi o'zgarish (xabar, reaksiya, o'qildi...) faqat shu chat a'zolari va adminlarning versiyasini yangilaydi.
 // Katta guruhda (40+ a'zo) — umumiy versiya (keshga juda ko'p yozilmasin).
 let ADM_IDS = null;
+// 🚫 Ikki odam o'rtasida blok bormi (qaysi tomondan bo'lsa ham)
+async function blockedPair(db, a, b) {
+  const [r] = await db`select 1 from user_blocks where (blocker_id = ${a} and blocked_id = ${b}) or (blocker_id = ${b} and blocked_id = ${a}) limit 1`;
+  return !!r;
+}
 // 🐘 Texnik rejim bayrog'i: 60 soniya keshda (har harakatda bazadan o'qilmaydi)
 // ✍️ Lahza izohi: oddiy 140 belgi; @none uchun cheksiz (amalda 10 000)
 const LV_CAP_MAX = u => (u && u.username === 'none') ? 10000 : 140;
@@ -214,6 +219,27 @@ export default async function handler(req, res) {
         await db`insert into notifications (user_id, body, link) values (${to}, 'Moderator ogohlantirishi: iltimos, Lahzam qoidalariga amal qiling.', '/')`;
         return send(res, 200, { ok: true });
       }
+      case 'rmfol': { // 👥 Kuzatuvchini olib tashlash (Instagram kabi): u menga xabarsiz kuzatuvchilikdan chiqadi
+        const who = idOf(b.user); if (who == null || who === uid) return bad(res, 'user');
+        await db`delete from follows where follower_id = ${who} and followee_id = ${uid}`;
+        return send(res, 200, { ok: true });
+      }
+      case 'block': { // 🚫 Shaxsiy xabarlarda bloklash / blokdan chiqarish
+        const who = idOf(b.user); if (who == null || who === uid) return bad(res, 'user');
+        const [tu] = await db`select id, is_system from users where id = ${who}`; if (!tu || tu.is_system) return bad(res, 'user');
+        if (b.on) await db`insert into user_blocks (blocker_id, blocked_id) values (${uid}, ${who}) on conflict do nothing`;
+        else await db`delete from user_blocks where blocker_id = ${uid} and blocked_id = ${who}`;
+        res._ubump = [uid, who]; return send(res, 200, { ok: true });
+      }
+      case 'contact': { // 📇 Kontakt: odamni o'zimga boshqa nom bilan saqlash (faqat men ko'raman)
+        const who = idOf(b.user); if (who == null || who === uid) return bad(res, 'user');
+        const nm = clean(str(b.name, 40)).replace(/\s+/g, ' ').trim();
+        if (!nm) await db`delete from contacts where owner_id = ${uid} and user_id = ${who}`;
+        else { const [tu] = await db`select id from users where id = ${who} and not is_system`; if (!tu) return bad(res, 'user');
+          const [cnt] = await db`select count(*)::int as n from contacts where owner_id = ${uid}`; if (cnt.n >= 2000) return bad(res, 'Kontaktlar soni ko‘p');
+          await db`insert into contacts (owner_id, user_id, name) values (${uid}, ${who}, ${nm}) on conflict (owner_id, user_id) do update set name = excluded.name, updated_at = now()`; }
+        res._ubump = [uid]; return send(res, 200, { ok: true });
+      }
       case 'follow': {
         const to = idOf(b.user); if (to == null || to === uid) return bad(res, 'user');
         const del = await db`delete from follows where follower_id = ${uid} and followee_id = ${to} returning followee_id`;
@@ -237,6 +263,7 @@ export default async function handler(req, res) {
           and exists(select 1 from chat_members a where a.chat_id = c.id and a.user_id = ${uid})
           and exists(select 1 from chat_members z where z.chat_id = c.id and z.user_id = ${to}) limit 1`;
         if (ex) return send(res, 200, { ok: true, chat: 'c' + ex.id });
+        if (await blockedPair(db, uid, to)) return bad(res, 'Bu foydalanuvchi bilan yozishib bo‘lmaydi', 403);
         if (tu.dm_from === 'fol' && !admin) {
           const [f] = await db`select 1 from follows where follower_id = ${to} and followee_id = ${uid}`;
           if (!f) return bad(res, `@${tu.username} faqat o‘zi kuzatganlardan xabar oladi`, 403);
@@ -328,6 +355,8 @@ export default async function handler(req, res) {
         const cid = idOf(b.chat, 'c'); const c = cid && await chatOf(db, cid, uid);
         if (!isMember(c)) return send(res, 403, { error: 'forbidden', message: 'Siz bu chat a‘zosi emassiz' });
         if (!(await rateLimit('msg:' + uid, 40, 60))) return send(res, 429, { error: 'rate', message: 'Shoshmang 🙂 Biroz dam olib yozing' });
+        if (c.kind === 'dm') { const [o] = await db`select user_id from chat_members where chat_id = ${cid} and user_id <> ${uid} limit 1`;
+          if (o && await blockedPair(db, uid, Number(o.user_id))) return send(res, 403, { error: 'blocked', message: 'Bu foydalanuvchi bilan yozishib bo‘lmaydi' }); }
         let body = t === 'fwd' ? '' : clean(str(b.body, 2000)), img = null, poll = null, fwd = null, replyTo = null, game = false, xo = null;
         if (/^\[s:plus[a-z]*\]$/.test(body) && !isStar(me)) return send(res, 403, { error: 'star', message: 'Bu stiker ✦ Lahzam+ a’zolari uchun' });
         if (c.vanish) await db`delete from messages where chat_id = ${cid} and created_at < now() - interval '24 hours'`.catch(() => {}); // ⏳ muddati o'tganlar
@@ -536,7 +565,7 @@ export default async function handler(req, res) {
         if (!can && !admin) return send(res, 403, { error: 'lv', message: 'Avval o‘z lahzangizni joylang 📸' });
         const [del] = await db`delete from lv_likes where post_id = ${id} and user_id = ${uid} returning post_id`;
         if (!del) { await db`insert into lv_likes (post_id, user_id) values (${id}, ${uid}) on conflict do nothing`;
-          if (Number(p.user_id) !== uid) await notify(db, Number(p.user_id), `@${me.username} lahzangizni yoqtirdi ❤️`, '/', uid).catch(() => {}); }
+          if (Number(p.user_id) !== uid) await notify(db, Number(p.user_id), `@${me.username} lahzangizni yoqtirdi ❤️`, '/l/' + p.id, uid).catch(() => {}); }
         const [{ n }] = await db`select count(*)::int as n from lv_likes where post_id = ${id}`;
         return send(res, 200, { ok: true, liked: !del, n });
       }
@@ -740,9 +769,9 @@ export default async function handler(req, res) {
         return send(res, 200, { ok: true });
       }
       case 'lvarch': { // 🗓 Lahza arxivi: faqat o'zimniki, faqat bosilganda (sync'da emas)
-        const rows = await db`select id, day::text as day, case when img like 'https://%' then img end as img, caption, late_min from lv_posts where user_id = ${uid} and day > (now() at time zone 'Asia/Tashkent')::date - 400 order by day desc limit 400`;
+        const rows = await db`select id, day::text as day, case when img like 'https://%' then img end as img, caption, late_min, (select count(*)::int from lv_likes l where l.post_id = lv_posts.id) as likes from lv_posts where user_id = ${uid} and day > (now() at time zone 'Asia/Tashkent')::date - 400 order by day desc limit 400`;
         const pub = u => u ? String(u).replace(/^https:\/\/pub-[a-z0-9]+\.r2\.dev\//, 'https://img.lahzam.uz/') : u;
-        return send(res, 200, { ok: true, list: rows.filter(r => /^https:/.test(r.img || '')).map(r => ({ id: Number(r.id), d: r.day, img: pub(r.img), cap: r.caption || undefined, late: r.late_min || undefined })) });
+        return send(res, 200, { ok: true, list: rows.filter(r => /^https:/.test(r.img || '')).map(r => ({ id: Number(r.id), d: r.day, img: pub(r.img), cap: r.caption || undefined, late: r.late_min || undefined, likes: r.likes || undefined })) });
       }
       case 'boost': { // ✦ Lahzam+: postni 1 soat Ochiq maydon tepasiga chiqarish — kuniga bir marta
         if (!isStar(me)) return send(res, 403, { error: 'star', message: 'Boost ✦ Lahzam+ a’zolari uchun' });

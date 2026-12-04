@@ -1511,3 +1511,9 @@ body.rl-on .dock{z-index:20}
 .inv-bar{height:12px;border-radius:999px;background:var(--soft);overflow:hidden}.inv-bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--acc),#FFB547)}
 .inv-link{padding:12px 14px;border-radius:14px;background:var(--soft);border:1px dashed var(--line);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .founder.elchi-pill{background:linear-gradient(90deg,#0F7A5A,#2BB673,#0F7A5A);background-size:200% auto;color:#fff;animation:nshine 3.2s linear infinite;border:0}
+/* 🚫 Blok paneli, 📇 kontakt */
+.chat-blk{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:14px 16px calc(14px + env(safe-area-inset-bottom) + var(--kb,0px));background:var(--card);border-top:1px solid var(--line)}
+.chat-blk .btn{height:40px;margin-top:4px;border-radius:999px;padding:0 20px}
+.ct-btn{flex:0 0 52px;padding:0;font-size:18px}.ct-btn.on{border-color:var(--acc)}
+.ct-real{display:inline-block;margin-top:4px;padding:4px 12px;border-radius:999px;border:1px dashed var(--line);background:none;color:inherit;opacity:.75;font-size:13px;cursor:pointer}
+.ct-real b{color:var(--ink)}
