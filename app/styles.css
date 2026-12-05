@@ -1518,3 +1518,15 @@ body.rl-on .dock{z-index:20}
 .ct-real{display:inline-block;margin-top:4px;padding:4px 12px;border-radius:999px;border:1px dashed var(--line);background:none;color:inherit;opacity:.75;font-size:13px;cursor:pointer}
 .ct-real b{color:var(--ink)}
 .inv-plus{display:flex;align-items:center;gap:12px;width:100%;border:1.5px dashed var(--acc);cursor:pointer;font:inherit;color:inherit}
+/* 💻 Reels: kompyuterda ▲▼ */
+.rl-nav{position:absolute;left:12px;top:50%;transform:translateY(-50%);z-index:4;display:flex;flex-direction:column;gap:10px}
+.rl-nav .rl-ib{font-size:15px;color:#fff}
+/* 💰 Lahzam+ narxlari */
+.plan-year{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;border:2px solid var(--acc);padding-top:22px}
+.plan-year b{font-family:var(--head);font-size:28px}
+.plan-old{opacity:.5;font-size:14px}
+.plan-save{display:inline-block;padding:4px 12px;border-radius:999px;background:rgba(43,182,115,.14);color:#15895a;font-weight:800;font-size:13.5px}
+.plans3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.plans3 .plan{padding:12px 6px}.plans3 .plan b{font-size:16px}
+.plan-off{font-size:12px;font-weight:800;color:#15895a}
+.plus-left{border:1.5px solid #f59e0b;background:rgba(245,158,11,.1)}

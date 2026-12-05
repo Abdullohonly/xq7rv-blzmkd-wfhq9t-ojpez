@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.65.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.66.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -82,6 +82,7 @@ function load() {
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) {} }
 DB = load();
+const IDLE_MS = 30e3; // 💤 harakatsizlik chegarasi
 let LV_OPEN = 0; // /l/<id> havolasidan ochiladigan lahza
 /* 📇 Kontaktlar va 🚫 bloklar (faqat meniki, sync'dan keladi) */
 const MYR = () => DB.my || { blocks: [], blockedBy: [], contacts: {} };
@@ -1046,6 +1047,22 @@ function hlFlash(sel, ownUid) {
     setTimeout(() => { el.classList.add('hl-flash'); setTimeout(() => el.classList.remove('hl-flash'), 1300); }, 280); };
   setTimeout(tick, 200);
 }
+/* 💰 Narx psixologiyasi: yillik tarif birinchi (langar), oylik narxga nisbatan tejash, kunlik narx, real a'zolar soni */
+const PLUS_PLANS = [{ t: '1 oy', m: 1, p: 7000, sub: 'birinchi oy 5 000' }, { t: '3 oy', m: 3, p: 18000 }, { t: '6 oy', m: 6, p: 33000 }, { t: '1 yil', m: 12, p: 60000 }];
+function plusPrices(u, active, until) {
+  const base = PLUS_PLANS[0].p, Y = PLUS_PLANS[3], yFull = base * 12, ySave = yFull - Y.p, perDay = Math.round(Y.p / 365);
+  const members = (DB.users || []).filter(x => x.star && !x.owner && !x.system).length;
+  const left = active && until ? Math.ceil((new Date(until).getTime() - Date.now()) / 864e5) : 0;
+  const small = PLUS_PLANS.slice(0, 3).map(x => { const full = base * x.m, off = Math.round((1 - x.p / full) * 100);
+    return `<div class="card plan"><span class="muted">${x.t}</span>${off > 0 ? `<s class="plan-old">${som(full)}</s>` : ''}<b>${som(x.p)}</b><span class="muted" style="font-size:12.5px">${x.sub || 'oyiga ' + som(Math.round(x.p / x.m))}</span>${off > 0 ? `<span class="plan-off">−${off}%</span>` : ''}</div>`; }).join('');
+  return `${left > 0 && left <= 7 && !isOwnerSession() ? `<div class="card plus-left">⏳ <b>Lahzam+ ${left} kundan keyin tugaydi.</b> Imkoniyatlaringiz saqlanib qolishi uchun hozir uzaytiring.</div>` : ''}
+    <div class="card plan-year"><span class="badge-best">Eng foydali</span>
+      <span class="muted">1 yil</span><div class="row" style="gap:10px;align-items:baseline;justify-content:center"><s class="plan-old">${som(yFull)}</s><b>${som(Y.p)}</b></div>
+      <span class="plan-save">🎉 ${som(ySave)} tejaysiz · −${Math.round(ySave / yFull * 100)}%</span>
+      <span class="muted" style="font-size:13px">kuniga atigi ~${perDay} so‘m · oyiga ${som(Math.round(Y.p / 12))}</span></div>
+    <div class="plans3">${small}</div>
+    ${members >= 5 ? `<p class="muted" style="margin:0;font-size:13.5px;text-align:center">🌟 ${members} kishi allaqachon Lahzam+ a’zosi</p>` : ''}`;
+}
 function starPage() {
   const u = me(), active = u && u.star, until = SESSION && SESSION.starUntil;
   const perk = (ico, t, d, to) => active && to ? `<button class="li perk-go" style="width:100%;text-align:left" data-act="plusgo" data-to="${to}"><span class="perk-i">${ico}</span><span style="flex:1"><b>${t}</b><span class="muted" style="display:block;font-size:14px">${d}</span></span>›</button>` : `<div class="li"><span class="perk-i">${ico}</span><span style="flex:1"><b>${t}</b><span class="muted" style="display:block;font-size:14px">${d}</span></span></div>`;
@@ -1077,8 +1094,7 @@ function starPage() {
       ${perk('📌', 'Postni qadash va statistika', 'Eng yaxshi post profil tepasida, 14 kunlik statistika', 'stats')}
       ${perk('🔗', 'Ishlaydigan havolalar', 'Post, javob va chatda yozgan havolangiz bosiladigan bo‘ladi')}</div>
     ${u && (u.inv || 0) < INV_GOAL ? `<button class="card inv-plus" data-act="invite"><span style="font-size:28px">🎁</span><span style="flex:1;text-align:left"><b>1 hafta Lahzam+ bepul</b><span class="muted" style="display:block">3 do‘stingizni taklif qiling · ${u.inv || 0}/${INV_GOAL}</span></span>›</button>` : ''}
-    <div class="plans">${plan('1 oy', '7 000 so‘m', 'birinchi oy 5 000', '')}${plan('3 oy', '18 000 so‘m', 'oyiga 6 000', 'Foydali')}</div>
-    <div class="plans">${plan('6 oy', '33 000 so‘m', 'oyiga 5 500', '')}${plan('1 yil', '60 000 so‘m', 'oyiga 5 000', 'Eng arzon')}</div>
+    ${plusPrices(u, active, until)}
     <p class="muted" style="margin:0;font-size:13px;text-align:center">⭐ Yulduz a’zolari Lahzam+ ga avtomatik o‘tdi: qolgan muddatingiz saqlanadi.</p>
     <a class="btn acc full" style="height:54px;border-radius:999px;font-size:16px" href="${PLUS_BUY}" target="_blank" rel="noopener">${active ? 'Muddatni uzaytirish' : '✦ Lahzam+ olish'} · Telegram</a>
     <p class="muted" style="margin:0;font-size:13px;text-align:center">Telegram’da ${u ? `<b>@${esc(u.u)}</b>` : 'username’ingizni'} va tarifni yozing. To‘lovdan keyin Lahzam+ akkauntingizda yoqiladi. To‘lov qaytarilmaydi (<a href="/shartlar" data-link>shartlar</a>).</p>
@@ -1914,7 +1930,7 @@ function xoPoll() {
   if (!live.length) return;
   const waiting = live.some(m => { const G = m.xo; return G.t === 'x' ? G.x !== u.id : G.o == null ? G.x === u.id : G.o !== u.id; });
   XOQ.t = setTimeout(async () => {
-    if (Date.now() - LAST_ACT > 60e3) return; // 💤 1 daqiqa qimirlamasa XO so'rovlari ham to'xtaydi (qimirlasa wake() qayta yoqadi)
+    if (Date.now() - LAST_ACT > IDLE_MS) return; // 💤 30 soniya qimirlamasa XO so'rovlari ham to'xtaydi (qimirlasa wake() qayta yoqadi)
     if (document.visibilityState !== 'visible' || XOQ.busy) return xoPoll();
     const r = await api('act', { method: 'POST', body: { t: 'xoget', msgs: live.map(m => m.id) } }).catch(() => null);
     let changed = false, ended = false;
@@ -3855,14 +3871,15 @@ api('auth/me').then(async r => {
   if (SESSION) { applyIcon(); g48Fix(); setTimeout(() => { if (standalone() || instSeen()) maybeAskPush(); }, 3000); }
 });
 // Jonli yangilanish (CPU tejamkor): chat 3 s, boshqa sahifalar 20 s, fonda 30 s
-// 💤 1 daqiqa hech narsa qilinmasa so'rovlar to'xtaydi; qimirlashi bilan darhol yangilanadi
+// 💤 30 soniya hech narsa qilinmasa (bosish, yozish, aylantirish) so'rovlar butunlay to'xtaydi — onlayn ham ko'rinmaydi; qimirlashi bilan darhol yangilanadi
 let LAST_ACT = Date.now();
-const wake = () => { const idle = Date.now() - LAST_ACT > 60e3; LAST_ACT = Date.now(); if (idle && SESSION && document.visibilityState === 'visible') { sync(); XOQ.idle = 0; xoPoll(); } }; // uyg'onganda: faqat o'zgargan bo'limlar keladi (to'liq yuklash emas)
-['pointerdown', 'keydown', 'touchstart', 'wheel', 'scroll'].forEach(ev => addEventListener(ev, wake, { passive: true, capture: true }));
+const wake = () => { const idle = Date.now() - LAST_ACT > IDLE_MS; LAST_ACT = Date.now(); if (idle && SESSION && document.visibilityState === 'visible') { sync(); XOQ.idle = 0; xoPoll(); } }; // uyg'onganda: faqat o'zgargan bo'limlar keladi (to'liq yuklash emas)
+['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach(ev => addEventListener(ev, wake, { passive: true, capture: true }));
+addEventListener('scroll', () => { if (Date.now() - USR_SC < 1500) wake(); }, { passive: true, capture: true }); // faqat odam o'zi aylantirganda (avtomatik scroll ilovani "uyg'oq" ushlab turmasin)
 let MM = 0; addEventListener('mousemove', () => { const t = Date.now(); if (t - MM > 2000) { MM = t; wake(); } }, { passive: true });
 setInterval(() => {
   if (!SESSION || document.visibilityState !== 'visible') return;
-  if (Date.now() - LAST_ACT > 60e3) return; // 💤 harakatsiz
+  if (Date.now() - LAST_ACT > IDLE_MS) return; // 💤 harakatsiz — hech qanday so'rov yo'q
   // ⚡ CPU tejash: texnik rejim yoki VPN ekranida faqat daqiqada bir tekshiramiz
   const blocked = document.getElementById('maint') || document.getElementById('vpnblock');
     // ⚡ CPU tejash: chatda 10 s, boshqa sahifalarda 60 s; oyna fokusda bo'lmasa 2–6 baravar siyrak (yangiliklar baribir push orqali darhol keladi)
@@ -3944,7 +3961,7 @@ function showUpd(v) {
 setTimeout(() => { const o = document.getElementById('upd-ov'); let v = null; try { v = sessionStorage.getItem('lahzam_upd'); sessionStorage.removeItem('lahzam_upd'); } catch (e) {}
   if (o) { o.classList.add('done'); setTimeout(() => o.remove(), 500); if (v && v.length > 1) toast(`Lahzam v${v} ga yangilandi ✨`); } }, 600);
 setTimeout(() => { let f = null; try { f = sessionStorage.getItem('lahzam_icon_done'); sessionStorage.removeItem('lahzam_icon_done'); } catch (e) {} if (f && SESSION) iconHelp(); }, 1200);
-checkBuild(); setInterval(() => document.visibilityState === "visible" && Date.now() - LAST_ACT < 60e3 && checkBuild(), 180e3); // 3 daqiqada bir
+checkBuild(); setInterval(() => document.visibilityState === "visible" && Date.now() - LAST_ACT < IDLE_MS && checkBuild(), 180e3); // 3 daqiqada bir
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkBuild(); });
 // Avtomatik yangilanish: yangi versiya chiqsa, telefon o'zi aniqlaydi va sahifani yangilaydi
 if ('serviceWorker' in navigator) addEventListener('load', () => {
@@ -3996,16 +4013,16 @@ async function rlCached(url) {
 const RL_FETCHING = new Map();
 // Videoni to'liq yuklab telefonga saqlaydi. CORS bo'lmasa (iPhone'da "opaque" javob keshni og'irlashtiradi) — saqlamaydi
 function rlStore(url) {
-  if (!('caches' in window) || RL_URLS.has(url)) return Promise.resolve(RL_URLS.get(url) || null);
+  if (!('caches' in window) || RL_URLS.has(url)) return Promise.resolve(RL_URLS.has(url) || null);
   if (RL_FETCHING.has(url)) return RL_FETCHING.get(url);
   const p = (async () => {
     try {
-      const c = await caches.open(RL_CACHE); if (await c.match(url)) return rlCached(url);
+      const c = await caches.open(RL_CACHE); if (await c.match(url)) return true;
       const r = await fetch(url, { mode: 'cors', credentials: 'omit' }); if (!r.ok || r.type === 'opaque') return null;
-      await c.put(url, r.clone()); const b = await r.blob(), u = URL.createObjectURL(b); RL_URLS.set(url, u);
+      await c.put(url, r); /* ⚡ xotirani tejash: videoni RAM'ga o'qimaymiz — kerak bo'lganda rlCached o'qiydi */
       const idx = rlIdx().filter(x => x !== url); idx.push(url);
       while (idx.length > RL_MAX) { const old = idx.shift(); c.delete(old).catch(() => {}); const o = RL_URLS.get(old); if (o) { URL.revokeObjectURL(o); RL_URLS.delete(old); } }
-      rlIdxSave(idx); return u;
+      rlIdxSave(idx); return true;
     } catch (e) { return null; } finally { RL_FETCHING.delete(url); }
   })();
   RL_FETCHING.set(url, p); return p;
@@ -4044,6 +4061,7 @@ function reelsPage(arg) {
       <button class="rl-ib" data-ract="refresh" id="rl-rf" aria-label="Yangilash">${RLI.refresh}</button>
       <button class="rl-ib" data-ract="up" aria-label="Reel joylash">${RLI.plus}</button></div>
     <div class="rl-feed" id="rl-feed" aria-label="Reels lentasi"><div class="rl-empty"><span class="rl-spin"></span></div></div>
+    ${matchMedia('(hover:hover) and (pointer:fine)').matches ? `<div class="rl-nav"><button class="rl-ib" data-ract="prev" aria-label="Oldingi reel (↑)">▲</button><button class="rl-ib" data-ract="next" aria-label="Keyingi reel (↓)">▼</button></div>` : ''}
   </div>${DESK.matches ? '' : dock('reels')}`;
 }
 after.reels = () => {
@@ -4059,6 +4077,17 @@ after.reels = () => {
 // boshqa sahifaga o'tilganda videolar to'xtaydi va xotira bo'shaydi
 window.addEventListener('popstate', () => setTimeout(rlLeaveCheck, 0));
 document.addEventListener('click', e => { if (e.target.closest('a[data-link]')) setTimeout(rlLeaveCheck, 0); }, true);
+/* 💻 Kompyuterda: g'ildirak/trackpad, ↑↓ tugmalari va ekrandagi ▲▼ — har safar aniq bitta reel */
+function rlStep(d) { const f = $('#rl-feed'); if (!f || route()[0] !== 'reels') return; const ss = f.querySelectorAll('.rl-s'); if (!ss.length) return;
+  const i = Math.max(0, Math.min(ss.length - 1, RL.idx + d)); if (i === RL.idx) return; f.scrollTo({ top: ss[i].offsetTop, behavior: 'smooth' }); }
+(() => { let lock = 0, acc = 0, at = 0;
+  document.addEventListener('wheel', e => { const f = e.target.closest && e.target.closest('#rl-feed'); if (!f || Math.abs(e.deltaY) <= Math.abs(e.deltaX) || e.ctrlKey) return;
+    e.preventDefault(); const t = Date.now(); if (t - at > 220) acc = 0; at = t;
+    if (t < lock) { lock = Math.max(lock, t + 140); return; } // trackpad inersiyasi tugaguncha kutamiz — 2 ta reel sakrab ketmasin
+    acc += e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY; if (Math.abs(acc) >= 25) { rlStep(acc > 0 ? 1 : -1); acc = 0; lock = t + 450; } }, { passive: false });
+  document.addEventListener('keydown', e => { if (route()[0] !== 'reels' || $('#rl-cp') || $('#modal-root .sheet') || (e.target.closest && e.target.closest('input,textarea,[contenteditable="true"]'))) return;
+    if (e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); rlStep(1); } else if (e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); rlStep(-1); } });
+})();
 function rlLeaveCheck() { if (route()[0] === 'reels') return; if ($('#rl-cp')) rlCmtClose(true); document.body.classList.remove('rl-on'); document.querySelectorAll('.rl-s video').forEach(v => { try { v.pause(); } catch (e) {} }); rlViewFlush(); }
 
 async function rlMore() {
@@ -4134,10 +4163,15 @@ async function rlSetSrc(v, x, direct) {
   const blob = await rlCached(x.url);
   if (v._url !== x.url) return;
   if (blob) { v.src = blob; return; }
-  if (direct) { v.preload = 'auto'; v.src = x.url; rlStore(x.url); } // birinchi ko'rilayotgani darhol oqim bilan; fonda telefonga saqlanadi
-  else { const u = await rlStore(x.url); if (v._url === x.url && !v.src) { v.preload = 'auto'; v.src = u || x.url; } }
+  if (direct) { v.preload = 'auto'; v.src = x.url; setTimeout(() => { if (v._url === x.url) rlStore(x.url); }, 2500); } // ⚡ avval tomosha, keyin (2.5s) fonda saqlash — tarmoq ikkiga bo'linmaydi // birinchi ko'rilayotgani darhol oqim bilan; fonda telefonga saqlanadi
+  else { const ok = await rlStore(x.url); if (v._url !== x.url || v.src) return; const u = ok ? await rlCached(x.url) : null; if (v._url === x.url && !v.src) { v.preload = 'auto'; v.src = u || x.url; } }
 }
 let RL_T = 0;
+const RL_AHEAD = matchMedia('(pointer:coarse)').matches ? 1 : 2; // telefonda 1 ta oldindan, kompyuterda 2 ta
+// 🧹 Videoni xotiradan bo'shatish: src olib tashlanadi va blob URL qaytarib beriladi (telefon qotmasligi uchun)
+function rlFree(v) { const k = v._url; try { v.removeAttribute('src'); v.load(); } catch (e) {} v._url = null; v._pg = 0;
+  if (k && !k.startsWith('blob:')) { const o = RL_URLS.get(k); if (o && o.startsWith('blob:') && o !== k && !RL_OWN.has(k)) { URL.revokeObjectURL(o); RL_URLS.delete(k); } } }
+const RL_OWN = new Set(); // o'zim joylagan (hali serverda tayyor bo'lmagan) reel blob'lari — bo'shatilmaydi
 function rlActivate(i, force) {
   const feed = $('#rl-feed'); if (!feed || route()[0] !== 'reels') return;
   if (i === RL.idx && !force && feed._act === i) return; RL.idx = i; feed._act = i;
@@ -4145,15 +4179,15 @@ function rlActivate(i, force) {
   ss.forEach((s, j) => {
     const v = s.querySelector('video'), x = RL.list[j]; if (!x) return;
     if (j === i) { rlSetSrc(v, x, true).then(() => { if (RL.idx !== j) return; v.muted = RL.muted && true; if (RL.forced) v.muted = true; const p = v.play(); p && p.then(() => { if (!v.muted && RL.forced) { RL.forced = false; rlSndIcons(); } }, () => { if (v.muted) return; v.muted = true; RL.forced = true; rlSndIcons(); v.play().catch(() => {}); }); }); rlProgress(s, v); }
-    else if (Math.abs(j - i) <= 2 && j > i) { try { v.pause(); } catch (e) {} if (!navigator.connection || !navigator.connection.saveData || j === i + 1) rlSetSrc(v, x, false); } // keyingi 2 tasi oldindan
-    else { try { v.pause(); } catch (e) {} if (Math.abs(j - i) > 3 && v.src) { v.removeAttribute('src'); v.load(); v._url = null; } } // uzoqdagilar xotiradan chiqadi
+    else if (j > i && j - i <= RL_AHEAD && !(navigator.connection && navigator.connection.saveData && j > i + 1)) { try { v.pause(); } catch (e) {} if (!v._url) setTimeout(() => { if (RL.idx === i) rlSetSrc(v, x, false); }, j === i + 1 ? 700 : 1600); } // ⚡ keyingisi oldindan (joriy video boshlangach)
+    else { try { v.pause(); } catch (e) {} if (Math.abs(j - i) > 2 && (v.src || v._url)) { rlFree(v); } } // uzoqdagilar xotiradan to'liq chiqadi
   });
   rlPosSave(); clearTimeout(RL_T); const x = RL.list[i]; if (x && !RL.offline) RL_T = setTimeout(() => { if (RL.idx === i) rlSeen(x.id); }, 1500);
   if (i >= RL.list.length - 3) rlMore();
 }
 function rlProgress(s, v) {
-  const bar = s.querySelector('.rl-bar i'); if (!bar) return;
-  const tick = () => { if (!s.isConnected || RL.list[RL.idx]?.id !== Number(s.dataset.id)) return; if (v.duration) bar.style.transform = `scaleX(${v.currentTime / v.duration})`; requestAnimationFrame(tick); };
+  const bar = s.querySelector('.rl-bar i'); if (!bar || s._pg) return; s._pg = 1; // ⚡ bitta reelga faqat bitta tsikl
+  const tick = () => { if (!s.isConnected || RL.list[RL.idx]?.id !== Number(s.dataset.id)) { s._pg = 0; return; } if (v.duration) bar.style.transform = `scaleX(${v.currentTime / v.duration})`; requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
 }
 const rlSndIcons = () => document.querySelectorAll('.rl-snd').forEach(b => { b.innerHTML = RLI.snd(!RL.muted && !RL.forced); b.classList.toggle('pulse', RL.forced); });
@@ -4192,6 +4226,8 @@ document.addEventListener('click', async e => {
   const a = el.dataset.ract, s = el.closest('.rl-s'), x = s ? RL.list[Number(s.dataset.i)] : null;
   switch (a) {
     case 'back': if (history.length > 1) history.back(); else go('/'); break;
+    case 'prev': rlStep(-1); break;
+    case 'next': rlStep(1); break;
     case 'refresh': { // 🔄 yangi reellar: joyingiz saqlanadi, yangilari keyingi bo'lib qo'shiladi
       if (RL.loading || RL.checking) break; el.classList.add('spin'); await rlCheckNew(true); el.classList.remove('spin'); break;
     }
@@ -4492,7 +4528,7 @@ async function rlUpload() {
     closeSheet(); toast('🎬 Reel joylandi!'); if (RL.left != null) RL.left = Math.max(0, RL.left - 1);
     const u = me(), x = { id: p.id, uid: u.id, un: u.u, nm: u.name, url: '', poster, dur: meta.dur, w, h, cap, likes: 0, cmts: 0, views: 0, t: Date.now(), mine: true };
     x.url = URL.createObjectURL(blob); RL_URLS.set(x.url, x.url); // o'zimniki darhol telefondan o'ynaydi
-    const g = await api('act', { method: 'POST', body: { t: 'rget', id: p.id } }); if (g.ok && g.reel) { RL_URLS.set(g.reel.url, x.url); Object.assign(x, g.reel); }
+    const g = await api('act', { method: 'POST', body: { t: 'rget', id: p.id } }); if (g.ok && g.reel) { RL_OWN.add(g.reel.url); RL_URLS.set(g.reel.url, x.url); Object.assign(x, g.reel); }
     if (route()[0] !== 'reels' || RL.byUser) go('/reels');
     RL.list.unshift(x); RL.idx = 0; rlFeedSave(); rlBuild(true); $('#rl-feed')?.scrollTo(0, 0);
   } catch (e) { toast(e.message || 'Bo‘lmadi', true); const pr = $('#rl-prog'); if (pr) pr.hidden = true; }
