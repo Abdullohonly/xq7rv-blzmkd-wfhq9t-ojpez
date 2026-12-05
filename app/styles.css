@@ -1517,3 +1517,4 @@ body.rl-on .dock{z-index:20}
 .ct-btn{flex:0 0 52px;padding:0;font-size:18px}.ct-btn.on{border-color:var(--acc)}
 .ct-real{display:inline-block;margin-top:4px;padding:4px 12px;border-radius:999px;border:1px dashed var(--line);background:none;color:inherit;opacity:.75;font-size:13px;cursor:pointer}
 .ct-real b{color:var(--ink)}
+.inv-plus{display:flex;align-items:center;gap:12px;width:100%;border:1.5px dashed var(--acc);cursor:pointer;font:inherit;color:inherit}

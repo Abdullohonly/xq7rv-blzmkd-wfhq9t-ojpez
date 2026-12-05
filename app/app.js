@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.65.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.65.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -1076,6 +1076,7 @@ function starPage() {
       ${perk('👻', 'Ko‘rinmas rejim', 'Onlayn holat va “o‘qildi” belgisini yashirish', 'hide')}
       ${perk('📌', 'Postni qadash va statistika', 'Eng yaxshi post profil tepasida, 14 kunlik statistika', 'stats')}
       ${perk('🔗', 'Ishlaydigan havolalar', 'Post, javob va chatda yozgan havolangiz bosiladigan bo‘ladi')}</div>
+    ${u && (u.inv || 0) < INV_GOAL ? `<button class="card inv-plus" data-act="invite"><span style="font-size:28px">🎁</span><span style="flex:1;text-align:left"><b>1 hafta Lahzam+ bepul</b><span class="muted" style="display:block">3 do‘stingizni taklif qiling · ${u.inv || 0}/${INV_GOAL}</span></span>›</button>` : ''}
     <div class="plans">${plan('1 oy', '7 000 so‘m', 'birinchi oy 5 000', '')}${plan('3 oy', '18 000 so‘m', 'oyiga 6 000', 'Foydali')}</div>
     <div class="plans">${plan('6 oy', '33 000 so‘m', 'oyiga 5 500', '')}${plan('1 yil', '60 000 so‘m', 'oyiga 5 000', 'Eng arzon')}</div>
     <p class="muted" style="margin:0;font-size:13px;text-align:center">⭐ Yulduz a’zolari Lahzam+ ga avtomatik o‘tdi: qolgan muddatingiz saqlanadi.</p>
@@ -2355,7 +2356,7 @@ function settings() {
       <a href="/maxfiylik" data-link class="li set-row"><span style="flex:1"><b>🔒 Maxfiylik siyosati</b></span>›</a>
       <a href="/qoidalar" data-link class="li set-row"><span style="flex:1"><b>🤝 Jamiyat qoidalari</b></span>›</a>
       <a href="/reyting" data-link class="li set-row"><span style="flex:1"><b>🏆 Foydali reytingi</b><span class="muted" style="display:block">Eng ko‘p ⭐ olganlar</span></span>›</a>
-      <button class="li set-row" style="width:100%;text-align:left" data-act="invite"><span style="flex:1"><b>💌 Do‘stlarni taklif qilish</b><span class="muted" style="display:block">3 do‘st olib keling — “🎖 Elchi” nishonini oling</span></span>›</button>
+      <button class="li set-row" style="width:100%;text-align:left" data-act="invite"><span style="flex:1"><b>💌 Do‘stlarni taklif qilish</b><span class="muted" style="display:block">3 do‘st = 🎖 Elchi + 1 hafta ✦ Lahzam+ bepul</span></span>›</button>
     </div>
 
     ${isAdminSession() ? '<a href="/musoojon" data-link class="btn ink full">Admin panel 🔐</a>' : ''}
@@ -3362,7 +3363,7 @@ document.addEventListener('click', async e => {
       sheet(`<h2>📇 Kontaktlarim · ${L.length}</h2><p class="muted" style="margin:-6px 0 10px">Odamlarga o‘zingiz bergan nomlar. Faqat siz ko‘rasiz.</p>${L.length ? `<div class="card" style="padding:4px 16px">${L.map(x => `<div class="li"><a href="/@${esc(x.u)}" data-link class="row" style="flex:1;min-width:0;text-decoration:none;gap:10px">${avatar(x, 42)}<span style="min-width:0"><b>${esc(x.name)}</b><span class="muted" style="display:block">${esc(x.rname)} · @${esc(x.u)}</span></span></a><button class="btn ghost" style="height:36px;font-size:13px;border-radius:999px" data-act="contact" data-id="${x.id}">Tahrirlash</button></div>`).join('')}</div>` : '<div class="card muted" style="text-align:center">Hali kontakt yo‘q. Profildagi 👤+ tugmasi bilan saqlang.</div>'}`); break; }
     case 'invite': { const m0 = me(); if (!m0) break; const n = m0.inv || 0, done = n >= INV_GOAL, pct = Math.min(100, Math.round(n / INV_GOAL * 100)), link = location.origin + '/?ref=' + m0.u;
       sheet(`<div class="inv"><div class="inv-top">💌</div><h3 style="margin:6px 0 4px">Do‘stlarni taklif qiling</h3>
-        <p class="muted" style="margin:0 0 14px">Havolangiz orqali <b>${INV_GOAL} ta</b> do‘stingiz ro‘yxatdan o‘tsa, profilingizga <b>🎖 Elchi</b> nishoni beriladi.</p>
+        <p class="muted" style="margin:0 0 14px">Havolangiz orqali <b>${INV_GOAL} ta</b> do‘stingiz ro‘yxatdan o‘tsa: <b>🎖 Elchi</b> nishoni + <b>1 hafta ✦ Lahzam+ bepul</b>!</p>
         <div class="inv-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${INV_GOAL}" aria-valuenow="${Math.min(n, INV_GOAL)}"><i style="width:${pct}%"></i></div>
         <div class="row" style="justify-content:space-between;margin:8px 0 14px"><span class="muted">Taklif qilganlaringiz</span><b>${n} / ${INV_GOAL}${done ? ' · 🎖 Elchi' : ''}</b></div>
         <div class="inv-link"><span>${esc(link.replace(/^https?:\/\//, ''))}</span></div>

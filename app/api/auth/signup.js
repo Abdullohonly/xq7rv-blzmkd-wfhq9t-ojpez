@@ -29,8 +29,18 @@ export default async function handler(req, res) {
     // 🔗 Taklif: kim olib kelgan bo'lsa, unga +1 (o'zini o'zi taklif qila olmaydi)
     const rf = String(ref || '').trim().toLowerCase();
     if (/^[a-z0-9_.]{3,32}$/.test(rf) && rf !== un) {
-      try { const [r] = await db`update users set invites = coalesce(invites, 0) + 1 where username = ${rf} and not is_blocked and id <> ${u.id} returning id`;
-        if (r) await db`update users set invited_by = ${r.id} where id = ${u.id}`; } catch (e) {}
+      try { const [r] = await db`update users set invites = coalesce(invites, 0) + 1 where username = ${rf} and not is_blocked and id <> ${u.id} returning id, invites, elchi_bonus`;
+        if (r) {
+          await db`update users set invited_by = ${r.id} where id = ${u.id}`;
+          const n = Number(r.invites) || 0;
+          // 🎖 3 do'st = Elchi nishoni + 1 hafta ✦ Lahzam+ bepul (bir marta)
+          if (n >= 3 && !r.elchi_bonus) {
+            await db`update users set elchi_bonus = true, star_until = greatest(coalesce(star_until, now()), now()) + interval '7 days' where id = ${r.id}`;
+            await db`insert into notifications (user_id, body, link) values (${r.id}, ${'🎖 Tabriklaymiz! 3 do‘stingiz qo‘shildi — Elchi nishoni va 1 hafta ✦ Lahzam+ sovg‘a qilindi!'}, ${'/plus'})`;
+          } else if (n < 3) {
+            await db`insert into notifications (user_id, body, link) values (${r.id}, ${'🎉 @' + un + ' havolangiz orqali qo‘shildi (' + n + '/3). Yana ' + (3 - n) + ' ta — va 1 hafta ✦ Lahzam+ bepul!'}, ${'/@' + un})`;
+          }
+        } } catch (e) {}
     }
     setSession(res, u);
     return send(res, 201, { user: publicUser(u) });
