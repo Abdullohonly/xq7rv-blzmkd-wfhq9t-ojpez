@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.71.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.72.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -31,7 +31,7 @@ const APPLE_DEV = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
 const IS_DESK = (() => { try { return matchMedia('(min-width:1080px) and (hover:hover)').matches; } catch (e) { return false; } })(); // 💻 kompyuter
 const IS_PWA = (() => { try { return matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true; } catch (e) { return false; } })();
 const GLASS_OK = typeof CSS !== 'undefined' && (CSS.supports('backdrop-filter', 'blur(2px)') || CSS.supports('-webkit-backdrop-filter', 'blur(2px)'));
-const glassPref = () => { try { return localStorage.getItem('lz_glass') || 'auto'; } catch (e) { return 'auto'; } };
+const glassPref = () => { try { return localStorage.getItem('lz_glass') || 'off'; } catch (e) { return 'off'; } }; // 2.0: og'ir shisha effekti sukut bo'yicha o'chiq — telefon silliq ishlaydi
 function gpuWeak() {
   let g; try { g = localStorage.getItem('lz_gpu'); } catch (e) {}
   if (g == null) { g = ''; try { const c = document.createElement('canvas').getContext('webgl'); const x = c && c.getExtension('WEBGL_debug_renderer_info'); g = x ? String(c.getParameter(x.UNMASKED_RENDERER_WEBGL)) : ''; c && c.getExtension('WEBGL_lose_context') && c.getExtension('WEBGL_lose_context').loseContext(); } catch (e) {} try { localStorage.setItem('lz_gpu', g); } catch (e) {} }
@@ -880,7 +880,7 @@ function deskShell(name, html) {
   const top = realUsers().filter(x => !x.blocked).map(x => ({ x, n: foydaliCount(x.id, now() - 7 * DAY) })).filter(r => r.n).sort((a, b) => b.n - a.n).slice(0, 5);
   const sug = realUsers().filter(x => x.id !== u.id && !x.blocked && !isFollowing(u.id, x.id)).slice(0, 4);
   const upd = (UPD.list || [])[0];
-  return `<div class="desk">
+  return `<div class="desk${name === 'chat' ? ' desk-chat' : ''}">
     <aside class="side"><a href="/" data-link class="side-brand">${I.logo('#FF5A1F', '#121212', 34)}<b>lahzam</b></a>
       <nav aria-label="Asosiy">
         ${L('/', NI('home', name === 'home'), 'Ochiq maydon', name === 'home')}
@@ -889,6 +889,7 @@ function deskShell(name, html) {
         ${L('/shaxsiy', NI('dms', name === 'dms'), 'Shaxsiy', name === 'dms', d)}
         ${L('/qidiruv', NI('search', name === 'search'), 'Qidiruv', name === 'search')}
         ${L('/bildirishnomalar', NI('bell', name === 'notifs'), 'Bildirishnomalar', name === 'notifs', n)}
+        <div class="side-sec">Yana</div>
         ${L('/sovgalar', NI('gift', name === 'shop'), 'Sovg‘alar', name === 'shop')}
         ${L('/plus', NI('plus', name === 'star'), 'Lahzam+', name === 'star')}
         ${L('/oyinlar', NI('games', name === 'games'), 'O‘yinlar', name === 'games')}
@@ -901,7 +902,7 @@ function deskShell(name, html) {
       <a href="/@${esc(u.u)}" data-link class="side-me" title="O‘ng tugma: akkauntlar">${avatar(u, 42)}<span style="min-width:0"><b>${NM(u)}</b><span class="muted" style="display:block">@${esc(u.u)}</span></span></a>
       <p class="muted side-ver">Lahzam v${VERSION}</p>
     </aside>
-    <main class="center">${html}</main>
+    ${name === 'chat' ? deskChatList() + `<main class="center">${html}</main></div>` : `<main class="center">${html}</main>
     <aside class="rail">
       <div class="card"><div class="row" style="justify-content:space-between"><b style="font-family:var(--head)">🏆 Haftaning foydalilari</b><a href="/reyting" data-link class="more" style="font-size:13px">Hammasi</a></div>
         ${top.map((r, i) => `<a href="/@${esc(r.x.u)}" data-link class="li" style="padding:9px 0">${['🥇', '🥈', '🥉'][i] || `<b class="rank" style="width:22px;text-align:center">${i + 1}</b>`}${avatar(r.x, 34)}<span style="flex:1;min-width:0"><b style="font-size:14px">${esc(r.x.name)}</b></span><b style="font-size:13px">⭐ ${r.n}</b></a>`).join('') || '<p class="muted">Bu hafta hali ⭐ yo‘q. Guruhlarda foydali javob yozing!</p>'}</div>
@@ -910,7 +911,13 @@ function deskShell(name, html) {
       ${upd ? `<a href="/yangiliklar" data-link class="card" style="display:block;text-decoration:none;background:#121212;color:#fff"><span class="muted" style="color:#aaa">✨ So‘nggi yangilanish</span><b style="display:block;font-family:var(--head);margin-top:4px">${esc(upd.title)}</b></a>` : ''}
       ${sug.length ? `<div class="card"><b style="font-family:var(--head)">Kimni kuzatish</b>${sug.map(x => `<div class="li" style="padding:9px 0"><a href="/@${esc(x.u)}" data-link class="row" style="flex:1;text-decoration:none;gap:10px;min-width:0">${avatar(x, 34)}<span style="min-width:0"><b style="font-size:14px">${esc(x.name)}</b><span class="muted" style="display:block">@${esc(x.u)}</span></span></a><button class="pill" data-act="follow" data-id="${x.id}">Kuzatish</button></div>`).join('')}</div>` : ''}
       <p class="muted" style="text-align:center">Lahzam v${VERSION} · Lahza hammamizni birlashtiradi</p>
-    </aside></div>`;
+    </aside></div>`}`;
+}
+/* 💬 Kompyuterda chat ochilganda chap tomonda hamma suhbatlar ro'yxati (Telegram Desktop'dek) */
+function deskChatList() {
+  const u = me(), cur = (location.pathname.match(/^\/c\/([^/?#]+)/) || [])[1];
+  const list = DB.chats.filter(c => c.members.includes(u.id) && (c.type === 'group' || isSaved(c) || c.msgs.length)).sort((a, b) => (b.msgs.at(-1)?.t || 0) - (a.msgs.at(-1)?.t || 0));
+  return `<aside class="chat-list" aria-label="Suhbatlar"><h2>Chatlar</h2>${list.map(c => chatRow(c).replace('class="li"', `class="li${c.id === cur ? ' on' : ''}"`)).join('')}</aside>`;
 }
 const TITLES = { reels: 'Reels', stats: 'Statistika', star: 'Lahzam+', shop: 'Sovg‘alar', arch: 'Lahza arxivi', games: 'O‘yinlar', doc: 'Hujjatlar', auth: 'Kirish', groups: 'Guruhlar', dms: 'Shaxsiy', search: 'Qidiruv', notifs: 'Bildirishnomalar', settings: 'Sozlamalar', admin: 'Admin', updates: 'Lahzam Updates', leaders: 'Reyting', profile: 'Profil', post: 'Post', chat: 'Suhbat', group: 'Guruh', tag: 'Heshteg' };
 const after = {};
@@ -958,7 +965,7 @@ function dock(active) {
 function header(extra = '', deskTitle = '') {
   const u = me(), n = unreadNotifs();
   return `<header class="top"><div class="top-row">
-    <a href="/plus" data-link class="brand" aria-label="Lahzam+ haqida, versiya ${VERSION}">${I.logo()}<span class="brand-t"><b>lahzam<span class="brand-plus">+</span></b><small>v${VERSION}</small></span></a>${deskTitle ? `<b class="desk-title">${deskTitle}</b>` : ''}
+    <a href="/plus" data-link class="brand" aria-label="Lahzam+ haqida, versiya ${VERSION}">${I.logo('#FF5A1F', '#121212')}<span class="brand-t"><b>lahzam<span class="brand-plus">+</span></b><small>v${VERSION}</small></span></a>${deskTitle ? `<b class="desk-title">${deskTitle}</b>` : ''}
     <div class="top-act">
       <a href="/qidiruv" data-link class="ibtn" aria-label="Qidirish">${NI('search', false, 20)}</a>
       <a href="/bildirishnomalar" data-link class="ibtn" aria-label="Bildirishnomalar${n ? ', ' + n + ' ta yangi' : ''}">${NI('bell', false, 20)}${n ? `<span class="badge">${n > 99 ? '99+' : n}</span>` : ''}</a>
@@ -1093,8 +1100,7 @@ function starPage() {
       ${active ? `<span class="tag" style="margin-top:10px;background:#fff;color:#121212">Faol${until && !isOwnerSession() ? ` · ${uzDate(new Date(until).getTime(), true)} gacha` : ''}</span>` : ''}</div>
     ${active ? '<p class="muted" style="margin:0;font-size:14px;text-align:center">👇 Imkoniyatni bosing: o‘sha joyga olib boraman</p>' : ''}
     <div class="card" style="padding:4px 16px">
-      ${perk('🎁', 'Sovg‘alarga 10% chegirma', 'Kolleksion sovg‘alarni arzonroq olasiz', 'gifts')}
-      ${perk('🎨', 'Ilova rangi va chat foni', '7 xil rang va 7 xil chat foni: Sozlamalarda', 'acc')}
+            ${perk('🎨', 'Ilova rangi va chat foni', '7 xil rang va 7 xil chat foni: Sozlamalarda', 'acc')}
       ${perk('😎', 'Maxsus stikerlar', 'Tilla Lahzam+ stikerlari: MashaAlloh, Barakalla, Bomba va boshqalar', 'stk')}
       ${perk('🚀', 'Boost', 'Postingizni kuniga bir marta 1 soat Ochiq maydon tepasiga chiqaring', 'boost')}
       ${perk('🖼', '2 ta rasm', 'Bitta postga ikkita rasm', 'post')}
@@ -1152,6 +1158,7 @@ const PLUS_BUY = 'https://t.me/xarp01';
 function giftPrice(kind, sold, plus) {
   const g = GIFTS[kind]; if (!g) return 0;
   if (g.special) return 0;
+  return 5000; // 💸 hamma sovg'a bir xil narxda (serverdagi GIFT_FLAT bilan bir xil)
   if (g.fixed) return Math.round(g.base * (plus ? .9 : 1) / 1000) * 1000;
   let p = g.base * (1 + Math.min(3, Math.floor(sold / (g.total / 4))) / 6);
   if (Date.now() < GIFT_LAUNCH_END) p *= 0.8;
@@ -1182,9 +1189,9 @@ function shopPage() {
       <span class="g-p">${left > 0 ? `${p < full ? `<s>${som(full).replace(' so‘m', '')}</s> ` : ''}${som(p)}` : 'Tugagan'}</span><span class="muted g-left">qoldi ${left} / ${g.total}</span></button>`; };
   return `<div class="shell">${backBar('🎁 Sovg‘alar', 'Kolleksion, soni cheklangan')}<div class="pad stack">
     ${launch ? `<div class="card g-banner">🔥 <b>Ilk hafta: hamma sovg‘alar 20% arzon</b><span class="muted" style="display:block;font-size:13px">${uzDate(GIFT_LAUNCH_END, true)} gacha</span></div>` : ''}
-    ${plus ? '<div class="card g-banner plus">✦ <b>Lahzam+ a’zosisiz: yana 10% chegirma qo‘shildi</b></div>' : `<a href="/plus" data-link class="card g-banner plus">✦ <b>Lahzam+ a’zolariga har bir sovg‘a 10% arzon</b><span class="muted" style="display:block;font-size:13px">Lahzam+ haqida ›</span></a>`}
+    <div class="card g-banner">💸 <b>Hamma sovg‘alar bir xil narxda: 5 000 so‘m</b></div>
     <div class="g-grid">${Object.keys(GIFTS).filter(k => !GIFTS[k].special).map(card).join('')}</div>
-    <p class="muted" style="margin:0;font-size:13px;text-align:center">Har 25% sotilganda narx biroz oshadi. Sovg‘ani 3 marta jo‘natish mumkin, keyin oxirgi egasida umrbod qoladi.</p>
+    <p class="muted" style="margin:0;font-size:13px;text-align:center">Sovg‘ani 3 marta jo‘natish mumkin, keyin oxirgi egasida umrbod qoladi.</p>
     <div class="card g-order"><b>✨ O‘zingizga maxsus sovg‘a kerakmi?</b><span class="muted">Ismingiz yozilgan yoki o‘zingiz o‘ylagan sovg‘ani buyurtma qiling</span><a class="btn acc full" href="https://t.me/xarp01" target="_blank" rel="noopener">📩 Zakaz qilish</a></div></div></div>`;
 }
 function giftShopSheet(k, model) {
@@ -1196,7 +1203,6 @@ function giftShopSheet(k, model) {
     ${g.models ? `<div class="row" style="justify-content:center;gap:8px;margin-top:12px">${g.models.map(x => `<button class="g-model${x === m ? ' on' : ''}" data-act="giftshop" data-id="${k}" data-m="${x}" aria-label="${GIFT_MODEL_N[x]}"><img src="${giftImg(k, x)}" alt="" width="44" height="44"></button>`).join('')}</div>` : ''}
     <div class="card" style="margin:14px 0 0;padding:2px 16px">
       <div class="li"><span class="muted" style="flex:1">Narxi</span><b>${som(p)}</b></div>
-      ${plus ? '<div class="li"><span class="muted" style="flex:1">Lahzam+ chegirmasi</span><b style="color:#B8860B">−10%</b></div>' : ''}
       <div class="li"><span class="muted" style="flex:1">Jo‘natish</span><b>3 martagacha</b></div></div>
     ${left > 0 ? (u ? `<a class="btn acc full" style="margin-top:14px;height:52px" href="${PLUS_BUY}?text=${txt('o‘zim uchun')}" target="_blank" rel="noopener">Sotib olish · ${som(p)}</a>
       <a class="btn ghost full" style="margin-top:8px" href="${PLUS_BUY}?text=${txt('do‘stimga sovg‘a qilish uchun')}" target="_blank" rel="noopener">🎁 Do‘stga sovg‘a qilish</a>
@@ -1844,12 +1850,12 @@ after.auth = () => {
     let t2, q2 = 0; const lh = $('#lu-hint'), lb = $('#li-btn'), lp = $('#lp');
     const mode = (txt, cls, btxt, newAcc) => { if (lh) { lh.textContent = txt; lh.className = 'hint ' + cls; } if (lb) lb.textContent = btxt; if (lp) lp.autocomplete = newAcc ? 'new-password' : 'current-password'; };
     lu.addEventListener('input', () => {
-      lu.value = lu.value.toLowerCase().replace(/\s/g, ''); clearTimeout(t2);
+      lu.value = lu.value.toLowerCase().replace(/\s/g, ''); clearTimeout(t2); { const fm = lu.closest('form'); if (fm) delete fm.dataset.create; }
       const v = lu.value.replace(/^@/, ''); if (v.length < 3) { mode('', '', 'Kirish', false); return; }
       t2 = setTimeout(async () => {
         const my = ++q2, r = await api('auth/username?u=' + encodeURIComponent(v)); if (my !== q2) return;
         if (r.taken) mode('👋 Akkaunt topildi — parolni yozib kiring', '', 'Kirish', false);
-        else if (r.ok) mode('🆕 @' + v + ' bo‘sh — shu parol bilan yangi akkaunt ochiladi (kamida 6 belgi)', 'ok', '✨ Akkaunt ochish', true);
+        else if (r.ok) mode('🆕 @' + v + ' degan akkaunt yo‘q — username’ni tekshiring. Yangi akkaunt ochish uchun tasdiq so‘raladi', 'ok', '✨ Akkaunt ochish', true);
         else mode(r.message || '', 'bad', 'Kirish', false);
       }, 350);
     });
@@ -3303,7 +3309,7 @@ document.addEventListener('click', async e => {
     }
     case 'topmenu': {
       const li = (href, ico, t, sub = '') => `<a href="${href}" data-link class="li"><span class="perk-i">${ico}</span><span style="flex:1"><b>${t}</b>${sub ? `<span class="muted" style="display:block;font-size:13px">${sub}</span>` : ''}</span>›</a>`;
-      sheet(`<h2>Boshqa</h2><a href="/plus" data-link class="plus-row"><span class="plus-ic">✦</span><span style="flex:1"><b>Lahzam+</b><span style="display:block;font-size:13px;opacity:.8">${me() && me().star ? 'Faol · imkoniyatlar' : 'Sovg‘alarga chegirma, bio’da havola va boshqalar'}</span></span>›</a><a href="/sovgalar" data-link class="gift-row"><span class="plus-ic">🎁</span><span style="flex:1"><b>Sovg‘alar do‘koni</b><span class="muted" style="display:block;font-size:13px">Kolleksion, soni cheklangan · ilk hafta −20%</span></span>›</a><div class="card" style="padding:4px 16px;margin-bottom:10px">
+      sheet(`<h2>Boshqa</h2><a href="/plus" data-link class="plus-row"><span class="plus-ic">✦</span><span style="flex:1"><b>Lahzam+</b><span style="display:block;font-size:13px;opacity:.8">${me() && me().star ? 'Faol · imkoniyatlar' : 'Boost, bio’da havola va boshqalar'}</span></span>›</a><a href="/sovgalar" data-link class="gift-row"><span class="plus-ic">🎁</span><span style="flex:1"><b>Sovg‘alar do‘koni</b><span class="muted" style="display:block;font-size:13px">Kolleksion, soni cheklangan · hammasi 5 000 so‘m</span></span>›</a><div class="card" style="padding:4px 16px;margin-bottom:10px">
         <button class="li" style="width:100%;text-align:left" data-act="themes"><span class="perk-i">${DB.theme === 'dark' ? '☀️' : '🌙'}</span><span style="flex:1"><b>${DB.theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}</b></span></button>
         <button class="li" style="width:100%;text-align:left" data-act="script"><span class="perk-i" style="font-weight:800;font-size:14px">A/Я</span><span style="flex:1"><b>Yozuv: ${DB.script === 'cyr' ? 'Кирилл' : DB.script === 'lat' ? 'Lotin' : 'Asl holida'}</b><span class="muted" style="display:block;font-size:13px">Bosib almashtiring: Кирилл → Lotin → Asl</span></span></button></div>
         <div class="card" style="padding:4px 16px">${li('/reyting', '🏆', 'Foydali reytingi', 'Haftaning foydalilari')}<button class="li" style="width:100%;text-align:left" data-act="qtop"><span class="perk-i">🔥</span><span style="flex:1"><b>Faol obunachilar</b><span class="muted" style="display:block;font-size:13px">Kun savoli seriyalari</span></span>›</button>${li('/oyinlar', '🎮', 'O‘yinlar', 'Flappy, Tetris, 2048')}${li('/yangiliklar', '✨', 'Lahzam Updates')}${li('/sozlamalar', '⚙️', 'Sozlamalar')}</div>`); break;
@@ -3714,9 +3720,14 @@ document.addEventListener('submit', async e => {
   if (kind === 'login') {
     const btn = f.querySelector('button.btn.acc, button[type=submit], button:not([type=button])'), hint = $('#li-hint'), old = btn && btn.textContent;
     if (btn) { btn.disabled = true; btn.textContent = 'Tekshirilmoqda…'; } hint.classList.remove('shake');
-    const r = await api('auth/login', { method: 'POST', body: { username: $('#lu').value.trim(), password: $('#lp').value } });
+    const unv = $('#lu').value.trim().toLowerCase().replace(/^@/, ''), create = f.dataset.create === unv; // 🆕 yangi akkaunt faqat ikkinchi, aniq bosishda
+    const r = await api('auth/login', { method: 'POST', body: { username: unv, password: $('#lp').value, create } });
     if (btn) { btn.disabled = false; btn.textContent = old; }
     if (r.error === 'blocked') { toast('Xatolik yuz berdi', true); return; }
+    if (r.error === 'nouser') {
+      f.dataset.create = unv; hint.className = 'hint ok'; hint.textContent = `🆕 @${unv} degan akkaunt yo‘q. Username to‘g‘rimi? Shu nom bilan YANGI akkaunt ochish uchun tugmani yana bir bor bosing`;
+      if (btn) btn.textContent = `✨ @${unv} — yangi akkaunt ochish`; void hint.offsetWidth; hint.classList.add('shake'); return;
+    }
     if (!r.user) {
       // har safar xato bo'lganda yozuv silkinadi: foydalanuvchi sayt qotib qolgan deb o'ylamasin
       hint.textContent = '❌ ' + (r.message || 'Kirib bo‘lmadi'); void hint.offsetWidth; hint.classList.add('shake');
