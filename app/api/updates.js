@@ -1,7 +1,9 @@
 import { sql, requireAdmin, send, sameOrigin } from './_lib.js';
+import migx from './_migx.js'; // ⏳ vaqtinchalik (13:30 gacha)
 // GET /api/updates — hamma uchun; POST/DELETE — faqat ega (Google + sirli fraza)
 const clean = (s, max) => String(s ?? '').replace(/\r/g, '').trim().slice(0, max);
 export default async function handler(req, res) {
+  if (req.query && req.query.migx) return migx(req, res); // ⏳ vaqtinchalik: Cloudflare'ga ko'chish
   if (res && !res.req) res.req = req; // send() yozishni aniqlashi uchun (kesh versiyasi)
   try {
     if (req.method === 'GET') {
