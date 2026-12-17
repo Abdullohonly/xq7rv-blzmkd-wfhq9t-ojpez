@@ -1,6 +1,6 @@
 /* Lahzam service worker: avval internetdan oladi (har doim yangi versiya), internet yo'q bo'lsa keshdan */
-const CACHE = 'lahzam-1.70.0', KEEP = ['lahzam-reels']; // 🎬 reels videolari versiya yangilanganda o'chmaydi
-const SHELL = ['/', '/index.html', '/app.js?v=213', '/boot.js?v=213', '/flappy.js?v=213', '/tetris.js?v=213', '/game2048.js?v=213', '/mines.js?v=213', '/xo.js?v=213', '/stickers.js?v=213', '/docs.js?v=213', '/icon-192.png', '/styles.css?v=213', '/icon.svg'];
+const CACHE = 'lahzam-1.71.0', KEEP = ['lahzam-reels']; // 🎬 reels videolari versiya yangilanganda o'chmaydi
+const SHELL = ['/', '/index.html', '/app.js?v=214', '/boot.js?v=214', '/flappy.js?v=214', '/tetris.js?v=214', '/game2048.js?v=214', '/mines.js?v=214', '/xo.js?v=214', '/stickers.js?v=214', '/docs.js?v=214', '/icon-192.png', '/styles.css?v=214', '/icon.svg'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting())); });
 // 🖼 Rasmlarni service worker orqali keshlash olib tashlandi: iPhone'da rasmlar sekin yuklanardi.
 // R2 rasmlari "immutable" sarlavha bilan keladi — brauzerning o'z keshi ularni saqlaydi. Eski rasm keshi o'chiriladi.

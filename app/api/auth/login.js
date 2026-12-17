@@ -2,7 +2,7 @@ import { TERMS_VER, sql, checkPassword, hashPassword, checkUsername, setSession,
 const COLORS = ['#FFD9C7', '#C9E4FF', '#FFE3A3', '#BDEBD6', '#D9D0FF', '#FFC9DA', '#E8E2D8', '#CDEBF2'];
 // POST /api/auth/login { username, password, agree? }
 // 🔑 Bitta forma: username bor bo'lsa — kirish; yo'q bo'lsa — shu username va parol bilan yangi akkaunt ochiladi (Gmailsiz).
-// Gmail keyin Sozlamalar → “Gmail ulash” orqali qo'shiladi.
+// Gmail keyin Sozlamalar → “Gmail ulash” orqali qo'shiladi. 13 yosh va shartlarga rozilik — kirgandan keyin ekranda so'raladi (rozi bo'lmaguncha ilova ishlamaydi).
 export default async function handler(req, res) {
   if (res && !res.req) res.req = req; // send() yozishni aniqlashi uchun (kesh versiyasi)
   if (!onlyMethod(req, res, 'POST')) return;
@@ -31,7 +31,6 @@ export default async function handler(req, res) {
     const bad = checkUsername(un, null);
     if (bad) return send(res, 400, { error: 'username', message: bad });
     if (pw.length < 6) return send(res, 400, { error: 'password', message: 'Yangi akkaunt uchun parol kamida 6 belgi bo‘lsin' });
-    if (b.agree !== true) return send(res, 400, { error: 'agree', message: 'Yangi akkaunt: avval tepadagi belgini qo‘ying (13 yosh va shartlar)' });
     // 🛡 Spamga qarshi: bitta IP'dan soatiga 3 ta, kuniga butun sayt bo'yicha 300 ta parol bilan ochilgan akkaunt
     if (!(await rateLimit('pwsignup:' + ip, 3, 3600)) || !(await rateLimit('pwsignup:all', 300, 86400))) return tooMany(res);
     const ph = await hashPassword(pw);
@@ -40,7 +39,7 @@ export default async function handler(req, res) {
     let nu;
     try {
       [nu] = await db`insert into users (username, name, password_hash, color, terms_ver, terms_at, star_until)
-        values (${un}, ${un}, ${ph}, ${COLORS[n % COLORS.length]}, ${TERMS_VER}, now(), ${promo ? new Date(Date.now() + 30 * 864e5).toISOString() : null}) returning *`;
+        values (${un}, ${un}, ${ph}, ${COLORS[n % COLORS.length]}, 0, null, ${promo ? new Date(Date.now() + 30 * 864e5).toISOString() : null}) returning *`;
     } catch (e) {
       if (String(e.message).includes('duplicate') || e.code === '23505') return fail(); // shu soniyada boshqa odam olib qo'ydi
       throw e;

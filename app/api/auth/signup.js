@@ -15,7 +15,6 @@ export default async function handler(req, res) {
   const bad = checkUsername(un, t.email);
   if (bad) return send(res, 400, { error: 'username', message: bad });
   if (!nm) return send(res, 400, { error: 'name', message: 'Ismingizni yozing' });
-  if (agree !== true) return send(res, 400, { error: 'agree', message: '13 yoshdan kattaligingizni va shartlarga rozilikni belgilang' });
   if (!owner && (typeof password !== 'string' || password.length < 6 || password.length > 200)) return send(res, 400, { error: 'password', message: 'Parol kamida 6 belgi' });
   try {
     if (!(await rateLimit('signup:' + clientIp(req), 10, 3600))) return tooMany(res);
@@ -26,7 +25,7 @@ export default async function handler(req, res) {
     const [{ n, real }] = await db`select count(*)::int as n, count(*) filter (where not is_system)::int as real from users`;
     const promo = real < 200; // 🎁 Birinchi 200 kishiga 1 oy ✦ Lahzam+ bepul
     const [u] = await db`insert into users (username, name, email, google_sub, password_hash, photo, color, terms_ver, terms_at, star_until)
-      values (${un}, ${nm}, ${t.email}, ${t.sub}, ${ph}, ${t.picture || null}, ${COLORS[n % COLORS.length]}, ${TERMS_VER}, now(), ${promo ? new Date(Date.now() + 30 * 864e5).toISOString() : null}) returning *`;
+      values (${un}, ${nm}, ${t.email}, ${t.sub}, ${ph}, ${t.picture || null}, ${COLORS[n % COLORS.length]}, ${agree === true ? TERMS_VER : 0}, ${agree === true ? new Date().toISOString() : null}, ${promo ? new Date(Date.now() + 30 * 864e5).toISOString() : null}) returning *`;
     if (promo) try { await db`insert into notifications (user_id, body, link) values (${u.id}, ${'🎁 Siz birinchi 200 kishi qatoridasiz — 1 oy ✦ Lahzam+ bepul sovg‘a qilindi!'}, ${'/plus'})`; } catch (e) {}
     // 🔗 Taklif: kim olib kelgan bo'lsa, unga +1 (o'zini o'zi taklif qila olmaydi)
     const rf = String(ref || '').trim().toLowerCase();
