@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.73.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.74.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -93,7 +93,7 @@ const iBlocked = id => (MYR().blocks || []).includes(id), blockedMe = id => (MYR
 function applyContacts() { const C = MYR().contacts || {}; (DB.users || []).forEach(u => { if (u.rname == null) u.rname = u.name; const c = C[u.id]; const nn = c || u.rname; if (u.name !== nn) u.name = nn; u.cn = c ? 1 : undefined; }); }
 applyContacts();
 // Shriftlar sahifani kutdirmasdan yuklanadi (sekin internetda ham matn darhol ko'rinadi)
-{ const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Manrope:wght@800&family=Unbounded:wght@500;700&display=swap'; document.head.appendChild(l); }
+{ const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Manrope:wght@800&family=Unbounded:wght@500;700&family=Instrument+Serif:ital@1&display=swap'; document.head.appendChild(l); }
 
 const GHOST = id => ({ id, u: 'deleted', name: 'O‘chirilgan akkaunt', color: '#E8E2D8', bio: '', ghost: true });
 const user = id => id == null ? undefined : (DB.users.find(u => u.id === id) || GHOST(id));
@@ -430,12 +430,14 @@ function linkify(text, lk) {
   return out + esc(t.slice(last));
 }
 const canLink = a => !!(a && (a.star || a.owner));
+const AV_COLS = ['#FFD9C7','#FFE3A3','#BDEBD6','#C9E4FF','#D9D0FF','#FFC9DA','#CDEBF2','#E8E2D8'];
+const avCol = u => u.color || AV_COLS[Math.abs([...String(u.u || u.name || u.id || '')].reduce((h, c) => h * 31 + c.charCodeAt(0) | 0, 7)) % AV_COLS.length];
 function avatar(u, size = 44) {
   if (!u) return '';
   if (u.owner && !u._in) { const w = size >= 80 ? 5 : size >= 44 ? 3 : 2.5; return `<span class="oav" style="--ow:${w}px">${avatar({ ...u, _in: 1 }, size - w * 2)}</span>`; }
-  if (u.photo) return `<span class="av" style="width:${size}px;height:${size}px;background:${u.color}" aria-hidden="true"><img src="${esc(u.photo)}" alt="" style="width:100%;height:100%;object-fit:cover"></span>`;
+  if (u.photo) return `<span class="av" style="width:${size}px;height:${size}px;background:${avCol(u)}" aria-hidden="true"><img src="${esc(u.photo)}" alt="" style="width:100%;height:100%;object-fit:cover"></span>`;
   if (u.system) { const g = gameOf(u); return `<span class="av" style="width:${size}px;height:${size}px;background:${g && g.k !== 'flappy' ? '#1d1d22' : '#BFEAF7'}">${g && g.k !== 'flappy' ? g.ico(size * .8) : Flappy.birdSVG(size * .86)}</span>`; }
-  return `<span class="av" style="width:${size}px;height:${size}px;background:${u.color};font-size:${Math.round(size * .38)}px" aria-hidden="true">${esc(u.name[0] || u.u[0]).toUpperCase()}</span>`;
+  return `<span class="av" style="width:${size}px;height:${size}px;background:${avCol(u)};font-size:${Math.round(size * .38)}px" aria-hidden="true">${esc((u.name || u.u || "?")[0] || "?").toUpperCase()}</span>`;
 }
 const OWNER_PILL = '<span class="founder owner-pill">Owner</span>';
 // 🏆 Foydali darajalari: guruhlarda olingan ⭐ soniga qarab
@@ -1989,7 +1991,7 @@ function chatRow(c) {
   const lastTxt = ty ? `<span class="typing">${ty}</span>` : last ? (last.sys ? esc(last.text) : (c.type === 'group' && user(last.uid) ? esc(user(last.uid).name.split(' ')[0]) + ': ' : '') + esc(msgPreview(last))) : 'Hali xabar yo‘q';
   return `<a href="/c/${c.id}" data-link class="li" data-chat="${c.id}">${av}<span style="flex:1;min-width:0"><span class="row" style="justify-content:space-between"><b>${title}${c.muted ? ' <span title="Ovozsiz" aria-label="ovozsiz">🔕</span>' : ''}</b><span class="muted">${last ? ago(last.t) : ''}</span></span>
     <span class="muted" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px">${lastTxt}</span>
-    ${c.type === 'group' ? `<span class="muted" style="font-size:12px">${c.members.length} a‘zo · ${ACCESS[c.access]} · ${esc(c.cat)}</span>` : ''}</span>${n ? `<span class="dot">${n}</span>` : ''}</a>`;
+    ${c.type === 'group' ? `<span class="muted" style="font-size:12px">${[c.members.length + ' a‘zo', ACCESS[c.access], c.cat && esc(c.cat)].filter(Boolean).join(' · ')}</span>` : ''}</span>${n ? `<span class="dot">${n}</span>` : ''}</a>`;
 }
 function groups() {
   const u = me();
@@ -2028,7 +2030,7 @@ function chatPostCard(m) {
     ${p && p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy">` : ''}<span class="pc-t">${esc(p ? p.text : snip)}</span>
     <span class="pc-f">${p ? `❤ ${p.likes.length} · 💬 ${p.replies.length} · ` : ''}Postni ochish ›</span></a>`;
 }
-const msgPreview = m => !m ? 'O‘chirilgan xabar' : /^\[reel:\d+\]/.test(m.text || '') && !m.img ? '🎬 Reel' : postOf(m) ? '📝 Post' + (postOf(m)[2] ? ': ' + postOf(m)[2].split('\n')[0] : '') : m.img ? '📷 Rasm' + (m.text ? ': ' + m.text : '') : m.poll ? '📊 ' + m.poll.q : m.xo ? '❌⭕ X/O o‘yini' : m.game ? ({ tetris: '🧱 Tetris o‘yini', '2048': '🔢 2048 o‘yini', mines: '💣 Mina o‘yini', flappy: '🐤 Flappy o‘yini' })[gameKind(m.text)] : stickerOf(m) ? '🎨 Stiker' : m.text;
+const msgPreview = m => !m ? 'O‘chirilgan xabar' : /^\[reel:\d+\]/.test(m.text || '') && !m.img ? '🎬 Reel' : postOf(m) ? '📝 Post' + (postOf(m)[2] ? ': ' + postOf(m)[2].split('\n')[0] : '') : m.img ? '📷 Rasm' + (m.text ? ': ' + m.text : '') : m.poll ? '📊 ' + m.poll.q : m.xo ? '❌⭕ X/O o‘yini' : m.game ? ({ tetris: '🧱 Tetris o‘yini', '2048': '🔢 2048 o‘yini', mines: '💣 Mina o‘yini', flappy: '🐤 Flappy o‘yini' })[gameKind(m.text)] : stickerOf(m) ? (Stickers.emoji && Stickers.emoji(stickerOf(m)) || '🎨') + ' Stiker' : m.text;
 const canPin = c => c.type === 'dm' || c.admin === me().id || isAdmin();
 const canDelMsg = (c, m) => m.uid === me().id || (c.type === 'group' && (isAdmin() || c.admin === me().id));
 function pollHtml(c, m) {
@@ -2288,7 +2290,7 @@ function group(id) {
     <div class="top" style="text-align:center"><div class="top-row"><button class="ibtn" data-act="back" aria-label="Orqaga">${I.back}</button>${inG ? `<button class="btn" style="height:40px;color:#fff;background:rgba(255,255,255,.22);border-radius:999px" data-act="leave" data-id="${c.id}">Chiqish</button>` : ''}</div>
       <div style="display:flex;flex-direction:column;align-items:center;gap:2px"><span class="av-edit">${c.photo ? `<button class="av-open" data-act="avview" data-src="${esc(c.photo)}" data-n="${esc(c.name)}" aria-label="Guruh rasmini ochish">${gAvIn(c, `background:${c.color};width:96px;height:96px;border-radius:50%;font-size:36px;border:4px solid #fff`)}</button>` : gAvIn(c, `background:${c.color};width:96px;height:96px;border-radius:50%;font-size:36px;border:4px solid #fff`)}${gAdmin || isAdmin() ? `<label class="cam" aria-label="Guruh rasmini qo‘yish">📷<input type="file" accept="image/*" class="sr" id="gph-file" data-c="${c.id}"></label>` : ''}</span>
       ${(gAdmin || isAdmin()) && c.photo ? `<button class="link-btn" style="color:#fff;opacity:.85;margin-top:6px" data-act="gphotodel" data-id="${c.id}">Rasmni olib tashlash</button>` : ''}</div>
-      <div class="title-h" style="font-size:22px">${esc(c.name)}</div><div class="sub-h">${c.members.length} a‘zo · ${ACCESS[c.access]} · ${esc(c.cat)}</div></div>
+      <div class="title-h" style="font-size:22px">${esc(c.name)}</div><div class="sub-h">${[c.members.length + ' a‘zo', ACCESS[c.access], c.cat && esc(c.cat)].filter(Boolean).join(' · ')}</div></div>
     <div class="pad stack">
       <div class="card"><p class="txt" style="font-size:15px">${linkify(c.desc || 'Tavsif yo‘q.')}</p><div class="muted" style="margin-top:4px">Tavsif</div>
         <div class="li" style="border:0;padding-bottom:0"><span style="flex:1"><b style="color:var(--acc-ink)">${location.host}/g/${c.id}</b><span class="muted" style="display:block">Taklif havolasi</span></span><button class="pill" data-act="copy" data-text="${location.origin}/g/${c.id}">Nusxa</button><button class="pill" style="margin-left:6px" data-act="shareg" data-text="${location.origin}/g/${c.id}" data-n="${esc(c.name)}">📤 Ulashish</button></div></div>
@@ -3040,7 +3042,7 @@ document.addEventListener('click', async e => {
     case 'compose': openCompose(); break;
     case 'cmpclose': closeCompose(); break;
     case 'intro': openCompose(t => { t.value = `Salom! Men ${u.name}. `; t.dispatchEvent(new Event('input', { bubbles: true })); }); break;
-    case 'like': { if (!u) return go('/kirish'); const p = P(); if (!p) break; const i = p.likes.indexOf(u.id); if (i < 0) snowBurst(el); if (i >= 0) p.likes.splice(i, 1); else p.likes.push(u.id); render(); server({ t: 'like', post: id }); break; }
+    case 'like': { if (!u) return go('/kirish'); const p = P(); if (!p) break; const i = p.likes.indexOf(u.id); if (i < 0) snowBurst(el); if (i >= 0) p.likes.splice(i, 1); else p.likes.push(u.id); render(); if (i < 0) { const lb = document.querySelector(`[data-act=like][data-id="${id}"]`); if (lb) lb.classList.add('pop'); } server({ t: 'like', post: id }); break; }
     case 'sharepost': { const url = location.origin + '/p/' + id; try { await navigator.clipboard.writeText(url); toast('Havola nusxalandi'); } catch (err) { sheet(`<h2>Havola</h2><input class="inp" readonly value="${esc(url)}"><button class="btn ghost full" style="margin-top:10px" data-act="close-sheet-btn">Yopish</button>`); } break; }
     case 'copy': try { await navigator.clipboard.writeText(el.dataset.text); toast('Nusxalandi'); } catch (err) { toast(el.dataset.text); } break;
     case 'sendpost': {

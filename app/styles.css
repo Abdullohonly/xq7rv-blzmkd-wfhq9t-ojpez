@@ -1770,3 +1770,121 @@ html[data-glass] .dock .nav-ind{background:color-mix(in srgb,var(--ink) 13%,tran
 .ob-s{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 12px;border-radius:14px;background:var(--soft);color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;text-align:left;width:100%}
 .ob-s span{width:26px;text-align:center}.ob-s i{margin-left:auto;font-style:normal;color:var(--acc)}
 .ob-s.ok{background:none;color:var(--mute);font-weight:500}.ob-s.ok span{color:#22C55E;font-weight:800}
+
+/* =====================================================================
+   3.0 · NEW GEN — yumshoq aurora fon, shisha tepa panel, suzuvchi kapsula menyu,
+   gradient tugmalar, jonli bosish effektlari. Barcha rejimlarda (tun/kun, shisha) ishlaydi.
+   ===================================================================== */
+:root{--grad:linear-gradient(135deg,color-mix(in srgb,var(--acc) 78%,#FFB020) 0%,var(--acc) 48%,color-mix(in srgb,var(--acc) 72%,#E8265E) 100%);--ease:cubic-bezier(.2,.8,.2,1);--glass-bg:color-mix(in srgb,var(--bg) 72%,transparent);--ring:color-mix(in srgb,var(--ink) 9%,transparent)}
+[data-theme=dark]{--bg:#09090B;--card:#131316;--soft:#1B1B1F;--line:rgba(255,255,255,.075)}
+/* 🌅 aurora: sahifa tepasida brend rangidagi yumshoq nur (bitta qatlam, aylantirishda qayta chizilmaydi) */
+body::after{content:"";position:fixed;inset:-20vh -20vw auto;height:70vh;pointer-events:none;z-index:-1;background:radial-gradient(42% 50% at 22% 30%,color-mix(in srgb,var(--acc) 22%,transparent),transparent 70%),radial-gradient(38% 46% at 82% 12%,color-mix(in srgb,#7C5CFF 16%,transparent),transparent 70%);opacity:.55;filter:blur(10px)}
+:root:not([data-theme=dark]) body::after{opacity:.35}
+html.snowy body::after{opacity:.35}
+
+/* Tepa panel: tiniq shisha, chegara o'rniga nozik chiziq */
+.top,.chat-top{background:var(--glass-bg)!important;-webkit-backdrop-filter:blur(20px) saturate(170%)!important;backdrop-filter:blur(20px) saturate(170%)!important}
+.brand-t small{display:none}
+.brand-t b{font-size:21px;letter-spacing:-.04em}
+.brand-plus{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent!important}
+.top .ibtn,.chat-top .ibtn{border:0!important;background:var(--ring)!important;transition:transform .18s var(--ease),background .18s}
+.top .ibtn:active,.chat-top .ibtn:active{transform:scale(.9)}
+.top .top-av .av{box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px color-mix(in srgb,var(--acc) 70%,transparent)}
+.top .title-h{font-size:36px;letter-spacing:-.055em}
+
+/* Tugmalar: gradient, yumshoq nur, bosilganda "cho'kadi" */
+.btn,.pill,.ibtn,.li,.home-new,.ob-s,.q-all,.lz-it,.dock a,.dock button{transition:transform .16s var(--ease),background-color .18s,box-shadow .2s,opacity .18s}
+.btn:active,.pill:active,.home-new:active,.ob-s:active,.lz-it:active{transform:scale(.96)}
+.btn.acc,.home-new b,.dot,.top .badge,.dock .num{background:var(--grad)!important;color:#fff!important}
+.btn.acc{box-shadow:0 8px 22px -10px color-mix(in srgb,var(--acc) 85%,transparent),inset 0 1px 0 rgba(255,255,255,.22);border-radius:16px}
+.btn.ghost{border:0!important;background:var(--ring)!important}
+.btn{border-radius:16px}
+
+/* Kartalar: nozik ramka, katta radius */
+.card{border-radius:22px;box-shadow:inset 0 0 0 1px var(--line)!important}
+article.card[data-post]{box-shadow:none!important}
+
+/* ✍️ "Nima gap?" — gradient ramkali kapsula */
+.home-new{border-radius:22px!important;background:linear-gradient(var(--card),var(--card)) padding-box,linear-gradient(120deg,color-mix(in srgb,var(--acc) 60%,transparent),color-mix(in srgb,#7C5CFF 40%,transparent),var(--line) 70%) border-box!important;border:1px solid transparent!important}
+.home-new b{border-radius:999px;box-shadow:0 6px 16px -8px var(--acc)}
+
+/* 📰 Postlar: aniq ierarxiya, katta matn, belgilar ixcham */
+article.card[data-post]{padding:18px 6px 14px!important}
+article.card[data-post] .name{font-weight:800;letter-spacing:-.01em}
+article.card[data-post] .txt{font-size:16.5px;line-height:1.55;letter-spacing:-.005em}
+article.card[data-post] .pill{background:transparent;height:36px;padding:0 10px;color:var(--mute);font-weight:600}
+article.card[data-post] .pill:hover{background:var(--ring)}
+article.card[data-post] .pill.on{color:#FF3B5C}
+article.card[data-post] .pill.on svg{fill:#FF3B5C;stroke:#FF3B5C}
+article.card[data-post] .pill svg{width:19px;height:19px}
+article.card[data-post] .pimg img{border-radius:18px}
+.pill.pop svg{animation:heartPop .5s var(--ease)}
+@keyframes heartPop{0%{transform:scale(1)}30%{transform:scale(1.45) rotate(-8deg)}60%{transform:scale(.9)}100%{transform:scale(1)}}
+/* yangi post kartasi pastdan silliq chiqadi */
+@keyframes riseIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.pg-r article.card[data-post],.pg-l article.card[data-post]{animation:riseIn .38s var(--ease) both}
+.pg-r article.card[data-post]:nth-of-type(2),.pg-l article.card[data-post]:nth-of-type(2){animation-delay:.04s}
+.pg-r article.card[data-post]:nth-of-type(3),.pg-l article.card[data-post]:nth-of-type(3){animation-delay:.08s}
+.pg-r article.card[data-post]:nth-of-type(n+4),.pg-l article.card[data-post]:nth-of-type(n+4){animation-delay:.12s}
+
+/* ⏳ Lahza halqalari: gradient halqa */
+.lz-it:not(.seen):not(.lz-add) .lz-ring{background:conic-gradient(from 210deg,#FFB020,var(--acc),#E8265E,#7C5CFF,#FFB020)!important}
+.lz-add .lz-ring{border:1.5px dashed color-mix(in srgb,var(--acc) 70%,transparent)!important;background:color-mix(in srgb,var(--acc) 8%,transparent)!important}
+
+/* 📋 Ro'yxatlar (guruhlar, shaxsiy, sozlamalar): bosilganda yumshoq fon */
+.card .li{border-radius:16px;margin:0 -8px;padding-left:8px;padding-right:8px}
+.card .li:active{background:var(--ring)}
+.li .dot{box-shadow:0 4px 12px -4px var(--acc)}
+
+/* 💬 Chat: chiqayotgan xabar — gradient, kelgan — shisha pufak */
+.m.out{background:var(--grad)!important;box-shadow:0 6px 18px -12px var(--acc)}
+[data-theme=dark] .m.in{background:#1A1A1E;box-shadow:inset 0 0 0 1px var(--line)}
+.m{animation:msgIn .28s var(--ease) both}
+@keyframes msgIn{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
+.chat-in{background:var(--glass-bg)!important;-webkit-backdrop-filter:blur(20px) saturate(170%)!important;backdrop-filter:blur(20px) saturate(170%)!important}
+.cin-field{border-radius:24px;background:var(--ring)!important;border:0!important}
+.chat-in .round,.cin-row .round{background:var(--grad)!important;box-shadow:0 8px 18px -8px var(--acc)}
+
+/* 🧭 Pastki menyu: hamma rejimda suzuvchi shisha kapsula */
+@media (max-width:1079px){
+  .dock{left:12px!important;right:12px!important;bottom:calc(10px + env(safe-area-inset-bottom))!important;width:auto!important;transform:none!important;border-radius:28px!important;padding:6px 4px!important;
+    background:color-mix(in srgb,var(--bg) 62%,transparent)!important;-webkit-backdrop-filter:blur(24px) saturate(180%)!important;backdrop-filter:blur(24px) saturate(180%)!important;
+    border:1px solid rgba(255,255,255,.09)!important;box-shadow:0 14px 36px -8px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.10)!important}
+  :root:not([data-theme=dark]) .dock{border-color:rgba(0,0,0,.06)!important;box-shadow:0 14px 32px -10px rgba(40,30,20,.22),inset 0 1px 0 rgba(255,255,255,.8)!important}
+  .dock .ico span:not(.num){font-size:10.5px;font-weight:600;letter-spacing:.01em}
+  .dock .ico.on{color:var(--ink)!important}
+  .dock .ico.on svg{filter:drop-shadow(0 3px 8px color-mix(in srgb,var(--acc) 45%,transparent))}
+  .dock .ico:active{transform:scale(.88)}
+  .shell{padding-bottom:124px}
+  .toast{bottom:calc(96px + env(safe-area-inset-bottom))}
+}
+.dock .nav-ind{background:color-mix(in srgb,var(--ink) 10%,transparent)!important;border-radius:22px!important;transition:transform .42s cubic-bezier(.3,1.35,.4,1),width .42s var(--ease)!important}
+
+/* 🔔 Toast va oynachalar: shisha */
+.toast{background:color-mix(in srgb,#141417 86%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 12px 30px -10px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.08)}
+.sheet{border-radius:30px 30px 0 0;box-shadow:0 -20px 60px -20px rgba(0,0,0,.5),inset 0 1px 0 var(--line)}
+.sheet::before{content:"";display:block;width:40px;height:5px;border-radius:9px;background:var(--line);margin:-6px auto 12px}
+
+/* 👤 Profil (muqovali): avatar muqovaga chiqadi, ism esa muqova ostida — ustma-ust tushmaydi */
+.pm3.pm3-cv .pmain{margin-top:-34px}
+.pm3.pm3-cv .pmain>.pav{align-self:start}
+.pm3.pm3-cv .pmain>.pname{padding-top:40px!important}
+.pm3 .pmain>.pav .av{box-shadow:0 0 0 3px var(--bg),0 0 0 5px color-mix(in srgb,var(--acc) 55%,transparent)}
+.pm3 .stat b{font-size:17px}
+
+@media (prefers-reduced-motion:reduce){.m,article.card[data-post],.pill.pop svg{animation:none!important}}
+/* 💬 chat tepasidagi avatar cho'zilib ketmasin */
+.chat-top > a.row > :is(.gav,.av,.avw,.oav){flex:none!important}
+.chat-top .gav{width:42px!important;height:42px!important;border-radius:14px!important}
+/* 📰 post sarlavhasi: ism va vaqt bitta qatorda (Threads'dek) */
+article.card[data-post] > .row:first-of-type a.row > div{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+article.card[data-post] > .row:first-of-type a.row > div > .muted{font-size:13.5px}
+article.card[data-post] > .row:first-of-type a.row > div > .muted::before{content:"·";margin-right:6px}
+/* 💬 reaksiya chiplari: kunduzi oq pufakda ham raqam ko'rinsin */
+:root:not([data-theme=dark]) .m.in .rx{background:var(--soft);color:var(--ink)}
+[data-theme=dark] .m.in .rx{background:rgba(255,255,255,.09);color:var(--ink)}
+.m .rx.mine{outline:0;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--acc) 70%,transparent)}
+.m.out .rx.mine{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.7)}
+.rail .card .li{margin:0!important;padding-left:2px!important;padding-right:2px!important}
+html[data-glass] article.card[data-post]{box-shadow:none!important}
+.m.stkm,.m.out.stkm,.m.in.stkm{background:none!important;box-shadow:none!important}
