@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.72.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.72.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -377,10 +377,37 @@ function translit(text) {
   const sc = DB.script; if (!sc || !text) return text;
   return String(text).split(/(\s+)/).map(tok => {
     if (/^(@|#|https?:|www\.)/i.test(tok) || /\.[a-z]{2,}/i.test(tok) || /^\[(s|post):/.test(tok)) return tok;
+    if (/^[(«"'“]?(google|gmail|telegram|instagram|tiktok|youtube|iphone|android|safari|chrome|cloudflare)/i.test(tok) || /^[(«"'“]?(ios|pwa|vpn|wi-?fi|ok|id|ielts|sat)\b/i.test(tok)) return tok; // brend va atamalar lotinda qoladi
     const cyr = /[\u0400-\u04FF]/.test(tok);
     return sc === 'cyr' && !cyr && /[a-z]/i.test(tok) ? wordToCyr(tok) : sc === 'lat' && cyr ? wordToLat(tok) : tok;
   }).join('');
 }
+// ✍️ Chat yozish qatori ikonkalari (Telegram'dek ingichka chiziqli)
+const CIN_SV = d => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const CIN_I = {
+  clip: CIN_SV('<path d="M15.5 7.5l-6.8 6.8a2.2 2.2 0 0 0 3.1 3.1l7-7a4 4 0 0 0-5.6-5.6l-7 7a5.8 5.8 0 0 0 8.2 8.2L20 14.5"/>'),
+  emo: CIN_SV('<circle cx="12" cy="12" r="8.6"/><path d="M8.6 14.2c.9 1.3 2 1.9 3.4 1.9s2.5-.6 3.4-1.9"/><path d="M9.3 9.8h.01M14.7 9.8h.01" stroke-width="2.6"/>'),
+  stk: CIN_SV('<path d="M20.5 12.5V8a4.5 4.5 0 0 0-4.5-4.5H8A4.5 4.5 0 0 0 3.5 8v8A4.5 4.5 0 0 0 8 20.5h4.5z"/><path d="M12.5 20.5v-3.5a4.5 4.5 0 0 1 4.5-4.5h3.5"/><path d="M8.5 13.5c.8.8 1.8 1.2 3 1.2M9 9.5h.01M14 9.5h.01" stroke-width="2"/>'),
+};
+// 🔤 Butun ilova bo'yicha yozuv: "Кирилл" tanlansa tugmalar, menyular, sarlavhalar — hammasi kirillda (faqat postlar emas).
+// Matn tugunlari va placeholder'lar o'giriladi; yozish maydonlari, @username, havolalar va logotip tegilmaydi. O'girish takroriy emas (idempotent).
+const SCR_SKIP = 'script,style,textarea,input,select,code,pre,svg,.brand,.side-brand,.no-tr,[contenteditable]';
+function scrNode(root) {
+  if (!DB.script || !root) return;
+  if (root.nodeType === 3) { const p = root.parentElement; if (p && !p.closest(SCR_SKIP)) { const v = root.nodeValue, t = translit(v); if (t !== v) root.nodeValue = t; } return; }
+  if (root.nodeType !== 1 || root.closest(SCR_SKIP)) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => (/[A-Za-z\u0400-\u04FF]/.test(n.nodeValue) && !n.parentElement.closest(SCR_SKIP) ? 1 : 2) });
+  const list = []; for (let n = w.nextNode(); n; n = w.nextNode()) list.push(n);
+  for (const n of list) { const v = n.nodeValue, t = translit(v); if (t !== v) n.nodeValue = t; }
+  root.querySelectorAll('[placeholder],[aria-label],[title]').forEach(el => { if (el.closest('.brand,.side-brand,.no-tr')) return; for (const k of ['placeholder', 'aria-label', 'title']) { const v = el.getAttribute(k); if (v) { const t = translit(v); if (t !== v) el.setAttribute(k, t); } } });
+}
+let SCR_Q = [], SCR_RAF = 0, SCR_ON = 0;
+const SCR_MO = typeof MutationObserver === 'function' ? new MutationObserver(ms => {
+  if (!DB.script) return;
+  for (const m of ms) { if (m.type === 'characterData') SCR_Q.push(m.target); else m.addedNodes.forEach(n => SCR_Q.push(n)); }
+  if (!SCR_RAF) SCR_RAF = requestAnimationFrame(() => { SCR_RAF = 0; const q = SCR_Q; SCR_Q = []; q.forEach(n => n.isConnected && scrNode(n)); });
+}) : null;
+function scrApply() { if (!SCR_MO) return; SCR_MO.disconnect(); if (DB.script) { scrNode(document.body); SCR_MO.observe(document.body, { childList: true, subtree: true, characterData: true }); } }
 // Matnni bo'laklarga ajratib, har birini alohida xavfsiz chiqaramiz: havola ichiga @mention tushib qolmaydi
 // 🔗 lk: true → ⭐ Yulduz muallif: https:// va t.me/... kabi oddiy domenlar ham bosiladigan havola; false → havola oddiy matn; undefined → faqat https://
 const BARE_URL = /^(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:uz|com|ru|net|org|me|io|app|dev|link|tv|co|info|gg|xyz|site|online)(?:\/[^\s<>"']*)?/i;
@@ -836,7 +863,7 @@ function renderPend() { if (RENDER_PEND) { RENDER_PEND = false; const y = scroll
 function render() {
   if (dragBusy()) { RENDER_PEND = true; return; }
   ctxClose();
-  document.documentElement.dataset.theme = DB.theme; glassApply();
+  document.documentElement.dataset.theme = DB.theme; glassApply(); if (DB.script && !SCR_ON) { SCR_ON = 1; queueMicrotask(scrApply); }
   document.documentElement.dataset.fs = DB.fs || 'md';
   { let a = '', cb = ''; try { a = localStorage.getItem('lz_acc') || ''; cb = localStorage.getItem('lz_cbg') || ''; } catch (e) {} const pl = !!(me() && me().star); document.documentElement.dataset.acc = pl ? a : ''; document.documentElement.dataset.cbg = pl ? cb : ''; }
   const [name, arg] = route();
@@ -2193,8 +2220,9 @@ function chat(id) {
     ${pin ? `<button class="pinbar" data-act="jump" data-m="${pin.id}"><span>📌 <b>Qadalgan xabar</b><em>${esc(msgPreview(pin)).slice(0, 90)}</em></span></button>` : ''}
     <div class="msgs" id="msgs">${msgList(c)}</div>
     ${dmBlk ? dmBlockBar(c, dmBlk) : `<form class="chat-in" data-form="msg" data-id="${c.id}">${c.type === 'dm' && !isSaved(c) ? (c.vanish ? '<p class="dm-warn" role="note">⏳ Yo‘qoladigan xabarlar yoqilgan: xabarlar 24 soatdan keyin o‘chadi</p>' : '') + (dmWarnOff() ? '' : `<p class="dm-warn dm-warn-x" role="note"><span>🔒 Shaxsiy ma’lumot (parol, karta, manzil) va shaxsiy rasmlarni ulashmang</span><button type="button" data-act="dmwarnx" aria-label="Ogohlantirishni yopish">✕</button></p>`) : ''}${bar}${EMO_OPEN ? emoPanel() : ''}<div class="cin-row">
-      <button type="button" class="attach" data-act="attach" data-id="${c.id}" aria-label="Biriktirish: rasm, so‘rovnoma, o‘yin">📎</button><button type="button" class="attach" data-act="stickers" data-id="${c.id}" aria-label="Stikerlar">🎨</button><button type="button" class="attach emo-btn${EMO_OPEN ? ' on' : ''}" data-act="emojis" aria-label="Emoji">😊</button>
-      <label style="flex:1;display:flex"><span class="sr">Xabar</span><textarea id="msg-in" rows="1" maxlength="2000" autocomplete="off" enterkeyhint="send" placeholder="${editing ? 'Yangi matn' : 'Xabar yozing…'}">${editing ? esc(editing.text) : ''}</textarea></label>
+      <button type="button" class="attach cin-ic" data-act="attach" data-id="${c.id}" aria-label="Biriktirish: rasm, so‘rovnoma, o‘yin">${CIN_I.clip}</button>
+      <div class="cin-field"><label class="cin-lbl"><span class="sr">Xabar</span><textarea id="msg-in" rows="1" maxlength="2000" autocomplete="off" enterkeyhint="send" placeholder="${editing ? 'Yangi matn' : 'Xabar yozing…'}">${editing ? esc(editing.text) : ''}</textarea></label>
+      <button type="button" class="cin-ic in" data-act="stickers" data-id="${c.id}" aria-label="Stikerlar">${CIN_I.stk}</button><button type="button" class="cin-ic in emo-btn${EMO_OPEN ? ' on' : ''}" data-act="emojis" aria-label="Emoji">${CIN_I.emo}</button></div>
       <button class="round" aria-label="${editing ? 'Saqlash' : 'Yuborish'}">${editing ? '✓' : I.send.replace('<svg', '<svg width="18" height="18"')}</button></div>
       <input type="file" id="img-file" accept="image/*" class="sr" tabindex="-1"></form>`}</div>`;
 }
@@ -2425,7 +2453,7 @@ function settings(sec) {
       ${row('📲 Telefonga push', pushState() === 'on' ? 'Yoqilgan: xabarlar telefoningizga keladi' : pushState() === 'ios' ? 'iPhone’da avval ilovani o‘rnating' : pushState() === 'no' ? 'Bu brauzerda ishlamaydi' : 'Ilova yopiq bo‘lsa ham xabar keladi', pushState() === 'no' ? '' : sw(pushState() === 'on' ? 'pushoff' : 'pushon', pushState() === 'on', 'Telefonga push'))}
     </div>`);
   if (sec === 'korinish') return box('Ko‘rinish', 'Rejim, matn, yozuv', `<div class="card st-card">
-      <div class="li set-row" style="flex-wrap:wrap"><span style="flex:1;min-width:160px"><b>🔤 Yozuv</b><span class="muted" style="display:block">Post va xabarlarni lotin yoki kirillda o‘qish</span></span>
+      <div class="li set-row" style="flex-wrap:wrap"><span style="flex:1;min-width:160px"><b>🔤 Yozuv</b><span class="muted" style="display:block">Butun ilovani lotin yoki kirillda ko‘rish (tugmalar, menyular, postlar, xabarlar)</span></span>
         <div class="seg" style="grid-template-columns:repeat(3,64px)">${[['', 'Asl'], ['lat', 'Lotin'], ['cyr', 'Кирилл']].map(([k, l]) => `<button type="button" class="${(DB.script || '') === k ? 'on' : ''}" data-act="setscript" data-v="${k}" aria-pressed="${(DB.script || '') === k}">${l}</button>`).join('')}</div></div>
       ${row('❄️ Qor yog‘sin', 'Ekranda qor parchalari, logoda qor qalpoq', sw('snow', snowOn(), 'Qor yog‘sin'))}
       ${row('🌙 Tungi rejim', 'Qorong‘i ko‘rinish, ko‘zni charchatmaydi', sw('theme', DB.theme === 'dark', 'Tungi rejim'))}
@@ -3045,7 +3073,12 @@ document.addEventListener('click', async e => {
       if (i >= 0) DB.follows.splice(i, 1); else DB.follows.push([u.id, t]);
       server({ t: 'follow', user: t });
       if (el.closest('.sheet')) { el.className = 'btn ' + (isFollowing(u.id, t) ? 'ghost' : 'ink'); el.textContent = isFollowing(u.id, t) ? 'Kuzatilmoqda' : 'Kuzatish'; save(); break; }
-      if (route()[0] === 'search') { save(); after.search(); } else render(); break;
+      if (route()[0] === 'search') { // 🔍 qidiruvda: tugma joyida o'zgaradi — sahifa tepaga sakramaydi, fokus qidiruv qatoriga qaytmaydi
+        save(); const on = isFollowing(u.id, t); el.className = 'btn ' + (on ? 'ghost' : 'ink'); el.textContent = on ? 'Kuzatilmoqda' : 'Kuzatish';
+        const cnt = el.closest('.li')?.querySelector('.muted'); if (cnt) cnt.textContent = cnt.textContent.replace(/\d+ kuzatuvchi/, followers(t).length + ' kuzatuvchi');
+        break;
+      }
+      render(); break;
     }
     case 'dm': {
       const t = +id, ex = DB.chats.find(x => x.type === 'dm' && x.members.includes(u.id) && x.members.includes(t));
@@ -3292,8 +3325,8 @@ document.addEventListener('click', async e => {
       closeSheet(); toast('Ikonka tanlandi ✅ Yangilanmoqda…'); setTimeout(() => location.reload(), 700); break;
     }
     case 'restats': STATS = null; render(); break;
-    case 'script': { DB.script = DB.script === 'cyr' ? 'lat' : DB.script === 'lat' ? '' : 'cyr'; save(); closeSheet(); const y = scrollY; render(); scrollTo(0, y); toast(DB.script === 'cyr' ? 'Матнлар кириллда' : DB.script === 'lat' ? 'Matnlar lotinda' : 'Matnlar asl holida'); break; }
-    case 'setscript': { DB.script = el.dataset.v || ''; save(); const y = scrollY; render(); scrollTo(0, y); break; }
+    case 'script': { DB.script = DB.script === 'cyr' ? 'lat' : DB.script === 'lat' ? '' : 'cyr'; save(); closeSheet(); location.reload(); break; toast(DB.script === 'cyr' ? 'Матнлар кириллда' : DB.script === 'lat' ? 'Matnlar lotinda' : 'Matnlar asl holida'); break; }
+    case 'setscript': { DB.script = el.dataset.v || ''; save(); location.reload(); break; } // yozuv o'zgarsa sahifa qayta yuklanadi — hammasi toza o'giriladi
     case 'tnew': sheet(`<h2>🏁 Turnir boshlash</h2><p class="muted" style="margin:-4px 0 10px">Belgilangan vaqt ichida eng ko‘p ochko yiqqan a’zo g‘olib bo‘ladi. Natija chatga e’lon qilinadi.</p>
       <form class="stack" data-form="tnew" data-id="${id}"><div class="field"><span style="font-size:14px;font-weight:700">O‘yin</span><div class="seg" style="grid-template-columns:repeat(2,minmax(0,1fr))">${GAMES.filter(g => !g.duo).map((g, i) => `<label class="tn-opt"><input type="radio" name="tg" value="${g.k}" ${i ? '' : 'checked'}><span>${g.name}</span></label>`).join('')}</div></div>
       <div class="field"><span style="font-size:14px;font-weight:700">Davomiyligi</span><div class="seg" style="grid-template-columns:repeat(4,minmax(0,1fr))">${[5, 10, 30, 60].map((n, i) => `<label class="tn-opt"><input type="radio" name="tm" value="${n}" ${i === 1 ? 'checked' : ''}><span>${n} daq</span></label>`).join('')}</div></div>
