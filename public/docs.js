@@ -1,117 +1,30 @@
-/* Lahzam huquqiy hujjatlari: Foydalanish shartlari, Maxfiylik siyosati, Jamiyat qoidalari.
-   Matn ilovaning haqiqiy ishlashiga mos yozilgan. O'zgartirsangiz, TERMS_VER ni oshiring: hamma qayta rozilik beradi. */
-(function () {
-  const DATE = '26-noyabr 2026';
-  const S = (t, body) => `<section><h2>${t}</h2>${body}</section>`;
-  const UL = items => `<ul>${items.map(i => `<li>${i}</li>`).join('')}</ul>`;
-
-  const shartlar = {
-    title: 'Foydalanish shartlari',
-    html: `<p class="doc-meta">Kuchga kirgan sana: ${DATE} · Versiya 2</p>
-<p>Lahzam — o‘zbek tilidagi ijtimoiy tarmoq: ochiq postlar, guruhlar, shaxsiy suhbatlar va mini o‘yinlar. Lahzamdan foydalanish orqali siz quyidagi shartlarga rozilik bildirasiz. Rozi bo‘lmasangiz, iltimos, Lahzamdan foydalanmang.</p>
-${S('1. Kim foydalana oladi', `<p>Lahzamdan faqat <b>13 yosh va undan katta</b> shaxslar foydalanishi mumkin. Akkaunt ochayotganda siz 13 yoshdan katta ekaningizni tasdiqlaysiz. 18 yoshga to‘lmagan bo‘lsangiz, Lahzamdan ota-onangiz yoki vasiyingiz bilan kelishib foydalaning.</p><p>13 yoshga to‘lmagan foydalanuvchi aniqlansa, akkaunt ogohlantirishsiz o‘chiriladi.</p>`)}
-${S('2. Akkaunt', UL([
-  'Akkaunt faqat Google akkaunti orqali ochiladi. Har bir Gmail uchun bitta akkaunt.',
-  'Username, ism va parolni o‘zingiz tanlaysiz. Parolingizni hech kimga bermang: Lahzam xodimlari hech qachon parolingizni so‘ramaydi.',
-  'Akkauntingizda bo‘layotgan barcha harakatlar uchun o‘zingiz javobgarsiz.',
-  'Boshqa odam nomidan, uning rasmidan yoki ismidan foydalanib akkaunt ochish taqiqlanadi.'
-]))}
-${S('3. Sizning kontentingiz', `<p>Siz yozgan postlar, javoblar, xabarlar va yuklagan rasmlar sizniki bo‘lib qoladi. Ularni Lahzamga joylash orqali siz Lahzamga ushbu kontentni xizmat doirasida saqlash, ko‘rsatish va yetkazish uchun bepul, bekor qilinadigan ruxsat berasiz. Kontentni o‘chirsangiz, bu ruxsat ham tugaydi.</p><p>Ochiq maydondagi postlaringizni Lahzamdagi barcha foydalanuvchilar ko‘radi. Ochiq postga havola esa Lahzamdan tashqarida ham ulashilishi mumkin.</p>`)}
-${S('4. Taqiqlangan harakatlar', `<p>Quyidagilar taqiqlanadi (batafsil: <a href="/qoidalar" data-link>Jamiyat qoidalari</a>):</p>` + UL([
-  'Qonunga zid kontent, zo‘ravonlik, terrorizm va ekstremizmni targ‘ib qilish',
-  'Odob-axloqqa zid, behayo yoki 18+ kontent',
-  'Haqorat, tahdid, kamsitish, bezorilik (bullying) va ta’qib qilish',
-  'Spam, firibgarlik, aldov havolalari, boshqalarning parol yoki ma’lumotlarini so‘rash',
-  'Birovning shaxsiy ma’lumotlarini (telefon, manzil, hujjat) uning roziligisiz tarqatish',
-  'Lahzamni buzishga, ortiqcha yuklashga yoki xavfsizlik tizimini chetlab o‘tishga urinish'
-]))}
-${S('5. Moderatsiya', `<p>Qoidalar buzilganda Lahzam ogohlantirish berishi, kontentni yashirishi yoki o‘chirishi, akkauntni vaqtincha yoki butunlay bloklashi mumkin. Jiddiy holatlarda akkauntga bog‘langan Gmail ham bloklanadi. Guruh admini o‘z guruhidan a‘zoni chetlatishi mumkin.</p><p>Har bir postda “Shikoyat qilish” tugmasi bor. Shikoyatlarni moderator ko‘rib chiqadi.</p>`)}
-${S('6. ✦ Lahzam+ (pullik obuna) va sovg‘alar', `<p>Lahzamning asosiy imkoniyatlari (post yozish, chat, guruhlar, o‘yinlar) hammaga <b>bepul</b>. “Lahzam+” (avvalgi nomi “Yulduz”) — qo‘shimcha imkoniyatlar beradigan ixtiyoriy pullik obuna: rangli nametag va yulduzcha, profil muqovasi, 3 harfli username va uni oyiga bir marta almashtirish, uzun postlar va bio, onlayn holat va “o‘qildi” belgisini yashirish, postni profilga qadash.</p>` + UL([
-  '<b>Narxlar:</b> 1 oy — 7 000 so‘m (birinchi oy 5 000), 3 oy — 18 000, 6 oy — 33 000, 1 yil — 60 000 so‘m. Narx o‘zgarsa, allaqachon to‘langan muddat o‘zgarmaydi.',
-  '<b>Kolleksion sovg‘alar:</b> raqamli bezak, soni va narxi oldindan e’lon qilinadi, ichida nima borligi aniq (tasodif yo‘q). Sovg‘ani jami 3 marta boshqa foydalanuvchiga jo‘natish mumkin, keyin oxirgi egasida qoladi. Sovg‘ani pulga qayta sotish xizmati yo‘q; sovg‘a pul yoki boshqa qiymatga almashtirilmaydi. To‘lov qaytarilmaydi.',
-  '<b>To‘lov:</b> Telegram orqali, <a href="https://t.me/xarp01" target="_blank" rel="noopener">@xarp01</a> bilan kelishiladi. To‘lov tasdiqlangach, Lahzam+ yoki sovg‘a akkauntingizda yoqiladi.',
-  '<b>Muddat:</b> obuna to‘langan muddat tugagach avtomatik o‘chadi; o‘z-o‘zidan pul yechilmaydi. Muddat tugaguncha uzaytirsangiz, yangi muddat ustiga qo‘shiladi.',
-  '<b>Pul qaytarilmaydi.</b> Faqat Lahzam tomonidagi texnik nosozlik sababli imkoniyatlardan foydalana olmagan bo‘lsangiz, obuna muddati o‘sha kunlarga uzaytiriladi.',
-  'Muddat tugagach: muqova, rangli nametag va boshqa Lahzam+ imkoniyatlari o‘chadi; postlaringiz va 3 harfli username’ingiz saqlanib qoladi.',
-  'Qoidalarni buzgani uchun bloklangan akkauntning obunasi uchun pul qaytarilmaydi.'
-]))}
-${S('7. Xizmat “boricha” taqdim etiladi', `<p>Lahzam doim ishlab turishiga harakat qilamiz, lekin uzilishlar, xatolar yoki ma’lumot yo‘qolishi bo‘lmasligiga kafolat bera olmaymiz. Muhim ma’lumotlaringizning nusxasini o‘zingizda saqlang. Lahzam funksiyalari oldindan ogohlantirmasdan o‘zgarishi, qo‘shilishi yoki olib tashlanishi mumkin.</p>`)}
-${S('8. Akkauntni yopish', `<p>Istalgan vaqtda Lahzamdan foydalanishni to‘xtatishingiz mumkin. Akkauntingizni va ma’lumotlaringizni butunlay o‘chirish uchun: <b>Sozlamalar → Akkaunt → Akkauntni o‘chirish</b>. Ma’lumotlaringiz darhol o‘chiriladi.</p>`)}
-${S('9. Shartlarning o‘zgarishi', `<p>Shartlar o‘zgarsa, ilovada xabar beramiz va yangi shartlarga rozilik so‘raymiz. Rozi bo‘lmasangiz, akkauntingizdan foydalanishni to‘xtatib, uni o‘chirishni so‘rashingiz mumkin.</p>`)}
-${S('10. Aloqa', `<p>Savol va takliflar uchun Lahzam ichida <a href="/@musoxon" data-link>@musoxon</a> ga yozing.</p>`)}`
-  };
-
-  const maxfiylik = {
-    title: 'Maxfiylik siyosati',
-    html: `<p class="doc-meta">Kuchga kirgan sana: ${DATE} · Versiya 2</p>
-<p>Bu hujjat Lahzam qanday ma’lumotlaringizni oladi, ulardan nima uchun foydalanadi, kimga ko‘rinadi va qayerda saqlanadi — shularni tushuntiradi. Biz ma’lumotlaringizni <b>sotmaymiz</b> va reklama uchun ishlatmaymiz.</p>
-${S('1. Biz oladigan ma’lumotlar', `<p><b>Google orqali kirganingizda:</b></p>` + UL([
-  '<b>Email (Gmail) manzilingiz</b> — akkauntni aniqlash va kirish uchun. Boshqa foydalanuvchilarga ko‘rsatilmaydi.',
-  '<b>Ism va familiyangiz</b> — profilingizda ko‘rinadi (keyin o‘zgartirishingiz mumkin).',
-  '<b>Google profil rasmingiz</b> — profil rasmi sifatida (keyin o‘zgartirish yoki olib tashlash mumkin).',
-  'Google akkauntingizning ichki raqami (ID) — qayta kirganingizda sizni tanish uchun.'
-]) + `<p><b>Siz o‘zingiz kiritadigan ma’lumotlar:</b> username, bio, profil rangi, profil rasmi, parol (biz uni ochiq holda saqlamaymiz: faqat qaytarib bo‘lmaydigan “xesh” ko‘rinishida).</p>
-<p><b>Lahzamdan foydalanganingizda:</b> postlar, javoblar, rasmlar, layklar, ko‘rishlar soni, kuzatuvlar, guruh a’zoligi, chatdagi xabarlar, reaksiyalar, so‘rovnoma ovozlari, o‘yin rekordlari, bildirishnomalar, oxirgi marta onlayn bo‘lgan vaqtingiz va “yozmoqda…” holati.</p>
-<p><b>Texnik ma’lumotlar:</b> IP manzilingiz faqat spam va hujumlardan himoya (so‘rovlar sonini cheklash) uchun qisqa muddat ishlatiladi. Push bildirishnomalarni yoqsangiz, brauzeringizning push manzili saqlanadi.</p>`)}
-${S('2. Nima uchun ishlatamiz', UL([
-  'Lahzam ishlashi uchun: postlaringizni ko‘rsatish, xabarlarni yetkazish, bildirishnoma yuborish',
-  'Xavfsizlik uchun: spam, firibgarlik va qoidabuzarliklarga qarshi kurash',
-  'Xizmatni yaxshilash uchun: umumiy statistika (foydalanuvchilar soni, xotira hajmi)'
-]) + `<p>Biz ma’lumotlaringizni reklama, profil tuzish yoki uchinchi shaxslarga sotish uchun <b>ishlatmaymiz</b>.</p>`)}
-${S('3. Kim nimani ko‘radi', UL([
-  '<b>Ochiq postlar, javoblar, profilingiz</b> (ism, username, rasm, bio, kuzatuvchilar) — barcha foydalanuvchilarga ko‘rinadi.',
-  '<b>Shaxsiy chatlar</b> — faqat suhbatdagi ikki kishiga ko‘rinadi.',
-  '<b>Guruh xabarlari</b> — faqat guruh a’zolariga. Ochiq guruhlarni Lahzam moderatori qoidabuzarliklarni tekshirish uchun ko‘rishi mumkin.',
-  '<b>Onlayn holatingiz, “yozmoqda…” va “o‘qildi” belgisi</b> — siz bilan suhbatdagi odamlarga ko‘rinadi (Lahzam+ a’zolari onlayn holat va “o‘qildi”ni yashira oladi).',
-  '<b>Emailingiz</b> — hech bir foydalanuvchiga ko‘rinmaydi.'
-]))}
-${S('4. Shaxsiy chatlar kuzatilmaydi', `<p>Biz shaxsiy chatlaringizni <b>o‘qimaymiz, kuzatmaymiz va avtomatik tekshirmaymiz</b>. Ulardan reklama yoki boshqa maqsadda foydalanmaymiz.</p><p>Ochiq aytamiz: xabarlar “uchdan-uchga” (end-to-end) shifrlanmagan. Ular xabarni yetkazish uchun serverimizda saqlanadi va internet orqali shifrlangan holda (HTTPS) uzatiladi. Server ma’lumotlariga faqat Lahzam egasi texnik jihatdan kira oladi va bunga faqat qonun talab qilganda yoki sizning shikoyatingiz bo‘yicha jiddiy xavf (masalan, tahdid yoki firibgarlik) tekshirilganda murojaat qilinadi.</p>`)}
-${S('5. Qayerda saqlanadi', UL([
-  '<b>Ma’lumotlar bazasi:</b> Neon (PostgreSQL), Germaniya (Frankfurt) serverlari',
-  '<b>Rasmlar:</b> Cloudflare R2 bulutli xotirasi',
-  '<b>Sayt va server:</b> Vercel, Frankfurt',
-  '<b>Kirish:</b> Google Sign-In (Google bizga faqat email, ism va rasmingizni beradi; parolingizni bermaydi)',
-  '<b>Push bildirishnomalar:</b> brauzeringizning push xizmati (Google, Apple yoki Mozilla) orqali shifrlangan holda yetkaziladi'
-]) + `<p>Bu xizmatlar ma’lumotlaringizni faqat Lahzam uchun saqlaydi va uzatadi.</p>`)}
-${S('6. Brauzeringizda saqlanadigan narsalar', `<p>Kirgan holatingizni saqlash uchun bitta xavfsiz cookie ishlatamiz (JavaScript uni o‘qiy olmaydi). Ilova tez ochilishi uchun ma’lumotlarning nusxasi va sozlamalaringiz (tungi rejim, matn o‘lchami) brauzeringizda saqlanadi. Reklama yoki kuzatuv cookie’lari ishlatilmaydi.</p>`)}
-${S('7. Qancha vaqt saqlanadi', `<p>Ma’lumotlaringiz akkauntingiz mavjud ekan saqlanadi. O‘chirgan post, javob va xabarlaringiz darhol o‘chiriladi. 24 soatlik “Lahza” postlari 24 soatdan keyin ko‘rinmay qoladi. Akkauntni o‘chirsangiz (Sozlamalar → Akkauntni o‘chirish), barcha ma’lumotlaringiz darhol o‘chiriladi.</p>`)}
-${S('8. Sizning huquqlaringiz', UL([
-  'Ma’lumotlaringizni ko‘rish va tuzatish: ism, bio, rasm va sozlamalarni o‘zingiz o‘zgartira olasiz',
-  'Post, javob va xabarlaringizni o‘chirish',
-  'Bildirishnoma va push’ni o‘chirish, kim sizga yoza olishini cheklash',
-  'Akkauntingiz va barcha ma’lumotlaringizni o‘zingiz butunlay o‘chirish (Sozlamalar → Akkauntni o‘chirish)'
-]) + `<p>Savollar bo‘lsa, Lahzam ichida <a href="/@musoxon" data-link>@musoxon</a> ga yozing.</p>`)}
-${S('9. Xavfsizlik', UL([
-  'Barcha ulanishlar HTTPS orqali shifrlangan',
-  'Parollar qaytarib bo‘lmaydigan xesh (scrypt) ko‘rinishida saqlanadi',
-  'Admin paneli alohida maxfiy so‘z bilan himoyalangan',
-  'Spam va hujumlarga qarshi so‘rovlar soni cheklangan'
-]) + `<p>Hech bir tizim 100% xavfsiz emas. Akkauntingizda shubhali harakatni sezsangiz, darhol bizga xabar bering.</p>`)}
-${S('10. Bolalar', `<p>Lahzam 13 yoshga to‘lmaganlar uchun emas va ulardan ataylab ma’lumot to‘plamaydi. Bunday akkaunt aniqlansa, u ma’lumotlari bilan birga o‘chiriladi.</p>`)}
-${S('11. O‘zgarishlar va aloqa', `<p>Siyosat o‘zgarsa, ilovada xabar beramiz va qayta rozilik so‘raymiz. Savollar uchun Lahzam ichida <a href="/@musoxon" data-link>@musoxon</a> ga yozing.</p>`)}`
-  };
-
-  const qoidalar = {
-    title: 'Jamiyat qoidalari',
-    html: `<p class="doc-meta">Kuchga kirgan sana: ${DATE}</p>
-<p>Lahzam — hurmat va foydali suhbat joyi. Bu qoidalar hammaga birdek amal qiladi.</p>
-${S('✅ Qiling', UL([
-  'Bir-biringizni hurmat qiling, fikrga fikr bilan javob bering',
-  'Foydali bilim, tajriba va yaxshi gaplar bilan bo‘lishing',
-  'Qoidabuzarlikni ko‘rsangiz, “Shikoyat qilish” tugmasini bosing'
-]))}
-${S('🚫 Qilmang', UL([
-  'Haqorat, so‘kinish, tahdid, kamsitish va bezorilik',
-  'Behayo, odob-axloqqa zid yoki 18+ kontent',
-  'Zo‘ravonlik, ekstremizm, giyohvandlik yoki qonunga zid ishlarni targ‘ib qilish',
-  'Millat, din, til yoki jinsga qarab kamsitish',
-  'Spam, reklama to‘ldirish, firibgarlik va aldov havolalari',
-  'Birovning shaxsiy ma’lumotini yoki rasmini ruxsatsiz tarqatish',
-  'Yolg‘on yangilik va mish-mishlarni ataylab tarqatish',
-  'Boshqa odam nomidan akkaunt ochish'
-]))}
-${S('⚖️ Oqibatlari', `<p>Qoidani buzganlar avval ogohlantiriladi. Takrorlansa yoki holat jiddiy bo‘lsa, kontent o‘chiriladi va akkaunt bloklanadi. Spam yuborgan akkaunt avtomatik ravishda vaqtincha cheklanadi.</p>`)}`
-  };
-
-  window.LahzamDocs = { shartlar, maxfiylik, qoidalar };
-})();
+(function(){const n="26-noyabr 2026",a=(l,o)=>`<section><h2>${l}</h2>${o}</section>`,i=l=>`<ul>${l.map(o=>`<li>${o}</li>`).join("")}</ul>`,r={title:"Foydalanish shartlari",html:`<p class="doc-meta">Kuchga kirgan sana: ${n} \xB7 Versiya 2</p>
+<p>Lahzam \u2014 o\u2018zbek tilidagi ijtimoiy tarmoq: ochiq postlar, guruhlar, shaxsiy suhbatlar va mini o\u2018yinlar. Lahzamdan foydalanish orqali siz quyidagi shartlarga rozilik bildirasiz. Rozi bo\u2018lmasangiz, iltimos, Lahzamdan foydalanmang.</p>
+${a("1. Kim foydalana oladi","<p>Lahzamdan faqat <b>13 yosh va undan katta</b> shaxslar foydalanishi mumkin. Akkaunt ochayotganda siz 13 yoshdan katta ekaningizni tasdiqlaysiz. 18 yoshga to\u2018lmagan bo\u2018lsangiz, Lahzamdan ota-onangiz yoki vasiyingiz bilan kelishib foydalaning.</p><p>13 yoshga to\u2018lmagan foydalanuvchi aniqlansa, akkaunt ogohlantirishsiz o\u2018chiriladi.</p>")}
+${a("2. Akkaunt",i(["Akkaunt faqat Google akkaunti orqali ochiladi. Har bir Gmail uchun bitta akkaunt.","Username, ism va parolni o\u2018zingiz tanlaysiz. Parolingizni hech kimga bermang: Lahzam xodimlari hech qachon parolingizni so\u2018ramaydi.","Akkauntingizda bo\u2018layotgan barcha harakatlar uchun o\u2018zingiz javobgarsiz.","Boshqa odam nomidan, uning rasmidan yoki ismidan foydalanib akkaunt ochish taqiqlanadi."]))}
+${a("3. Sizning kontentingiz","<p>Siz yozgan postlar, javoblar, xabarlar va yuklagan rasmlar sizniki bo\u2018lib qoladi. Ularni Lahzamga joylash orqali siz Lahzamga ushbu kontentni xizmat doirasida saqlash, ko\u2018rsatish va yetkazish uchun bepul, bekor qilinadigan ruxsat berasiz. Kontentni o\u2018chirsangiz, bu ruxsat ham tugaydi.</p><p>Ochiq maydondagi postlaringizni Lahzamdagi barcha foydalanuvchilar ko\u2018radi. Ochiq postga havola esa Lahzamdan tashqarida ham ulashilishi mumkin.</p>")}
+${a("4. Taqiqlangan harakatlar",'<p>Quyidagilar taqiqlanadi (batafsil: <a href="/qoidalar" data-link>Jamiyat qoidalari</a>):</p>'+i(["Qonunga zid kontent, zo\u2018ravonlik, terrorizm va ekstremizmni targ\u2018ib qilish","Odob-axloqqa zid, behayo yoki 18+ kontent","Haqorat, tahdid, kamsitish, bezorilik (bullying) va ta\u2019qib qilish","Spam, firibgarlik, aldov havolalari, boshqalarning parol yoki ma\u2019lumotlarini so\u2018rash","Birovning shaxsiy ma\u2019lumotlarini (telefon, manzil, hujjat) uning roziligisiz tarqatish","Lahzamni buzishga, ortiqcha yuklashga yoki xavfsizlik tizimini chetlab o\u2018tishga urinish"]))}
+${a("5. Moderatsiya","<p>Qoidalar buzilganda Lahzam ogohlantirish berishi, kontentni yashirishi yoki o\u2018chirishi, akkauntni vaqtincha yoki butunlay bloklashi mumkin. Jiddiy holatlarda akkauntga bog\u2018langan Gmail ham bloklanadi. Guruh admini o\u2018z guruhidan a\u2018zoni chetlatishi mumkin.</p><p>Har bir postda \u201CShikoyat qilish\u201D tugmasi bor. Shikoyatlarni moderator ko\u2018rib chiqadi.</p>")}
+${a("6. \u2726 Lahzam+ (pullik obuna) va sovg\u2018alar","<p>Lahzamning asosiy imkoniyatlari (post yozish, chat, guruhlar, o\u2018yinlar) hammaga <b>bepul</b>. \u201CLahzam+\u201D (avvalgi nomi \u201CYulduz\u201D) \u2014 qo\u2018shimcha imkoniyatlar beradigan ixtiyoriy pullik obuna: rangli nametag va yulduzcha, profil muqovasi, 3 harfli username va uni oyiga bir marta almashtirish, uzun postlar va bio, onlayn holat va \u201Co\u2018qildi\u201D belgisini yashirish, postni profilga qadash.</p>"+i(["<b>Narxlar:</b> 1 oy \u2014 7 000 so\u2018m (birinchi oy 5 000), 3 oy \u2014 18 000, 6 oy \u2014 33 000, 1 yil \u2014 60 000 so\u2018m. Narx o\u2018zgarsa, allaqachon to\u2018langan muddat o\u2018zgarmaydi.","<b>Kolleksion sovg\u2018alar:</b> raqamli bezak, soni va narxi oldindan e\u2019lon qilinadi, ichida nima borligi aniq (tasodif yo\u2018q). Sovg\u2018ani jami 3 marta boshqa foydalanuvchiga jo\u2018natish mumkin, keyin oxirgi egasida qoladi. Sovg\u2018ani pulga qayta sotish xizmati yo\u2018q; sovg\u2018a pul yoki boshqa qiymatga almashtirilmaydi. To\u2018lov qaytarilmaydi.",'<b>To\u2018lov:</b> Telegram orqali, <a href="https://t.me/xarp01" target="_blank" rel="noopener">@xarp01</a> bilan kelishiladi. To\u2018lov tasdiqlangach, Lahzam+ yoki sovg\u2018a akkauntingizda yoqiladi.',"<b>Muddat:</b> obuna to\u2018langan muddat tugagach avtomatik o\u2018chadi; o\u2018z-o\u2018zidan pul yechilmaydi. Muddat tugaguncha uzaytirsangiz, yangi muddat ustiga qo\u2018shiladi.","<b>Pul qaytarilmaydi.</b> Faqat Lahzam tomonidagi texnik nosozlik sababli imkoniyatlardan foydalana olmagan bo\u2018lsangiz, obuna muddati o\u2018sha kunlarga uzaytiriladi.","Muddat tugagach: muqova, rangli nametag va boshqa Lahzam+ imkoniyatlari o\u2018chadi; postlaringiz va 3 harfli username\u2019ingiz saqlanib qoladi.","Qoidalarni buzgani uchun bloklangan akkauntning obunasi uchun pul qaytarilmaydi."]))}
+${a("7. Xizmat \u201Cboricha\u201D taqdim etiladi","<p>Lahzam doim ishlab turishiga harakat qilamiz, lekin uzilishlar, xatolar yoki ma\u2019lumot yo\u2018qolishi bo\u2018lmasligiga kafolat bera olmaymiz. Muhim ma\u2019lumotlaringizning nusxasini o\u2018zingizda saqlang. Lahzam funksiyalari oldindan ogohlantirmasdan o\u2018zgarishi, qo\u2018shilishi yoki olib tashlanishi mumkin.</p>")}
+${a("8. Akkauntni yopish","<p>Istalgan vaqtda Lahzamdan foydalanishni to\u2018xtatishingiz mumkin. Akkauntingizni va ma\u2019lumotlaringizni butunlay o\u2018chirish uchun: <b>Sozlamalar \u2192 Akkaunt \u2192 Akkauntni o\u2018chirish</b>. Ma\u2019lumotlaringiz darhol o\u2018chiriladi.</p>")}
+${a("9. Shartlarning o\u2018zgarishi","<p>Shartlar o\u2018zgarsa, ilovada xabar beramiz va yangi shartlarga rozilik so\u2018raymiz. Rozi bo\u2018lmasangiz, akkauntingizdan foydalanishni to\u2018xtatib, uni o\u2018chirishni so\u2018rashingiz mumkin.</p>")}
+${a("10. Aloqa",'<p>Savol va takliflar uchun Lahzam ichida <a href="/@musoxon" data-link>@musoxon</a> ga yozing.</p>')}`},h={title:"Maxfiylik siyosati",html:`<p class="doc-meta">Kuchga kirgan sana: ${n} \xB7 Versiya 2</p>
+<p>Bu hujjat Lahzam qanday ma\u2019lumotlaringizni oladi, ulardan nima uchun foydalanadi, kimga ko\u2018rinadi va qayerda saqlanadi \u2014 shularni tushuntiradi. Biz ma\u2019lumotlaringizni <b>sotmaymiz</b> va reklama uchun ishlatmaymiz.</p>
+${a("1. Biz oladigan ma\u2019lumotlar","<p><b>Google orqali kirganingizda:</b></p>"+i(["<b>Email (Gmail) manzilingiz</b> \u2014 akkauntni aniqlash va kirish uchun. Boshqa foydalanuvchilarga ko\u2018rsatilmaydi.","<b>Ism va familiyangiz</b> \u2014 profilingizda ko\u2018rinadi (keyin o\u2018zgartirishingiz mumkin).","<b>Google profil rasmingiz</b> \u2014 profil rasmi sifatida (keyin o\u2018zgartirish yoki olib tashlash mumkin).","Google akkauntingizning ichki raqami (ID) \u2014 qayta kirganingizda sizni tanish uchun."])+`<p><b>Siz o\u2018zingiz kiritadigan ma\u2019lumotlar:</b> username, bio, profil rangi, profil rasmi, parol (biz uni ochiq holda saqlamaymiz: faqat qaytarib bo\u2018lmaydigan \u201Cxesh\u201D ko\u2018rinishida).</p>
+<p><b>Lahzamdan foydalanganingizda:</b> postlar, javoblar, rasmlar, layklar, ko\u2018rishlar soni, kuzatuvlar, guruh a\u2019zoligi, chatdagi xabarlar, reaksiyalar, so\u2018rovnoma ovozlari, o\u2018yin rekordlari, bildirishnomalar, oxirgi marta onlayn bo\u2018lgan vaqtingiz va \u201Cyozmoqda\u2026\u201D holati.</p>
+<p><b>Texnik ma\u2019lumotlar:</b> IP manzilingiz faqat spam va hujumlardan himoya (so\u2018rovlar sonini cheklash) uchun qisqa muddat ishlatiladi. Push bildirishnomalarni yoqsangiz, brauzeringizning push manzili saqlanadi.</p>`)}
+${a("2. Nima uchun ishlatamiz",i(["Lahzam ishlashi uchun: postlaringizni ko\u2018rsatish, xabarlarni yetkazish, bildirishnoma yuborish","Xavfsizlik uchun: spam, firibgarlik va qoidabuzarliklarga qarshi kurash","Xizmatni yaxshilash uchun: umumiy statistika (foydalanuvchilar soni, xotira hajmi)"])+"<p>Biz ma\u2019lumotlaringizni reklama, profil tuzish yoki uchinchi shaxslarga sotish uchun <b>ishlatmaymiz</b>.</p>")}
+${a("3. Kim nimani ko\u2018radi",i(["<b>Ochiq postlar, javoblar, profilingiz</b> (ism, username, rasm, bio, kuzatuvchilar) \u2014 barcha foydalanuvchilarga ko\u2018rinadi.","<b>Shaxsiy chatlar</b> \u2014 faqat suhbatdagi ikki kishiga ko\u2018rinadi.","<b>Guruh xabarlari</b> \u2014 faqat guruh a\u2019zolariga. Ochiq guruhlarni Lahzam moderatori qoidabuzarliklarni tekshirish uchun ko\u2018rishi mumkin.","<b>Onlayn holatingiz, \u201Cyozmoqda\u2026\u201D va \u201Co\u2018qildi\u201D belgisi</b> \u2014 siz bilan suhbatdagi odamlarga ko\u2018rinadi (Lahzam+ a\u2019zolari onlayn holat va \u201Co\u2018qildi\u201Dni yashira oladi).","<b>Emailingiz</b> \u2014 hech bir foydalanuvchiga ko\u2018rinmaydi."]))}
+${a("4. Shaxsiy chatlar kuzatilmaydi","<p>Biz shaxsiy chatlaringizni <b>o\u2018qimaymiz, kuzatmaymiz va avtomatik tekshirmaymiz</b>. Ulardan reklama yoki boshqa maqsadda foydalanmaymiz.</p><p>Ochiq aytamiz: xabarlar \u201Cuchdan-uchga\u201D (end-to-end) shifrlanmagan. Ular xabarni yetkazish uchun serverimizda saqlanadi va internet orqali shifrlangan holda (HTTPS) uzatiladi. Server ma\u2019lumotlariga faqat Lahzam egasi texnik jihatdan kira oladi va bunga faqat qonun talab qilganda yoki sizning shikoyatingiz bo\u2018yicha jiddiy xavf (masalan, tahdid yoki firibgarlik) tekshirilganda murojaat qilinadi.</p>")}
+${a("5. Qayerda saqlanadi",i(["<b>Ma\u2019lumotlar bazasi:</b> Supabase (PostgreSQL), Germaniya (Frankfurt) serverlari","<b>Rasmlar va videolar:</b> Cloudflare R2 bulutli xotirasi","<b>Sayt va server:</b> Cloudflare (eng yaqin ma\u2019lumot markazi orqali ishlaydi)","<b>Kirish:</b> Google Sign-In (Google bizga faqat email, ism va rasmingizni beradi; parolingizni bermaydi)","<b>Push bildirishnomalar:</b> brauzeringizning push xizmati (Google, Apple yoki Mozilla) orqali shifrlangan holda yetkaziladi"])+"<p>Bu xizmatlar ma\u2019lumotlaringizni faqat Lahzam uchun saqlaydi va uzatadi.</p>")}
+${a("6. Brauzeringizda saqlanadigan narsalar","<p>Kirgan holatingizni saqlash uchun bitta xavfsiz cookie ishlatamiz (JavaScript uni o\u2018qiy olmaydi). Ilova tez ochilishi uchun ma\u2019lumotlarning nusxasi va sozlamalaringiz (tungi rejim, matn o\u2018lchami) brauzeringizda saqlanadi. Reklama yoki kuzatuv cookie\u2019lari ishlatilmaydi.</p>")}
+${a("7. Qancha vaqt saqlanadi","<p>Ma\u2019lumotlaringiz akkauntingiz mavjud ekan saqlanadi. O\u2018chirgan post, javob va xabarlaringiz darhol o\u2018chiriladi. 24 soatlik \u201CLahza\u201D postlari 24 soatdan keyin ko\u2018rinmay qoladi. Akkauntni o\u2018chirsangiz (Sozlamalar \u2192 Akkauntni o\u2018chirish), barcha ma\u2019lumotlaringiz darhol o\u2018chiriladi.</p>")}
+${a("8. Sizning huquqlaringiz",i(["Ma\u2019lumotlaringizni ko\u2018rish va tuzatish: ism, bio, rasm va sozlamalarni o\u2018zingiz o\u2018zgartira olasiz","Post, javob va xabarlaringizni o\u2018chirish","Bildirishnoma va push\u2019ni o\u2018chirish, kim sizga yoza olishini cheklash","Akkauntingiz va barcha ma\u2019lumotlaringizni o\u2018zingiz butunlay o\u2018chirish (Sozlamalar \u2192 Akkauntni o\u2018chirish)"])+'<p>Savollar bo\u2018lsa, Lahzam ichida <a href="/@musoxon" data-link>@musoxon</a> ga yozing.</p>')}
+${a("9. Xavfsizlik",i(["Barcha ulanishlar HTTPS orqali shifrlangan","Parollar qaytarib bo\u2018lmaydigan xesh (scrypt) ko\u2018rinishida saqlanadi","Admin paneli alohida maxfiy so\u2018z bilan himoyalangan","Spam va hujumlarga qarshi so\u2018rovlar soni cheklangan"])+"<p>Hech bir tizim 100% xavfsiz emas. Akkauntingizda shubhali harakatni sezsangiz, darhol bizga xabar bering.</p>")}
+${a("10. Bolalar","<p>Lahzam 13 yoshga to\u2018lmaganlar uchun emas va ulardan ataylab ma\u2019lumot to\u2018plamaydi. Bunday akkaunt aniqlansa, u ma\u2019lumotlari bilan birga o\u2018chiriladi.</p>")}
+${a("11. O\u2018zgarishlar va aloqa",'<p>Siyosat o\u2018zgarsa, ilovada xabar beramiz va qayta rozilik so\u2018raymiz. Savollar uchun Lahzam ichida <a href="/@musoxon" data-link>@musoxon</a> ga yozing.</p>')}`},s={title:"Jamiyat qoidalari",html:`<p class="doc-meta">Kuchga kirgan sana: ${n}</p>
+<p>Lahzam \u2014 hurmat va foydali suhbat joyi. Bu qoidalar hammaga birdek amal qiladi.</p>
+${a("\u2705 Qiling",i(["Bir-biringizni hurmat qiling, fikrga fikr bilan javob bering","Foydali bilim, tajriba va yaxshi gaplar bilan bo\u2018lishing","Qoidabuzarlikni ko\u2018rsangiz, \u201CShikoyat qilish\u201D tugmasini bosing"]))}
+${a("\u{1F6AB} Qilmang",i(["Haqorat, so\u2018kinish, tahdid, kamsitish va bezorilik","Behayo, odob-axloqqa zid yoki 18+ kontent","Zo\u2018ravonlik, ekstremizm, giyohvandlik yoki qonunga zid ishlarni targ\u2018ib qilish","Millat, din, til yoki jinsga qarab kamsitish","Spam, reklama to\u2018ldirish, firibgarlik va aldov havolalari","Birovning shaxsiy ma\u2019lumotini yoki rasmini ruxsatsiz tarqatish","Yolg\u2018on yangilik va mish-mishlarni ataylab tarqatish","Boshqa odam nomidan akkaunt ochish"]))}
+${a("\u2696\uFE0F Oqibatlari","<p>Qoidani buzganlar avval ogohlantiriladi. Takrorlansa yoki holat jiddiy bo\u2018lsa, kontent o\u2018chiriladi va akkaunt bloklanadi. Spam yuborgan akkaunt avtomatik ravishda vaqtincha cheklanadi.</p>")}`};window.LahzamDocs={shartlar:r,maxfiylik:h,qoidalar:s}})();

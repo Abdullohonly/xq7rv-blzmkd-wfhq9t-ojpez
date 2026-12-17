@@ -30,3 +30,6 @@ CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgres://user:pass@lo
 ## Bepul tarif chegaralari
 - Kuniga 100 000 ta API so'rov (statik fayllar hisobga kirmaydi), har so'rovga 10 ms CPU.
 - Agar loglarda **1102 (Exceeded CPU)** ko'rinsa, Workers Paid ($5/oy) ga o'tish kifoya. Kod o'zgarmaydi.
+
+## Build
+Manba kod asosiy repoda (`app/`). Deploydan oldin: `node tools/build.mjs ../xq7rv-blzmkd-wfhq9t-ojpez/app` — JS/CSS siqilib `public/` ga yoziladi.
