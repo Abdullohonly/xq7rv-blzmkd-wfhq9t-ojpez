@@ -67,9 +67,9 @@ ${S('3. Kim nimani ko‘radi', UL([
 ]))}
 ${S('4. Shaxsiy chatlar kuzatilmaydi', `<p>Biz shaxsiy chatlaringizni <b>o‘qimaymiz, kuzatmaymiz va avtomatik tekshirmaymiz</b>. Ulardan reklama yoki boshqa maqsadda foydalanmaymiz.</p><p>Ochiq aytamiz: xabarlar “uchdan-uchga” (end-to-end) shifrlanmagan. Ular xabarni yetkazish uchun serverimizda saqlanadi va internet orqali shifrlangan holda (HTTPS) uzatiladi. Server ma’lumotlariga faqat Lahzam egasi texnik jihatdan kira oladi va bunga faqat qonun talab qilganda yoki sizning shikoyatingiz bo‘yicha jiddiy xavf (masalan, tahdid yoki firibgarlik) tekshirilganda murojaat qilinadi.</p>`)}
 ${S('5. Qayerda saqlanadi', UL([
-  '<b>Ma’lumotlar bazasi:</b> Neon (PostgreSQL), Germaniya (Frankfurt) serverlari',
-  '<b>Rasmlar:</b> Cloudflare R2 bulutli xotirasi',
-  '<b>Sayt va server:</b> Vercel, Frankfurt',
+  '<b>Ma’lumotlar bazasi:</b> Supabase (PostgreSQL), Germaniya (Frankfurt) serverlari',
+  '<b>Rasmlar va videolar:</b> Cloudflare R2 bulutli xotirasi',
+  '<b>Sayt va server:</b> Cloudflare (eng yaqin ma’lumot markazi orqali ishlaydi)',
   '<b>Kirish:</b> Google Sign-In (Google bizga faqat email, ism va rasmingizni beradi; parolingizni bermaydi)',
   '<b>Push bildirishnomalar:</b> brauzeringizning push xizmati (Google, Apple yoki Mozilla) orqali shifrlangan holda yetkaziladi'
 ]) + `<p>Bu xizmatlar ma’lumotlaringizni faqat Lahzam uchun saqlaydi va uzatadi.</p>`)}

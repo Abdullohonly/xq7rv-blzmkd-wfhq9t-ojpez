@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.72.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.73.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -1734,6 +1734,21 @@ function bdBanner(u) {
     ${list.map(x => `<div class="bd-row">${avatar(x, 44)}<span style="flex:1;min-width:0"><b>🎂 Bugun ${esc(String(x.name || x.u).split(' ')[0])}ning tug‘ilgan kuni!</b><span class="muted" style="display:block">@${esc(x.u)} ni tabriklang 🎉</span></span></div>
       <div class="row" style="gap:8px;margin-top:8px"><button class="btn ghost" style="flex:1;height:42px" data-act="bdwish" data-id="${x.id}">🎉 Tabriklash</button><a class="btn acc" style="flex:1;height:42px" href="${PLUS_BUY}?text=${encodeURIComponent(`Assalomu alaykum! Do‘stim @${x.u} ga tug‘ilgan kuni uchun Lahzam+ sovg‘a qilmoqchiman. Mening username: @${u.u}`)}" target="_blank" rel="noopener">🎁 Lahzam+ sovg‘a</a></div><p class="muted" style="margin:6px 0 0;font-size:12px;text-align:center">Lahzam+ ni @xarp01 orqali do‘stingizga sovg‘a qilasiz</p>`).join('')}</section>`;
 }
+// 🚀 Yangi foydalanuvchi uchun 4 qadam (birinchi 7 kun): bo'sh lenta o'rniga aniq yo'l — har qadam bajarilganda o'zi belgilanadi
+function obCard(u) {
+  if (!u || !u.joined || Date.now() - u.joined > 7 * 864e5) return '';
+  try { if (localStorage.getItem('lz_ob_x')) return ''; } catch (e) {}
+  const st = [
+    [!!u.photo, '📸', 'Profil rasmini qo‘ying', 'data-act="editprofile"'],
+    [DB.posts.some(p => p.uid === u.id), '✍️', 'Birinchi postingizni yozing', 'data-act="compose"'],
+    [DB.chats.some(c => c.type === 'group' && c.members.includes(u.id)), '👥', 'Bitta guruhga qo‘shiling', 'href="/guruhlar" data-link'],
+    [following(u.id).length >= 3, '🤝', '3 kishini kuzating', 'href="/qidiruv" data-link'],
+  ], done = st.filter(x => x[0]).length;
+  if (done === st.length) return '';
+  return `<section class="card ob" aria-label="Boshlash uchun qadamlar"><div class="ob-h"><b>🚀 Lahzam’ni boshlang</b><span class="muted">${done} / ${st.length}</span><button class="ob-x" data-act="obx" aria-label="Yopish">✕</button></div>
+    <div class="ob-bar"><i style="width:${done / st.length * 100}%"></i></div>
+    ${st.map(([ok, e, t, at]) => ok ? `<div class="ob-s ok"><span>✓</span><s>${t}</s></div>` : `<${at.startsWith('href') ? 'a' : 'button type="button"'} class="ob-s" ${at}><span>${e}</span>${t}<i>→</i></${at.startsWith('href') ? 'a' : 'button'}>`).join('')}</section>`;
+}
 function home() {
   const u = me();
   const tags = (SESSION && SESSION.tags) || [], tagRe = tags.length ? new RegExp('#(' + tags.map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?![\\p{L}0-9_])', 'iu') : null;
@@ -1745,6 +1760,7 @@ function home() {
     ${bdBanner(u)}
     ${lzRing()}
     ${lvCard()}
+    ${obCard(u)}
     ${qCard()}
     <button type="button" class="home-new" data-act="compose">${avatar(u, 38)}<span class="hn-t">Nima gap, ${esc(u.name.split(' ')[0])}?</span><b>+ Post</b></button>
     ${tags.length ? `<div class="home-tabs" role="tablist"><button role="tab" class="${HOMETAB === 'all' ? 'on' : ''}" data-act="hometab" data-id="all" aria-selected="${HOMETAB === 'all'}">🌍 Hammasi</button><button role="tab" class="${HOMETAB === 'tags' ? 'on' : ''}" data-act="hometab" data-id="tags" aria-selected="${HOMETAB === 'tags'}">🏷 Teglarim</button></div>${HOMETAB === 'tags' ? `<div class="tagrow">${tags.map(x => `<a href="/t/${encodeURIComponent(x)}" data-link>#${esc(x)}</a>`).join('')}</div>` : ''}` : ''}
@@ -1983,7 +1999,7 @@ function groups() {
   <div class="pad stack"><div class="card" style="padding:4px 16px">${mine.map(chatRow).join('') || '<p class="muted">Hali guruhingiz yo‘q. Pastdagi katalogdan qo‘shiling yoki yangisini oching.</p>'}</div>
   <div class="card"><b style="font-family:var(--head);font-size:16px">Guruhlar katalogi</b>
     ${cat.map(c => `<div class="li">${gAvIn(c, `background:${c.color}`)}<span style="flex:1"><b>${esc(c.name)}</b><span class="muted" style="display:block">${esc(c.cat)} · ${c.members.length} a‘zo · ${ACCESS[c.access]}</span></span>
-      <button class="btn ${c.pending.includes(u.id) ? 'ghost' : 'ink'}" style="height:38px;font-size:13px;border-radius:999px" data-act="join" data-id="${c.id}" ${c.pending.includes(u.id) ? 'disabled' : ''}>${c.pending.includes(u.id) ? 'So‘rov yuborildi' : c.access === 'ask' ? 'So‘rov yuborish' : 'Qo‘shilish'}</button></div>`).join('') || '<p class="muted">Hozircha boshqa ochiq guruh yo‘q.</p>'}
+      <button class="btn ${c.pending.includes(u.id) ? 'ghost' : 'ink'}" style="height:38px;font-size:13px;border-radius:999px" data-act="join" data-id="${c.id}" ${c.pending.includes(u.id) ? 'disabled' : ''}>${c.pending.includes(u.id) ? 'So‘rov yuborildi' : c.access === 'ask' ? 'So‘rov yuborish' : 'Qo‘shilish'}</button></div>`).join('') || '<p class="muted">Hozircha boshqa ochiq guruh yo‘q. Birinchisini siz oching!</p><button class="btn acc" style="border-radius:999px;margin:4px auto 0;display:flex" data-act="newgroup">+ Guruh ochish</button>'}
   </div></div>${dock('groups')}</div>`;
 }
 function dms() {
@@ -3143,6 +3159,7 @@ document.addEventListener('click', async e => {
     case 'theme': { DB.theme = DB.theme === 'dark' ? 'light' : 'dark'; save(); closeSheet(); const y = scrollY; render(); scrollTo(0, y); break; }
     case 'logout': $('#modal-root').innerHTML = ''; el.disabled = true; try { localStorage.setItem('lahzam_noauto', '1'); window.google && google.accounts && google.accounts.id.disableAutoSelect(); } catch (e) {} const lo = await api(el.dataset.all ? 'auth/me?all=1' : 'auth/me', { method: 'DELETE' }); ADM = { checked: false, configured: false, verified: false }; if (lo.user) { adoptSession(lo.user); ALT = null; save(); location.href = '/'; break; } adoptSession(null); AUTH = { step: 'start' }; save(); $('#modal-root').innerHTML = ''; go('/kirish'); toast('Akkauntdan chiqdingiz 👋'); break;
     case 'reset': { const keep = DB; DB = Object.assign(fresh(keep), { me: keep.me, sess: keep.sess, users: keep.users.filter(x => x.id === keep.me) }); SYNC.sig = ''; SYNC.fs = ''; save(); toast('Yangilanmoqda…'); await sync(true); render(); break; }
+    case 'obx': { try { localStorage.setItem('lz_ob_x', '1'); } catch (er) {} el.closest('.ob')?.remove(); break; }
     case 'newgroup': sheet(`<h2>Yangi guruh</h2><form class="stack" data-form="group">
       <div class="field"><label for="gn">Nomi</label><input class="inp" id="gn" required maxlength="40" placeholder="Masalan: SAT tayyorgarlik"></div>
       <div class="field"><label for="gd">Tavsif</label><input class="inp" id="gd" maxlength="160" placeholder="Guruh nima haqida?"></div>
@@ -3651,7 +3668,7 @@ function confirmInline(el, msg) { if (el.dataset.sure) return true; el.dataset.s
 function loadQR(url) {
   const drawQR = () => { const q = window.qrcode(0, 'M'); q.addData(url); q.make(); const box = $('#qr-box'); if (box) box.innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }).replace('<svg', '<svg style="width:220px;height:220px" role="img" aria-label="Profil QR kodi"'); };
   if (window.qrcode) return drawQR();
-  const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
+  const s = document.createElement('script'); s.src = '/qrcode.js?v=1'; // 🔒 o'zimizning serverdan (CDN'siz)
   s.onload = drawQR; s.onerror = () => { const b = $('#qr-box'); if (b) b.textContent = 'QR kodni yuklab bo‘lmadi. Havolani nusxalang.'; };
   document.head.appendChild(s);
 }
@@ -4098,7 +4115,7 @@ function quietUpdate(path) {
 async function updScreen(path) {
   let v = '';
   showUpd('');
-  try { const ac = new AbortController(); setTimeout(() => ac.abort(), 2500); const t = await (await fetch('/app.js?u=' + Date.now(), { cache: 'no-store', signal: ac.signal })).text(); v = (/VERSION = '([\d.]+)'/.exec(t) || [])[1] || ''; } catch (e) {}
+  try { const ac = new AbortController(); setTimeout(() => ac.abort(), 2500); const j = await (await fetch('/version.json?u=' + Date.now(), { cache: 'no-store', signal: ac.signal })).json(); v = (j && j.v) || ''; } catch (e) {} // versiya — version.json'dan (app.js siqilgan bo'lishi mumkin)
   try { sessionStorage.setItem('lahzam_upd', v || '1'); } catch (e) {}
   showUpd(v);
   setTimeout(() => { if (path) location.href = path; else location.reload(); }, 700);

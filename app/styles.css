@@ -1757,3 +1757,16 @@ html[data-glass] .dock .nav-ind{background:color-mix(in srgb,var(--ink) 13%,tran
 .cin-field textarea{padding-left:14px!important;padding-right:2px!important}
 .cin-field:has(textarea:not(:placeholder-shown)) [data-act=stickers]{display:none}
 .cin-row > .attach.cin-ic{width:34px}
+
+/* ♿ Skip-link */
+.skip{position:fixed;left:12px;top:-60px;z-index:200;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:700;text-decoration:none;transition:top .2s}
+.skip:focus{top:12px}
+
+/* 🚀 Yangi foydalanuvchi qadamlari */
+.ob{display:flex;flex-direction:column;gap:6px;padding:16px}
+.ob-h{display:flex;align-items:center;gap:8px}.ob-h b{flex:1;font-size:16px}
+.ob-x{width:32px;height:32px;border-radius:50%;color:var(--mute)}
+.ob-bar{height:6px;border-radius:999px;background:var(--soft);overflow:hidden;margin:2px 0 6px}.ob-bar i{display:block;height:100%;background:var(--acc);border-radius:999px;transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.ob-s{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 12px;border-radius:14px;background:var(--soft);color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;text-align:left;width:100%}
+.ob-s span{width:26px;text-align:center}.ob-s i{margin-left:auto;font-style:normal;color:var(--acc)}
+.ob-s.ok{background:none;color:var(--mute);font-weight:500}.ob-s.ok span{color:#22C55E;font-weight:800}
