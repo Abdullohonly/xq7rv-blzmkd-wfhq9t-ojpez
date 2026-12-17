@@ -1634,7 +1634,7 @@ body{background:var(--bg);-webkit-tap-highlight-color:transparent}
 
 /* Kartalar: soyasiz, tekis */
 .card{box-shadow:none!important;background-image:none!important}
-html:not([data-glass])[data-theme=dark] .card{box-shadow:none!important}
+[data-theme=dark] .card{box-shadow:none!important}
 
 /* Postlar: kartasiz, chiziq bilan ajratilgan — lenta Instagram'dek toza */
 article.card[data-post]{background:transparent;border-radius:0;padding:16px 4px;border-bottom:1px solid var(--line)}
@@ -1694,3 +1694,49 @@ article[data-post]{content-visibility:auto;contain-intrinsic-size:auto 240px}
 @media (max-width:1079px){.dock .tab,.dock .ico,.dock button.ico{color:var(--mute)!important}.dock .tab.on,.dock .ico.on{color:var(--ink)!important}}
 :root:not([data-theme=dark]) .chat-in{background:var(--bg)!important;box-shadow:0 -1px 0 var(--line)!important}
 :root:not([data-theme=dark]) .chat-in .inp,:root:not([data-theme=dark]) .chat-in textarea{background:var(--card)!important;color:var(--ink)!important}
+/* 🏁 Reels: oxirgi reel belgisi */
+.rl-last{position:absolute;left:50%;top:calc(70px + env(safe-area-inset-top));transform:translateX(-50%);z-index:6;height:38px;padding:0 16px;border-radius:999px;border:0;background:rgba(18,18,20,.78);color:#fff;font-weight:700;font-size:13.5px;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.35);animation:rlLast .5s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rlLast{from{opacity:0;transform:translate(-50%,-8px)}}
+
+/* 📐 Chat tepasi va yozish qatori: tor ekranda (iPhone) ism siqilib qolmasin */
+.chat-top .ibtn{width:40px;height:40px;flex:none;font-size:17px}
+.chat-top > a.row{flex:1 1 auto!important;min-width:0!important}
+.chat-top > a.row > span{flex:1 1 auto;min-width:0}
+.chat-top > a.row b{max-width:100%}
+#chat-sub{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px}
+@media (max-width:400px){.chat-top{gap:6px;padding-left:10px;padding-right:10px}.chat-top .ibtn{width:36px;height:36px}.chat-top .av{width:38px!important;height:38px!important}}
+.cin-row{gap:4px}
+.cin-row .attach{width:36px;height:44px;flex:none;font-size:20px;padding:0}
+.cin-row > label{flex:1 1 auto!important;min-width:0!important}
+.chat-in textarea{width:100%;min-width:0}
+.cin-row .round{flex:none}
+
+/* 💧 2.0 SHISHA — iPhone'dagi Instagram'dek: tuman (frosted) panellar, suzuvchi kapsula menyu.
+   Eski "liquid" qatlamlari (WebGL linza, rangli to'lqin fon, qalin ramkalar) o'chirildi — silliq ishlaydi. */
+html[data-glass]{background:var(--bg)!important}
+html[data-glass] body::before{display:none!important}
+html[data-glass]{--card:#FFFFFF}
+html[data-glass][data-theme=dark]{--card:#151517}
+html[data-glass] .card{box-shadow:none!important;background-image:none!important}
+html[data-glass][data-theme=dark] .card{box-shadow:inset 0 0 0 1px var(--line)!important}
+html[data-glass] .dock-gl,html[data-glass] .side-gl,html[data-glass] .gl canvas{display:none!important}
+html[data-glass] .top,html[data-glass] .chat-top{background:color-mix(in srgb,var(--bg) 70%,transparent)!important;-webkit-backdrop-filter:blur(22px) saturate(170%)!important;backdrop-filter:blur(22px) saturate(170%)!important;box-shadow:0 1px 0 var(--line)!important;border-radius:0!important;color:var(--ink)!important}
+html[data-glass] .center .top,html[data-glass] .center .chat-top{top:0!important}
+html[data-glass] .chat-in{background:color-mix(in srgb,var(--bg) 70%,transparent)!important;-webkit-backdrop-filter:blur(22px) saturate(170%)!important;backdrop-filter:blur(22px) saturate(170%)!important;box-shadow:0 -1px 0 var(--line)!important;border-radius:0!important}
+html[data-glass] .chat-in textarea{background:color-mix(in srgb,var(--ink) 8%,transparent)!important;border:1px solid var(--line)!important;color:var(--ink)!important}
+html[data-glass] .sheet{background:color-mix(in srgb,var(--bg) 82%,transparent)!important;-webkit-backdrop-filter:blur(26px) saturate(170%)!important;backdrop-filter:blur(26px) saturate(170%)!important;box-shadow:none!important}
+@media (max-width:1079px){
+  html[data-glass] .dock{left:12px!important;right:12px!important;bottom:calc(10px + env(safe-area-inset-bottom))!important;width:auto!important;transform:none!important;border-radius:30px!important;padding:6px 4px!important;
+    background:color-mix(in srgb,var(--bg) 58%,transparent)!important;-webkit-backdrop-filter:blur(26px) saturate(180%)!important;backdrop-filter:blur(26px) saturate(180%)!important;
+    border:1px solid rgba(255,255,255,.10)!important;box-shadow:0 12px 34px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.14)!important}
+  html[data-glass]:not([data-theme=dark]) .dock{border-color:rgba(0,0,0,.06)!important;box-shadow:0 12px 30px rgba(40,30,20,.14),inset 0 1px 0 rgba(255,255,255,.7)!important}
+  html[data-glass] .dock .nav-ind{display:none!important}
+  html[data-glass] .dock .tab.on,html[data-glass] .dock .ico.on{background:color-mix(in srgb,var(--ink) 10%,transparent)!important;color:var(--ink)!important;border-radius:999px}
+  html[data-glass] .shell{padding-bottom:120px}
+}
+@media (min-width:1080px){
+  html[data-glass] .side{background:color-mix(in srgb,var(--bg) 60%,transparent)!important;-webkit-backdrop-filter:blur(22px) saturate(170%)!important;backdrop-filter:blur(22px) saturate(170%)!important;border:0!important;border-right:1px solid var(--line)!important;border-radius:0!important;margin:0!important;top:0!important;height:100vh!important;box-shadow:none!important}
+  html[data-glass] .side .nav-ind{display:none!important}
+  html[data-glass] .side .snav.on,html[data-glass] .side.has-ind .snav.on{background:var(--card)!important;color:var(--ink)!important}
+  html[data-glass] .side::before,html[data-glass] .side::after{display:none!important}
+}

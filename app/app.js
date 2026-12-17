@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.72.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.72.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -31,7 +31,7 @@ const APPLE_DEV = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
 const IS_DESK = (() => { try { return matchMedia('(min-width:1080px) and (hover:hover)').matches; } catch (e) { return false; } })(); // 💻 kompyuter
 const IS_PWA = (() => { try { return matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true; } catch (e) { return false; } })();
 const GLASS_OK = typeof CSS !== 'undefined' && (CSS.supports('backdrop-filter', 'blur(2px)') || CSS.supports('-webkit-backdrop-filter', 'blur(2px)'));
-const glassPref = () => { try { return localStorage.getItem('lz_glass') || 'off'; } catch (e) { return 'off'; } }; // 2.0: og'ir shisha effekti sukut bo'yicha o'chiq — telefon silliq ishlaydi
+const glassPref = () => { try { return localStorage.getItem('lz_glass') || 'auto'; } catch (e) { return 'auto'; } };
 function gpuWeak() {
   let g; try { g = localStorage.getItem('lz_gpu'); } catch (e) {}
   if (g == null) { g = ''; try { const c = document.createElement('canvas').getContext('webgl'); const x = c && c.getExtension('WEBGL_debug_renderer_info'); g = x ? String(c.getParameter(x.UNMASKED_RENDERER_WEBGL)) : ''; c && c.getExtension('WEBGL_lose_context') && c.getExtension('WEBGL_lose_context').loseContext(); } catch (e) {} try { localStorage.setItem('lz_gpu', g); } catch (e) {} }
@@ -662,7 +662,7 @@ function dockGLFrame() {
 function dockGLKick(ms) { DG.until = Math.max(DG.until, performance.now() + ms); if (!DG.raf) DG.raf = requestAnimationFrame(dockGLFrame); }
 function dockGL() {
   const box = document.querySelector('.dock');
-  const want = box && document.documentElement.getAttribute('data-glass') === 'liquid' && !document.body.classList.contains('is-desk') && getComputedStyle(box).display !== 'none';
+  const want = false && box && document.documentElement.getAttribute('data-glass') === 'liquid' && !document.body.classList.contains('is-desk') && getComputedStyle(box).display !== 'none';
   if (!want) { box && box.classList.remove('gl'); return; }
   if (!dockGLInit()) return;
   if (DG.cv.parentElement !== box) box.appendChild(DG.cv);
@@ -710,7 +710,7 @@ function sideNav() {
   if (!SL.raf) sidePaint();
 }
 function sideGL(box) {
-  const want = document.documentElement.getAttribute('data-glass') === 'liquid' && getComputedStyle(box).display !== 'none';
+  const want = false; // 2.0: WebGL linza o'chirildi — Instagram'dek oddiy tuman shisha, silliqroq
   if (!want || !lensInit(SG, 'side-gl')) { box.classList.remove('gl'); return; }
   if (SG.cv.parentElement !== box) box.appendChild(SG.cv);
   box.classList.add('gl');
@@ -4315,6 +4315,15 @@ function rlActivate(i, force) {
   });
   rlPosSave(); clearTimeout(RL_T); const x = RL.list[i]; if (x && !RL.offline) RL_T = setTimeout(() => { if (RL.idx === i) rlSeen(x.id); }, 1500);
   if (i >= RL.list.length - 3) rlMore();
+  rlLastHint(i);
+}
+// 🏁 Oxirgi reelga yetganda aniq aytamiz: oxirgi video aylanib turaveradi, shuning uchun "tugadi" ko'rinmay qolardi
+function rlLastHint(i) {
+  const feed = $('#rl-feed'); if (!feed) return;
+  const last = RL.end && !RL.byUser && !RL.offline && i === RL.list.length - 1;
+  feed.querySelectorAll('.rl-last').forEach(e => { if (!last || e.closest('.rl-s') !== feed.children[i]) e.remove(); });
+  if (!last) return;
+  const s = feed.children[i]; if (s && !s.querySelector('.rl-last')) s.insertAdjacentHTML('beforeend', '<button class="rl-last" data-ract="next">✅ Bu oxirgi reel · pastga suring ↓</button>');
 }
 function rlProgress(s, v) {
   const bar = s.querySelector('.rl-bar i'); if (!bar || s._pg) return; s._pg = 1; // ⚡ bitta reelga faqat bitta tsikl
