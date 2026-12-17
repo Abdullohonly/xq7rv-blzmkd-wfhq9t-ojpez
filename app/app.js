@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.67.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.68.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -165,7 +165,7 @@ async function sync(force) {
   const upd = { me: r.me };
   if ('users' in r) upd.users = r.users; if ('follows' in r) upd.follows = r.follows; if ('stars' in r) upd.stars = r.stars || {};
   if ('posts' in r) upd.posts = r.posts; if ('daily' in r) upd.daily = r.daily || []; if ('dq' in r) upd.dq = r.dq || null;
-  if ('lv' in r) upd.lv = r.lv || null; if ('chats' in r) { const old = new Map((DB.chats || []).map(c => [c.id, c])); GONE.forEach((t, k) => { if (Date.now() - t > 120000) GONE.delete(k); }); r.chats.forEach(c => { if (!('msgs' in c) || c.msgs === undefined) { const o = old.get(c.id); c.msgs = o ? o.msgs : []; } else { const o = old.get(c.id), tm = o ? o.msgs.filter(m => m.tmp && Date.now() - m.t < 60e3 && !c.msgs.some(n => n.uid === m.uid && n.text === m.text && Math.abs(n.t - m.t) < 120e3)) : []; if (tm.length) c.msgs = c.msgs.concat(tm); } if (GONE.size && c.msgs) c.msgs = c.msgs.filter(m => !GONE.has(m.id)); if (RXP.size && c.msgs) c.msgs.forEach(m => { const p = RXP.get(m.id); if (p && Date.now() - p.t < 15000) m.reacts = JSON.parse(JSON.stringify(p.r)); }); }); upd.chats = r.chats; } // xabarlar o'zgarmagan bo'lsa server yubormaydi — eskisi qoladi if ('notifs' in r) upd.notifs = r.notifs.map(n => ({ ...n, to: r.me }));
+  if ('lv' in r) upd.lv = r.lv || null; if ('chats' in r) { const old = new Map((DB.chats || []).map(c => [c.id, c])); GONE.forEach((t, k) => { if (Date.now() - t > 120000) GONE.delete(k); }); r.chats.forEach(c => { if (!('msgs' in c) || c.msgs === undefined) { const o = old.get(c.id); c.msgs = o ? o.msgs : []; } else { const o = old.get(c.id), tm = o ? o.msgs.filter(m => m.tmp && Date.now() - m.t < 60e3 && !c.msgs.some(n => n.uid === m.uid && n.text === m.text && Math.abs(n.t - m.t) < 120e3)) : []; if (tm.length) c.msgs = c.msgs.concat(tm); } if (GONE.size && c.msgs) c.msgs = c.msgs.filter(m => !GONE.has(m.id)); if (RXP.size && c.msgs) c.msgs.forEach(m => { const p = RXP.get(m.id); if (p && Date.now() - p.t < 15000) m.reacts = JSON.parse(JSON.stringify(p.r)); }); }); upd.chats = r.chats; if (old.size) setTimeout(() => inAppNotify(old, r.chats), 0); } // xabarlar o'zgarmagan bo'lsa server yubormaydi — eskisi qoladi if ('notifs' in r) upd.notifs = r.notifs.map(n => ({ ...n, to: r.me }));
   if ('my' in r && r.my && JSON.stringify(r.my) !== JSON.stringify(DB.my || null)) upd.my = r.my;
   if (Object.keys(upd).length === 1 && DB.me === r.me && !force) return;
   Object.assign(DB, upd); applyContacts();
@@ -1505,11 +1505,22 @@ function lzShow() {
     <div class="lz-body${p.img ? ' has-img' : ''}">${p.img ? `<img src="${esc(p.img)}" alt="">` : ''}${p.text ? `<p class="${p.img ? 'cap' : 'big'}">${linkify(p.text, canLink(w))}</p>` : ''}</div>
     <button class="lz-nav l" data-act="lzprev" aria-label="Oldingi"></button><button class="lz-nav r" data-act="lznext" aria-label="Keyingi"></button>
     <div class="lz-foot"><button class="lz-reply" data-act="lzgo" data-href="/p/${p.id}">💬 Javob yozish</button><button class="lz-like${liked ? ' on' : ''}" data-act="lzlike" data-id="${p.id}" aria-label="Yoqtirish">${liked ? '❤️' : '🤍'} ${p.likes.length || ''}</button></div>`;
-  LZ.t = setTimeout(() => lzNext(), dur);
+  LZ.t = setTimeout(() => lzNext(), dur); LZ.end = Date.now() + dur; LZ.held = false;
 }
 function lzNext() { const g = LZ.q[LZ.ui]; if (!g) return lzClose(); if (LZ.pi < g.ps.length - 1) LZ.pi++; else { LZ.ui++; LZ.pi = 0; } lzShow(); }
 function lzPrev() { if (LZ.pi > 0) LZ.pi--; else if (LZ.ui > 0) { LZ.ui--; LZ.pi = LZ.q[LZ.ui].ps.length - 1; } lzShow(); }
 function lzClose() { clearTimeout(LZ.t); const o = $('#lz-view'); if (o) { o.classList.add('out'); setTimeout(() => o.remove(), 200); } document.body.style.overflow = ''; if (route()[0] === 'home') softRender(); }
+/* ✋ Instagramdek: lahzani bosib tursangiz to'xtaydi, qo'yib yuborsangiz davom etadi */
+{ let ht = 0;
+  const em = () => $('#lz-view .lz-bars i:nth-child(' + (LZ.pi + 1) + ') em');
+  const pause = () => { if (LZ.held || !$('#lz-view')) return; LZ.held = true; clearTimeout(LZ.t); LZ.left = Math.max(300, (LZ.end || 0) - Date.now()); const e = em(); if (e) e.style.animationPlayState = 'paused'; $('#lz-view').classList.add('held'); };
+  const resume = () => { if (!LZ.held) return; LZ.held = false; LZ.swallow = Date.now(); const o = $('#lz-view'); if (!o) return; o.classList.remove('held'); const e = em(); if (e) e.style.animationPlayState = 'running'; LZ.end = Date.now() + LZ.left; clearTimeout(LZ.t); LZ.t = setTimeout(() => lzNext(), LZ.left); };
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('#lz-view') || e.target.closest('.lz-head, .lz-foot')) return; clearTimeout(ht); ht = setTimeout(pause, 200); });
+  ['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, () => { clearTimeout(ht); resume(); }));
+  document.addEventListener('click', e => { if (LZ.swallow && Date.now() - LZ.swallow < 400 && e.target.closest('#lz-view')) { e.stopPropagation(); e.preventDefault(); LZ.swallow = 0; } }, true);
+  document.addEventListener('contextmenu', e => { if (e.target.closest('#lz-view')) e.preventDefault(); });
+  document.addEventListener('visibilitychange', () => { if (!$('#lz-view')) return; if (document.hidden) pause(); else resume(); });
+}
 document.addEventListener('keydown', e => { if (!$('#lz-view')) return; if (e.key === 'Escape') lzClose(); else if (e.key === 'ArrowRight') lzNext(); else if (e.key === 'ArrowLeft') lzPrev(); });
 
 /* ---------------- Kun savoli ---------------- */
@@ -1866,6 +1877,32 @@ const isSaved = c => c && c.type === 'dm' && c.members.length === 1;
 const peer = (c, u) => user(c.members.find(x => x !== u.id)) || { name: 'O‘chirilgan', u: 'deleted', color: '#ccc' };
 const savedAv = (s = 50) => `<span class="gav saved-av" style="width:${s}px;height:${s}px;border-radius:${Math.round(s * .3)}px">${NI('saved', true, Math.round(s * .55))}</span>`;
 const chatName = (c, u) => c.type === 'group' ? c.name : isSaved(c) ? 'Saqlangan xabarlar' : peer(c, u).name;
+/* 🔔 Ilova ichida bildirishnoma: boshqa sahifadaman (reels, post yozish…), shaxsiy/guruhdan yangi xabar kelsa tepada chiqadi; bossa chat ochiladi */
+let IAN_T = 0;
+function inAppNotify(old, chats) {
+  const meId = DB.me; if (meId == null || document.hidden) return;
+  const here = location.pathname, hits = [];
+  for (const c of chats) {
+    if (!c || c.muted || isSaved(c) || here === '/c/' + c.id) continue;
+    const o = old.get(c.id); if (!o) continue;
+    const seen = new Set((o.msgs || []).map(m => m.id));
+    const fresh = (c.msgs || []).filter(m => !seen.has(m.id) && !m.tmp && m.uid !== meId && Date.now() - m.t < 90e3);
+    if (fresh.length) hits.push({ c, m: fresh[fresh.length - 1], n: fresh.length });
+  }
+  if (!hits.length) return;
+  const h = hits[hits.length - 1], u = me(), from = user(h.m.uid), grp = h.c.type === 'group';
+  let el = document.getElementById('ian'); if (el) el.remove();
+  el = document.createElement('a'); el.id = 'ian'; el.className = 'ian'; el.href = '/c/' + h.c.id; el.setAttribute('data-link', ''); el.setAttribute('role', 'status');
+  el.setAttribute('aria-label', 'Yangi xabar: ' + chatName(h.c, u) + '. Ochish');
+  el.innerHTML = `${avatar(from, 40)}<span class="ian-t"><b>${esc(grp ? chatName(h.c, u) : from.name)}</b><span>${grp ? esc(from.name.split(' ')[0]) + ': ' : ''}${esc(msgPreview(h.m)).slice(0, 90)}</span></span>${hits.length > 1 || h.n > 1 ? `<span class="ian-n">+${hits.reduce((a, x) => a + x.n, 0) - 1}</span>` : ''}`;
+  document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('on'));
+  try { navigator.vibrate && navigator.vibrate(18); } catch (e) {}
+  let y0 = null; el.addEventListener('touchstart', e => { y0 = e.touches[0].clientY; }, { passive: true });
+  el.addEventListener('touchmove', e => { if (y0 != null && e.touches[0].clientY - y0 < -18) { y0 = null; ianHide(); } }, { passive: true });
+  el.addEventListener('click', () => setTimeout(ianHide, 0));
+  clearTimeout(IAN_T); IAN_T = setTimeout(ianHide, 5000);
+}
+function ianHide() { const el = document.getElementById('ian'); if (!el) return; el.classList.remove('on'); setTimeout(() => el.remove(), 260); }
 // 👥 Guruh avatari: admin rasm qo'ygan bo'lsa rasm, aks holda birinchi harf
 const gAvIn = (c, st) => `<span class="gav${c.photo ? ' gph' : ''}" style="${st}">${c.photo ? `<img src="${esc(c.photo)}" alt="" loading="lazy">` : esc(c.name[0])}</span>`;
 const chatAv = (c, u, s) => c.type === 'group' ? `${gAvIn(c, `background:${c.color};width:${s}px;height:${s}px;border-radius:${Math.round(s * .3)}px`)}` : isSaved(c) ? savedAv(s) : avatar(peer(c, u), s);
@@ -3991,7 +4028,7 @@ if ('serviceWorker' in navigator) addEventListener('load', () => {
     buildReload = true; updPrompt(''); // yangi servis-worker: “Yangilash” oynasi
   });
   navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(reg => {
-    const check = () => reg.update().catch(() => {});
+    const check = () => { if (reg && reg.update) reg.update().catch(() => {}); };
     setInterval(check, 600e3); // 10 daqiqada bir (so'rovlarni tejash)
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
   }).catch(() => {});
@@ -4059,7 +4096,7 @@ async function rlCheckNew(manual) {
     if (r.gone && rlForget(r.gone)) { rlBuild(true); rlPosSave(); }
     const have = new Set(RL.list.map(x => x.id)), fresh = r.list.filter(x => !have.has(x.id) && !RL_SEEN.has(x.id));
     fresh.forEach(x => { if (RL_LIKED.has(x.id)) x.liked = true; });
-    if (!RL.list.length) { RL.list = r.list; RL.off = r.list.length; rlBuild(true); return; }
+    if (!RL.list.length) { RL.off = r.list.length; RL.list = RL.replay ? r.list : r.list.filter(x => !RL_SEEN.has(x.id)); if (!RL.list.length) { rlMore(); return; } rlBuild(true); return; }
     if (!fresh.length) { if (manual) toast('Hozircha yangi reel yo‘q ✓'); return; }
     RL.list.splice(RL.idx + 1, 0, ...fresh);
     const feed = $('#rl-feed'), cur = feed && feed.children[RL.idx];
@@ -4090,7 +4127,7 @@ after.reels = () => {
   // 📍 sahifa yangilangan bo'lsa — telefondagi lenta va oxirgi ko'rilgan reeldan davom etamiz, yangilari fonda tekshiriladi
   if (!RL.list.length && !RL.start && !RL.byUser) {
     try { const saved = JSON.parse(localStorage.getItem('lz_rl_feed')) || [], pos = JSON.parse(localStorage.getItem('lz_rl_pos')) || {};
-      if (saved.length) { saved.forEach(x => { if (RL_LIKED.has(x.id)) x.liked = true; }); RL.list = saved; RL.off = pos.off || saved.length; RL.end = false; RL.idx = Math.max(0, saved.findIndex(x => x.id === pos.id)); RL.built = ''; RL.restored = true; } } catch (e) {}
+      const saved0 = saved.filter(x => x.id === pos.id || !RL_SEEN.has(x.id)); saved.length = 0; saved.push(...saved0); if (saved.length) { saved.forEach(x => { if (RL_LIKED.has(x.id)) x.liked = true; }); RL.list = saved; RL.off = pos.off || saved.length; RL.end = false; RL.idx = Math.max(0, saved.findIndex(x => x.id === pos.id)); RL.built = ''; RL.restored = true; } } catch (e) {}
   }
   if (RL.list.length) { rlBuild(true); if (!RL.start && Date.now() - (RL.at || 0) > 60e3) { RL.at = Date.now(); rlCheckNew(false); } } else rlMore();
 };
@@ -4116,12 +4153,18 @@ async function rlMore() {
     let list = [];
     if (RL.start && !RL.list.length) { const r = await api('act', { method: 'POST', body: { t: 'rget', id: RL.start } }); if (r.ok && r.reel) list.push(r.reel); else if (r.status && r.status !== 0) toast(r.message || 'Reel topilmadi', true); }
     const uid = RL.byUser ? (DB.users.find(x => x.u === RL.byUser) || {}).id : null;
-    const r = await api('act', { method: 'POST', body: { t: 'rfeed', off: RL.off, user: uid || undefined } });
-    if (r.ok) {
+    // 👁 Asosiy lentada bir marta ko'rilgan reel qayta chiqmaydi (qayta ko'rish tugmasi bosilmaguncha); bo'sh sahifalar o'tkazib yuboriladi
+    const skipSeen = !uid && !RL.replay;
+    let r, pages = 0;
+    do {
+      r = await api('act', { method: 'POST', body: { t: 'rfeed', off: RL.off, user: uid || undefined } });
+      if (!r.ok) break;
       RL.offline = false; if (r.gone && rlForget(r.gone)) RL.built = null; /* o'chirilgan bo'lsa lenta qayta chiziladi */
       const seen = new Set(RL.list.map(x => x.id).concat(list.map(x => x.id)));
-      list = list.concat(r.list.filter(x => !seen.has(x.id))); RL.off += r.list.length; if (r.list.length < (uid ? 12 : 6)) RL.end = true;
-    } else if (r.status === 0 && !RL.list.length) { // 📴 internet yo'q: telefonda saqlanganlar
+      list = list.concat(r.list.filter(x => !seen.has(x.id) && !(skipSeen && RL_SEEN.has(x.id) && x.id !== RL.start)));
+      RL.off += r.list.length; if (r.list.length < (uid ? 12 : 6) || RL.off >= 600) RL.end = true;
+    } while (skipSeen && !RL.end && list.length < 3 && ++pages < 8);
+    if (r.ok) {} else if (r.status === 0 && !RL.list.length) { // 📴 internet yo'q: telefonda saqlanganlar
       RL.offline = true; RL.end = true; let saved = []; try { saved = JSON.parse(localStorage.getItem('lz_rl_feed')) || []; } catch (e) {}
       for (const x of saved) if (await rlCached(x.url)) list.push(x);
       if (list.length) toast('📴 Internet yo‘q — telefonda saqlangan reellar');
@@ -4162,15 +4205,21 @@ function rlSlide(x, i) {
 function rlBuild(force) {
   const feed = $('#rl-feed'); if (!feed) return;
   if (!RL.list.length) {
+    if (RL.end && !RL.offline && !RL.byUser && RL_SEEN.size && !RL.replay) { feed.innerHTML = rlDoneHtml(true); RL.built = ''; return; }
     feed.innerHTML = `<div class="rl-empty"><div style="font-size:54px">🎬</div><b>${RL.offline ? 'Internet yo‘q va saqlangan reel ham yo‘q' : RL.byUser ? 'Hali reel joylanmagan' : 'Hali reel yo‘q'}</b>
       <span>${RL.offline ? 'Internetga ulanganingizda reellar telefonga ham saqlanadi' : 'Birinchi bo‘lib joylang — 1 daqiqagacha video'}</span>${RL.offline ? '' : '<button class="btn acc" data-ract="up" style="border-radius:999px;margin-top:8px">+ Reel joylash</button>'}</div>`;
     RL.built = ''; return;
   }
   const have = feed.querySelectorAll('.rl-s').length;
   if (force || !have || RL.built !== RL.key) { feed.innerHTML = RL.list.map(rlSlide).join(''); RL.built = RL.key; rlObserve(); if (RL.idx) { const el = feed.children[RL.idx]; if (el) feed.scrollTop = el.offsetTop; } }
-  else if (RL.list.length > have) { feed.insertAdjacentHTML('beforeend', RL.list.slice(have).map((x, j) => rlSlide(x, have + j)).join('')); rlObserve(); }
+  else if (RL.list.length > have) { feed.querySelector('.rl-done')?.remove(); feed.insertAdjacentHTML('beforeend', RL.list.slice(have).map((x, j) => rlSlide(x, have + j)).join('')); rlObserve(); }
+  const dn = feed.querySelector('.rl-done'), wantDone = RL.end && !RL.byUser && !RL.offline;
+  if (wantDone && !dn) feed.insertAdjacentHTML('beforeend', rlDoneHtml(false)); else if (!wantDone && dn) dn.remove();
   rlActivate(RL.idx, true);
 }
+// 🏁 Lenta tugadi: hammasi ko'rilgan — qayta ko'rish tugmasi
+const rlDoneHtml = empty => `<div class="rl-empty rl-done"><div style="font-size:54px">✅</div><b>Hamma reellarni ko‘rdingiz!</b><span>Yangilari chiqishi bilan shu yerda paydo bo‘ladi</span>
+  <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap;justify-content:center"><button class="btn acc" data-ract="replay" style="border-radius:999px">🔁 Qayta ko‘rish</button>${empty ? '' : '<button class="btn" data-ract="top" style="border-radius:999px;background:rgba(255,255,255,.16);color:#fff">⬆ Boshiga</button>'}<button class="btn" data-ract="up" style="border-radius:999px;background:rgba(255,255,255,.16);color:#fff">+ Reel joylash</button></div></div>`;
 function rlObserve() {
   const feed = $('#rl-feed'); if (!feed) return;
   if (RL.io) RL.io.disconnect();
@@ -4251,6 +4300,12 @@ document.addEventListener('click', async e => {
     case 'refresh': { // 🔄 yangi reellar: joyingiz saqlanadi, yangilari keyingi bo'lib qo'shiladi
       if (RL.loading || RL.checking) break; el.classList.add('spin'); await rlCheckNew(true); el.classList.remove('spin'); break;
     }
+    case 'replay': { // 🔁 ko'rilganlar ham qaytadan (shu safar uchun)
+      if (RL.loading) break; document.querySelectorAll('.rl-s video').forEach(v => { try { v.pause(); } catch (er) {} });
+      RL.replay = true; RL.list = []; RL.off = 0; RL.end = false; RL.idx = 0; RL.built = ''; RL.start = null; const f = $('#rl-feed'); if (f) { f.scrollTop = 0; f.innerHTML = '<div class="rl-empty"><span class="rl-spin"></span></div>'; }
+      await rlMore(); break;
+    }
+    case 'top': { const f = $('#rl-feed'); if (f) f.scrollTo({ top: 0, behavior: 'smooth' }); break; }
     case 'refresh_old': {
       if (RL.loading) break; el.classList.add('spin'); document.querySelectorAll('.rl-s video').forEach(v => { try { v.pause(); } catch (er) {} });
       RL.list = []; RL.off = 0; RL.end = false; RL.idx = 0; RL.built = ''; RL.start = null; const f = $('#rl-feed'); if (f) { f.scrollTop = 0; f.innerHTML = '<div class="rl-empty"><span class="rl-spin"></span></div>'; }
