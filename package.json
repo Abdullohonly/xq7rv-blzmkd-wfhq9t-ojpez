@@ -1,0 +1,15 @@
+{
+  "name": "lahzamworker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "postgres": "^3.4.7"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
