@@ -219,6 +219,28 @@ export default async function handler(req, res) {
         await db`insert into notifications (user_id, body, link) values (${to}, 'Moderator ogohlantirishi: iltimos, Lahzam qoidalariga amal qiling.', '/')`;
         return send(res, 200, { ok: true });
       }
+      case 'duo': { // 👯 Juftlik seriyasi: taklif / qabul / rad / bekor
+        const who = idOf(b.user); if (who == null || who === uid) return bad(res, 'user');
+        const a = Math.min(uid, who), bb = Math.max(uid, who), op = String(b.op || '');
+        const [tu] = await db`select id, is_system from users where id = ${who}`; if (!tu || tu.is_system) return bad(res, 'user');
+        const [ex] = await db`select status, inviter from duo_streaks where a = ${a} and b = ${bb}`;
+        if (op === 'inv') {
+          if (ex) return bad(res, ex.status === 'active' ? 'Siz allaqachon juftliksiz' : 'Taklif allaqachon yuborilgan');
+          if (await blockedPair(db, uid, who)) return bad(res, 'Bu foydalanuvchi bilan bo‘lmaydi', 403);
+          const [cnt] = await db`select count(*)::int as n from duo_streaks where a = ${uid} or b = ${uid}`; if (cnt.n >= 10) return bad(res, 'Ko‘pi bilan 10 ta juftlik');
+          if (!(await rateLimit('duo:' + uid, 15, 86400))) return send(res, 429, { error: 'rate', message: 'Bugun yetarlicha taklif yubordingiz' });
+          await db`insert into duo_streaks (a, b, inviter, status) values (${a}, ${bb}, ${uid}, 'pending')`;
+          await notify(db, who, `👯 @${me.username} sizni juftlik seriyasiga taklif qildi! Har kuni ikkalangiz Kun savoliga javob bersangiz, umumiy 🔥 o‘sadi.`, '/?duo=1', uid);
+        } else if (op === 'acc') {
+          if (!ex || ex.status !== 'pending' || Number(ex.inviter) === uid) return bad(res, 'Taklif topilmadi');
+          await db`update duo_streaks set status = 'active', streak = 0, day = null where a = ${a} and b = ${bb}`;
+          await notify(db, who, `👯 @${me.username} juftlik seriyasini qabul qildi! Bugundan boshlang 🔥`, '/?duo=1', uid);
+        } else if (op === 'del') {
+          if (!ex) return bad(res, 'Topilmadi');
+          await db`delete from duo_streaks where a = ${a} and b = ${bb}`;
+        } else return bad(res, 'op');
+        res._ubump = [uid, who]; return send(res, 200, { ok: true });
+      }
       case 'rmfol': { // 👥 Kuzatuvchini olib tashlash (Instagram kabi): u menga xabarsiz kuzatuvchilikdan chiqadi
         const who = idOf(b.user); if (who == null || who === uid) return bad(res, 'user');
         await db`delete from follows where follower_id = ${who} and followee_id = ${uid}`;
@@ -727,11 +749,18 @@ export default async function handler(req, res) {
         await db`insert into daily_answers (user_id, body) values (${uid}, ${body})
                  on conflict (day, user_id) do update set body = excluded.body, created_at = now()`;
         // 🔥 seriya: kecha ham javob bergan bo'lsa +1, bugun allaqachon bo'lsa o'zgarmaydi, aks holda 1 dan
-        const [o] = await db`select streak_day = (now() at time zone 'Asia/Tashkent')::date as today, coalesce(streak_day = (now() at time zone 'Asia/Tashkent')::date - 1, false) as kept, streak as best0 from users where id = ${uid}`;
+        const [o] = await db`select streak_day = (now() at time zone 'Asia/Tashkent')::date as today, coalesce(streak_day >= (now() at time zone 'Asia/Tashkent')::date - 3, false) as kept, streak as best0 from users where id = ${uid}`;
         const [sk] = await db`update users set streak = case when streak_day = (now() at time zone 'Asia/Tashkent')::date then streak
-            when streak_day = (now() at time zone 'Asia/Tashkent')::date - 1 then streak + 1 else 1 end,
+            when streak_day >= (now() at time zone 'Asia/Tashkent')::date - 3 then streak + 1 else 1 end, /* 🔥 2 kungacha o'tkazib yuborsa ham seriya saqlanadi; 3 kun kirmasa — 0 */
           streak_day = (now() at time zone 'Asia/Tashkent')::date where id = ${uid} returning streak`;
-        return send(res, 200, { ok: true, streak: sk ? sk.streak : 1, up: !(o && o.today), lost: !!(o && !o.today && !o.kept && o.best0 > 1) ? o.best0 : 0 });
+        // 👯 Juftlik seriyalari: sherigim ham bugun javob bergan bo'lsa — umumiy olov +1 (3 kunlik qoida bilan)
+        const duos = await db`update duo_streaks d set streak = case when d.day >= (now() at time zone 'Asia/Tashkent')::date - 3 then d.streak + 1 else 1 end, day = (now() at time zone 'Asia/Tashkent')::date
+          where d.status = 'active' and (d.a = ${uid} or d.b = ${uid}) and d.day is distinct from (now() at time zone 'Asia/Tashkent')::date
+          and exists (select 1 from daily_answers x where x.day = (now() at time zone 'Asia/Tashkent')::date and x.user_id = case when d.a = ${uid} then d.b else d.a end)
+          returning case when d.a = ${uid} then d.b else d.a end as other, d.streak`.catch(() => []);
+        if (duos.length) res._ubump = [uid, ...duos.map(x => Number(x.other))];
+        else res._ubump = [uid];
+        return send(res, 200, { ok: true, streak: sk ? sk.streak : 1, up: !(o && o.today), lost: !!(o && !o.today && !o.kept && o.best0 > 1) ? o.best0 : 0, duos: duos.map(x => ({ u: Number(x.other), sk: x.streak })) });
       }
       case 'maint': { // 🛠 Texnik rejim: faqat admin yoqadi/o'chiradi
         if (!admin) return send(res, 403, { error: 'forbidden' });

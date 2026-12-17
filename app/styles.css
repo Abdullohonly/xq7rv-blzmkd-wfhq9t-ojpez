@@ -1530,3 +1530,29 @@ body.rl-on .dock{z-index:20}
 .plans3 .plan{padding:12px 6px}.plans3 .plan b{font-size:16px}
 .plan-off{font-size:12px;font-weight:800;color:#15895a}
 .plus-left{border:1.5px solid #f59e0b;background:rgba(245,158,11,.1)}
+/* Kirish: Google tugmasi tepada va kattaroq */
+.gwrap.big{height:60px}.gwrap.big .gfake{height:60px;font-size:17px;gap:12px;box-shadow:0 8px 22px rgba(18,18,18,.18)}
+/* 🎄 Yangi yil taymeri */
+.ny-bar{display:flex;align-items:center;gap:10px;margin:8px 0 0;padding:6px 14px 6px 8px;border-radius:18px;background:linear-gradient(100deg,#0F3D2A,#14532D 55%,#7A1F1F);color:#fff;box-shadow:0 4px 14px rgba(15,61,42,.28);position:relative;overflow:hidden}
+.ny-bar .ny-txt{display:flex;flex-direction:column;line-height:1.15;min-width:0}
+.ny-bar small{font-size:11.5px;font-weight:700;opacity:.85;letter-spacing:.02em}
+.ny-bar .ny-t{font-family:var(--head);font-size:17px;letter-spacing:.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ny-bar .ny-d{color:#FFD23F}
+.ny-bar .ny-snow{margin-left:auto;font-size:20px;opacity:.75}
+.ny-bar.ny-done{justify-content:center;font-size:16px}
+.ny-tree{flex:none;filter:drop-shadow(0 0 6px rgba(255,210,63,.35))}
+.ny-star{transform-origin:17px 7px;animation:nyStar 2.4s ease-in-out infinite}
+.ny-b{animation:nyBlink 1.8s ease-in-out infinite}.ny-b.b2{animation-delay:.6s}.ny-b.b3{animation-delay:1.2s}
+@keyframes nyStar{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}
+@keyframes nyBlink{0%,100%{opacity:1}50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.ny-star,.ny-b{animation:none}}
+/* 🔒 Kun savoli: javob berguncha yopiq */
+.q-ans.q-lock{cursor:default}.q-blur{filter:blur(4px);letter-spacing:2px;opacity:.6;user-select:none}
+.q-lockmsg{margin:6px 0 0;font-size:13px;font-weight:700;color:var(--acc)}
+/* 🌙 1.67 — "Tun" (H3) dizayni: tungi rejim asosiy */
+[data-theme=dark]{--bg:#0E0E12;--card:#16161B;--soft:#22222A;--line:#24242C}
+html:not([data-glass])[data-theme=dark] .card{box-shadow:inset 0 0 0 1px var(--line)}
+[data-theme=dark] .pill.on{background:#3A1520;color:#FF6B8A}
+[data-theme=dark] .q-card{background:linear-gradient(160deg,#2A1408,#16161B 62%);box-shadow:inset 0 0 0 1px #33241A}
+[data-theme=dark] .home-new{background:#16161B;box-shadow:inset 0 0 0 1px var(--line);border-radius:999px}
+[data-theme=dark] .home-new b{background:linear-gradient(135deg,#E84A12,#FF7A2D)}

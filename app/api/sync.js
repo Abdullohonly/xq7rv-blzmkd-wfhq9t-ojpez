@@ -28,16 +28,34 @@ async function once(db, job, day) {
 }
 async function dailyJobs(db, day, lvState) {
   const hour = new Date(Date.now() + 5 * 36e5).getUTCHours();
-  // 🔥 20:00 dan keyin: bugun Kun savoliga javob bermagan, seriyasi bor odamlarga eslatma
+  // 🧹 Har kuni: 3 kun javob bermaganlarning seriyasi 0 ga tushadi (o'chiriladi).
+  // 🧊 Lahzam+ a'zolari: oyiga 2 ta muzlatgich — seriya o'chish o'rniga 1 kunga uzaytiriladi (avtomatik)
+  // 📲 1.67.0 chiqdi: hamma telefonga bir marta "Lahzam yangilandi" push
+  if (await once(db, 'rel1670', '2026-12-17')) {
+    const all = await db`select id from users where not is_system and not is_blocked`;
+    await pushTo(db, all.map(r => Number(r.id)), { title: '🎉 Lahzam yangilandi!', body: 'Yangi tungi dizayn, Yangi yil taymeri va sizga sovg‘a: ✦ Lahzam+ ga +1 oy! Kirib ko‘ring 🎁', url: '/plus', tag: 'rel1670', always: true }).catch(() => {});
+  }
+  if (await once(db, 'skclean', day)) {
+    const mon = new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 7);
+    const frz = await db`update users set streak_day = (now() at time zone 'Asia/Tashkent')::date - 3,
+        frz_used = case when frz_month = ${mon} then coalesce(frz_used, 0) + 1 else 1 end, frz_month = ${mon}
+      where streak > 0 and streak_day < (now() at time zone 'Asia/Tashkent')::date - 3 and streak_day >= (now() at time zone 'Asia/Tashkent')::date - 5
+        and not is_system and not is_blocked and star_until > now() and (frz_month is distinct from ${mon} or coalesce(frz_used, 0) < 2)
+      returning id, streak, frz_used`.catch(() => []);
+    for (const r of frz) await db`insert into notifications (user_id, body, link) values (${r.id}, ${`🧊 Seriyangiz (${r.streak} kun) muzlatildi! Lahzam+ muzlatgichi ishlatildi (${r.frz_used}/2). Bugun javob bering!`}, '/')`.catch(() => {});
+    await db`update users set streak = 0 where streak > 0 and (streak_day is null or streak_day < (now() at time zone 'Asia/Tashkent')::date - 3)`;
+    await db`update duo_streaks set streak = 0 where status = 'active' and streak > 0 and (day is null or day < (now() at time zone 'Asia/Tashkent')::date - 3)`.catch(() => {});
+  }
+  // 🔥 20:00 dan keyin: seriyasi bugun tugaydiganlarga eslatma (oxirgi javobdan beri 2 kun o'tkazib yuborilgan — bugun oxirgi imkoniyat)
   if (hour >= 20 && await once(db, 'streak', day)) {
     const rows = await db`select id, streak from users where not is_system and not is_blocked and streak >= 1
-      and streak_day = (now() at time zone 'Asia/Tashkent')::date - 1`;
+      and streak_day = (now() at time zone 'Asia/Tashkent')::date - 3`;
     for (const r of rows) await pushTo(db, [Number(r.id)], { title: '🔥 Seriyangiz yonib ketmoqda!', body: `${r.streak} kunlik seriyangiz bugun tugaydi. Kun savoliga javob bering va olovni saqlang!`, url: '/', tag: 'sk' + day }).catch(() => {});
   }
   // 📬 Dushanba 09:00 dan keyin: o'tgan haftaning shaxsiy xulosasi (faqat bildirishnomaga obuna bo'lganlarga)
   const dow = new Date(Date.now() + 5 * 36e5).getUTCDay();
   if (dow === 1 && hour >= 9 && await once(db, 'weekly', day)) {
-    const rows = await db`select u.id, u.streak, (u.streak_day >= (now() at time zone 'Asia/Tashkent')::date - 1) as sk_on,
+    const rows = await db`select u.id, u.streak, (u.streak_day >= (now() at time zone 'Asia/Tashkent')::date - 3) as sk_on,
         (select count(*)::int from posts p where p.user_id = u.id and p.created_at > now() - interval '7 days' and not p.is_hidden) as posts,
         (select count(*)::int from post_likes l join posts p on p.id = l.post_id where p.user_id = u.id and l.user_id <> u.id and p.created_at > now() - interval '7 days') as likes,
         (select count(*)::int from follows f where f.followee_id = u.id and f.created_at > now() - interval '7 days') as fols
@@ -151,7 +169,7 @@ export default async function handler(req, res) {
     if ((req.query && req.query.fp === fp) || (cl && !KEYS.some(need))) { await seenQ.catch(() => {}); res.setHeader('Cache-Control', 'private, no-store'); const on = await onQ.catch(() => null); return send(res, 200, { same: 1, fs, g: gkey(admin, uvMe), on: on || undefined }); }
     const [users, follows, posts0, likes, replies, myReports, chats, members, notifs, stars, daily, dq, pvotes, myRel] = await Promise.all([
       need('u') ? memo('u' + F.u, 60000, () => db`select id, username, name, bio, color, badge, gift_new, invites, is_system, is_blocked, created_at, dm_from, rr_off, warns, lower(email) = any(${OWNER_EMAILS}) as is_owner, coalesce(star_until > now(), false) or lower(email) = any(${OWNER_EMAILS}) as is_star, star_color, cover, pinned_post, hide_online, hide_read, bday,
-           case when streak_day >= (now() at time zone 'Asia/Tashkent')::date - 1 then streak else 0 end as sk,
+           case when streak_day >= (now() at time zone 'Asia/Tashkent')::date - 3 then streak else 0 end as sk,
            case when photo is null then null else substr(md5(photo), 1, 10) end as ph, case when photo like 'https://%' then photo end as purl,
            coalesce(last_seen > now() - interval '150 seconds', false) as online, (extract(epoch from date_trunc('minute', last_seen)) * 1000)::bigint as ls
          from users order by id limit 2000`) : [],
@@ -186,7 +204,9 @@ export default async function handler(req, res) {
       // 🚫 bloklar va 📇 kontaktlar — faqat meniki (bitta kichik so'rov)
       db`select 'b' as k, blocked_id as id, null as n from user_blocks where blocker_id = ${uid}
          union all select 'B', blocker_id, null from user_blocks where blocked_id = ${uid}
-         union all select 'c', user_id, name from contacts where owner_id = ${uid}`.catch(() => [])
+         union all select 'c', user_id, name from contacts where owner_id = ${uid}
+         union all select 'd', case when a = ${uid} then b else a end, status || ':' || (case when status = 'active' and day >= (now() at time zone 'Asia/Tashkent')::date - 3 then streak else 0 end) || ':' || coalesce(day::text, '') || ':' || inviter from duo_streaks where a = ${uid} or b = ${uid}
+         union all select 'f', id, coalesce(frz_month, '') || ':' || coalesce(frz_used, 0) from users where id = ${uid}`.catch(() => [])
     ]);
     // 👤 menga tegishli qism: rejalashtirilgan postlarim va qaysilarini ko'rganim (kichik so'rovlar)
     let posts = posts0, seenSet = new Set();
@@ -315,7 +335,9 @@ export default async function handler(req, res) {
       daily: !need('d') ? undefined : daily.map(d => ({ id: 'q' + d.id, uid: Number(d.user_id), text: d.body, t: ms(d.created_at), likes: d.likes, liked: d.liked || undefined })),
       notifs: !need('n') ? undefined : notifs.map(n => ({ id: 'n' + n.id, text: n.body, link: n.link, read: n.is_read, t: ms(n.created_at) })),
       stars: !need('s') ? undefined : Object.fromEntries(stars.map(s => [Number(s.receiver), { all: s.total, week: s.week }])),
-      my: { blocks: myRel.filter(r => r.k === 'b').map(r => Number(r.id)), blockedBy: myRel.filter(r => r.k === 'B').map(r => Number(r.id)), contacts: Object.fromEntries(myRel.filter(r => r.k === 'c').map(r => [Number(r.id), r.n])) },
+      my: { blocks: myRel.filter(r => r.k === 'b').map(r => Number(r.id)), blockedBy: myRel.filter(r => r.k === 'B').map(r => Number(r.id)), contacts: Object.fromEntries(myRel.filter(r => r.k === 'c').map(r => [Number(r.id), r.n])),
+        duos: myRel.filter(r => r.k === 'd').map(r => { const [st, sk, day, inv] = String(r.n).split(':'); return { u: Number(r.id), st, sk: Number(sk) || 0, today: day === new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 10), mine: Number(inv) === uid }; }),
+        frz: (() => { const f = myRel.find(r => r.k === 'f'); if (!f) return 2; const [m, used] = String(f.n).split(':'); return m === new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 7) ? Math.max(0, 2 - (Number(used) || 0)) : 2; })() },
       fp
     };
     // O'zgarmagan bo'lsa 304: telefon hech narsa yuklamaydi (trafik va tezlik)

@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.66.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.67.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -74,7 +74,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 
 /* ---------------- data ---------------- */
 let DB;
-const fresh = (keep = {}) => ({ v: 2, users: [], follows: [], posts: [], chats: [], notifs: [], stars: {}, me: null, sess: null, limits: {}, spam: [], theme: keep.theme || 'light', fs: keep.fs || 'md', updSeen: keep.updSeen || 0 });
+const fresh = (keep = {}) => ({ v: 2, users: [], follows: [], posts: [], chats: [], notifs: [], stars: {}, me: null, sess: null, limits: {}, spam: [], theme: keep.theme || 'dark', fs: keep.fs || 'md', updSeen: keep.updSeen || 0 });
 function load() {
   try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.v === 2) return d; } catch (e) {}
   let old = {}; try { old = JSON.parse(localStorage.getItem('lahzam_db_v1')) || {}; localStorage.removeItem('lahzam_db_v1'); } catch (e) {}
@@ -82,6 +82,8 @@ function load() {
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) {} }
 DB = load();
+// 🌙 1.67: hammaga bir marta tungi rejim yoqiladi (keyin o‘zi tanlaydi)
+try { if (!localStorage.getItem('lz_dark1')) { localStorage.setItem('lz_dark1', '1'); DB.theme = 'dark'; save(); } } catch (e) {}
 const IDLE_MS = 30e3; // 💤 harakatsizlik chegarasi
 let LV_OPEN = 0; // /l/<id> havolasidan ochiladigan lahza
 /* 📇 Kontaktlar va 🚫 bloklar (faqat meniki, sync'dan keladi) */
@@ -957,8 +959,19 @@ function header(extra = '', deskTitle = '') {
       <button class="ibtn" data-act="themes" aria-label="${DB.theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}" title="${DB.theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}">${THEME_ICO()}</button>
       <button class="ibtn" data-act="topmenu" aria-label="Ko‘proq: tungi rejim, yozuv, reyting, o‘yinlar"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg></button>
       ${u ? `<a href="/@${esc(u.u)}" data-link class="top-av" aria-label="Profilim">${avatar(u, 38)}</a>` : `<a href="/kirish" data-link class="btn" style="height:40px;background:#fff;color:#111;border-radius:999px">Kirish</a>`}
-    </div></div>${extra}</header>`;
+    </div></div>${nyBar()}${extra}</header>`;
 }
+/* 🎄 Yangi yil taymeri: tepa barda, 2027-yil 1-yanvar 00:00 (Toshkent) gacha; keyin 3 kun tabrik; serverga hech qanday so'rov yo'q */
+const NY_AT = Date.UTC(2026, 11, 31, 19, 0, 0); // 2027-01-01 00:00 Toshkent (UTC+5)
+const NY_TREE = `<svg class="ny-tree" width="34" height="40" viewBox="0 0 34 40" aria-hidden="true"><path class="ny-star" d="M17 1l1.9 3.9 4.3.6-3.1 3 .7 4.2L17 10.7l-3.8 2 .7-4.2-3.1-3 4.3-.6z" fill="#FFD23F"/><path d="M17 9l7 9h-3l6 8h-4l7 9H4l7-9H7l6-8h-3z" fill="#1E8E4E"/><path d="M17 9l7 9h-3l6 8h-4l7 9H17z" fill="#167A41"/><rect x="14.5" y="35" width="5" height="4" rx="1" fill="#8B5A2B"/><path d="M11 21c3 1.6 9 1.6 12-.3M8 29.5c5 2 13 2 18-.3" stroke="#FFD23F" stroke-width="1.2" fill="none" stroke-linecap="round" opacity=".9"/><circle class="ny-b b1" cx="13" cy="17" r="1.6" fill="#FF4D4D"/><circle class="ny-b b2" cx="21" cy="19" r="1.6" fill="#4DB8FF"/><circle class="ny-b b3" cx="10" cy="26" r="1.7" fill="#FFD23F"/><circle class="ny-b b1" cx="18" cy="25" r="1.7" fill="#FF8AE2"/><circle class="ny-b b2" cx="24" cy="28" r="1.7" fill="#FF4D4D"/><circle class="ny-b b3" cx="15" cy="32" r="1.7" fill="#4DB8FF"/><circle class="ny-b b1" cx="23" cy="33" r="1.6" fill="#FFD23F"/></svg>`;
+function nyLeft() { const d = Math.max(0, NY_AT - Date.now()), s = Math.floor(d / 1000), p = n => String(n).padStart(2, '0');
+  return { d: Math.floor(s / 86400), t: `${p(Math.floor(s % 86400 / 3600))}:${p(Math.floor(s % 3600 / 60))}:${p(s % 60)}` }; }
+function nyBar() { const now0 = Date.now(); if (now0 > NY_AT + 3 * 864e5) return '';
+  if (now0 >= NY_AT) return `<div class="ny-bar ny-done">${NY_TREE}<b>🎉 Yangi yil muborak! 2027</b></div>`;
+  const L = nyLeft();
+  return `<div class="ny-bar" role="timer" aria-label="Yangi yilgacha qolgan vaqt">${NY_TREE}<span class="ny-txt"><small>Yangi 2027-yilgacha</small><b class="ny-t">${L.d ? `<span class="ny-d">${L.d} kun</span> ` : ''}<span class="ny-c">${L.t}</span></b></span><span class="ny-snow" aria-hidden="true">❄</span></div>`; }
+setInterval(() => { if (document.hidden) return; const els = document.querySelectorAll('.ny-bar .ny-c'); if (!els.length) return;
+  if (Date.now() >= NY_AT) { if (!busy()) render(); return; } const L = nyLeft(); els.forEach(e => { e.textContent = L.t; }); document.querySelectorAll('.ny-bar .ny-d').forEach(e => { e.textContent = L.d + ' kun'; }); }, 1000);
 // Mini o'yinlar: Flappy, Tetris, 2048
 const GAMES = [
   { k: 'flappy', name: 'Flappy', ico: s => Flappy.birdSVG(s), desc: 'Qushchani quvurlar orasidan uchiring', tag: '@flappy', act: 'sendflappy', open: o => Flappy.open(o) },
@@ -1505,7 +1518,9 @@ const qDay = () => Math.floor((Date.now() + 5 * 3600e3) / 864e5);
 const qText = () => (DB && DB.dq) || QS[qDay() % QS.length];
 function qCard() {
   const A = DB.daily || [], u = me(), mineA = A.find(a => a.uid === u.id);
-  const top = A.slice(0, 2).map(a => { const w = user(a.uid); return `<a class="q-ans" href="/@${esc(w.u)}" data-link><b>${esc(w.name.split(' ')[0])}</b> ${esc(a.text)}${a.likes ? `<span class="q-lk">❤️ ${a.likes}</span>` : ''}</a>`; }).join('');
+  // 🔒 O'zingiz javob bermaguningizcha boshqalarning javoblari yopiq turadi (ismlar ko'rinadi, matn — yo'q)
+  const locked = !mineA && A.length > 0, dots = t => '•'.repeat(Math.min(28, Math.max(6, String(t).length)));
+  const top = A.slice(0, 2).map(a => { const w = user(a.uid); return locked ? `<div class="q-ans q-lock"><b>${esc(w.name.split(' ')[0])}</b> <span class="q-blur" aria-hidden="true">${dots(a.text)}</span></div>` : `<a class="q-ans" href="/@${esc(w.u)}" data-link><b>${esc(w.name.split(' ')[0])}</b> ${esc(a.text)}${a.likes ? `<span class="q-lk">❤️ ${a.likes}</span>` : ''}</a>`; }).join('') + (locked ? `<p class="q-lockmsg">🔒 Avval o‘zingiz javob bering — keyin ${A.length} kishining javobini ko‘rasiz</p>` : '');
   return `<section class="card q-card" aria-label="Kun savoli">
     <div class="q-top"><span class="q-tag">✦ KUN SAVOLI</span><span class="q-n">${A.length ? A.length + ' ta javob' : 'Birinchi bo‘lib javob bering'}${isAdminSession() ? ` <button class="q-edit" data-act="qedit" aria-label="Savolni o‘zgartirish">✏️</button>` : ''}</span></div>
     <h3 class="q-q">${esc(qText())}</h3>
@@ -1520,7 +1535,7 @@ const SK_GOALS = [3, 7, 14, 30, 50, 100, 365];
 function streakPop(n, lost) {
   const goal = SK_GOALS.find(g => g > n), rows = realUsers().filter(x => !x.blocked && x.sk > 0 && x.id !== me().id);
   const rank = n > 0 ? rows.filter(x => x.sk > n).length + 1 : 0;
-  const msg = n === 1 ? (lost ? `${lost} kunlik seriya uzilgan edi, lekin bugundan yangisi boshlandi 💪` : 'Birinchi olov yondi! Ertaga ham javob bersangiz, seriya o‘sadi.')
+  const msg = n === 1 ? (lost ? `${lost} kunlik seriya uzilgan edi, lekin bugundan yangisi boshlandi 💪` : 'Birinchi olov yondi! Har kuni javob bering — 3 kun javob bermasangiz, seriya o‘chadi.')
     : SK_GOALS.includes(n) ? `Zo‘r! ${n} kunlik marraga yetdingiz 🏅` : 'Ajoyib, olovni o‘chirmang!';
   $('#modal-root').innerHTML = `<div class="scrim sk-scrim" data-act="close-sheet"><div class="sk-pop" role="dialog" aria-modal="true" aria-label="Seriya">
     <div class="sk-fire" aria-hidden="true">🔥</div><div class="sk-plus">+1 seriya</div>
@@ -1536,12 +1551,16 @@ function streakPop(n, lost) {
 function qTopSheet() {
   const u = me(), rows = realUsers().filter(x => !x.blocked && x.sk > 0).sort((a, b) => b.sk - a.sk || a.id - b.id);
   const top = rows.slice(0, 10), mine = rows.findIndex(x => x.id === u.id), medal = i => ['🥇', '🥈', '🥉'][i] || `<b class="rank">${i + 1}</b>`;
-  return `<h2>🔥 Faol obunachilar</h2><p class="muted" style="margin:-4px 0 12px">Kun savoliga eng ko‘p kun ketma-ket javob berayotganlar. Bir kun o‘tkazib yuborilsa, seriya qaytadan boshlanadi.</p>
+  return `<h2>🔥 Faol obunachilar</h2><p class="muted" style="margin:-4px 0 12px">Kun savoliga eng ko‘p kun javob berayotganlar. 2 kungacha o‘tkazib yuborsangiz ham seriya saqlanadi, 3 kun javob bermasangiz — 0 ga tushadi.</p>
   <div class="card" style="padding:4px 16px">${top.map((x, i) => `<a href="/@${esc(x.u)}" data-link class="li${x.id === u.id ? ' me-row' : ''}"><span style="width:30px;text-align:center;font-size:20px">${medal(i)}</span>${avatar(x, 40)}<span style="flex:1;min-width:0"><b>${NM(x)}</b><span class="muted" style="display:block">@${esc(x.u)}</span></span><b style="font-size:16px">🔥 ${x.sk}</b></a>`).join('') || '<p class="muted">Hali hech kimda seriya yo‘q. Bugun va ertaga javob bering, birinchi bo‘lasiz! 🔥</p>'}</div>
   <div class="card" style="background:#121212;color:#fff;margin-top:10px"><b>${mine >= 0 ? `Siz ${mine + 1}-o‘rindasiz · 🔥 ${rows[mine].sk} kun` : (u.sk || 0) > 0 ? `🔥 ${u.sk} kun` : 'Sizda hali seriya yo‘q'}</b>${mine < 0 || mine >= 10 ? '<p style="margin:6px 0 0;color:#ccc;font-size:14px">Har kuni Kun savoliga javob yozing va top 10 ga chiqing.</p>' : ''}</div>`;
 }
 function qSheet() {
   const A = DB.daily || [], u = me();
+  if (!A.some(a => a.uid === u.id) && A.length) return `<h2>✦ Kun savoli</h2><p style="margin:-4px 0 12px;font-weight:700">${esc(qText())}</p>
+    <div class="card" style="text-align:center"><div style="font-size:40px">🔒</div><b style="display:block;margin:6px 0 4px">${A.length} kishi javob berdi</b><p class="muted" style="margin:0 0 12px">Ularning javoblarini ko‘rish uchun avval o‘zingiz javob bering.</p>
+    <div class="row" style="justify-content:center;margin-bottom:12px">${A.slice(0, 6).map((a, i) => `<span style="margin-left:${i ? -10 : 0}px;display:inline-flex;border-radius:50%;box-shadow:0 0 0 2px var(--card,#fff)">${avatar(user(a.uid), 34)}</span>`).join('')}</div>
+    <form class="q-form" data-form="qans"><label class="sr" for="q-in">Javobingiz</label><input id="q-in" maxlength="200" placeholder="Javobingizni yozing…" autocomplete="off"><button class="q-send" aria-label="Yuborish">➤</button></form></div>`;
   return `<h2>✦ Kun savoli</h2><p style="margin:-4px 0 12px;font-weight:700">${esc(qText())}</p>
   <div class="stack" style="gap:8px">${A.map(a => { const w = user(a.uid); return `<div class="q-row"><a href="/@${esc(w.u)}" data-link aria-label="@${esc(w.u)} profili">${avatar(w, 34)}</a><div style="flex:1;min-width:0"><div class="row" style="gap:6px"><a href="/@${esc(w.u)}" data-link style="text-decoration:none;color:inherit">${NM(w)}</a><span class="muted" style="font-size:12px">${ago(a.t)}</span></div><div>${esc(a.text)}</div></div>
     <button class="pill ${a.liked ? 'on' : ''}" data-act="qlike" data-id="${a.id}" aria-label="Yoqtirish">${I.heart(a.liked)}${a.likes || ''}</button>
@@ -1701,22 +1720,23 @@ function auth() {
       <div class="row" style="gap:10px">${I.logo('#fff', '#121212', 40)}<b style="font-family:var(--brand);font-size:30px;letter-spacing:-.045em">lahzam</b></div>
       <h1 class="title-h" style="font-size:30px;margin-top:26px">Lahza hammamizni<br>birlashtiradi</h1>
       <p style="margin:8px 0 0;font-weight:600">Fikrlar, guruhlar va shaxsiy suhbatlar bir joyda.</p>
-      <p style="margin:10px 0 0;font-weight:500">Birinchi 50 kishi profilida umrbod “OG” belgisi bo‘ladi.</p>
+      <p style="margin:12px 0 0;display:inline-flex;padding:7px 13px;border-radius:999px;background:rgba(0,0,0,.22);font-weight:700;font-size:14px">🎁 Birinchi 200 kishiga 1 oy ✦ Lahzam+ bepul</p>
     </div>
     <div class="card stack" style="margin:-30px 12px 0;gap:14px;padding:20px">${adding ? `<div class="acc-adding"><span>👤 Ikkinchi akkaunt qo‘shilmoqda. <b>@${esc(adding)}</b> saqlanib turibdi.</span><button type="button" class="link-btn" data-act="accback">Bekor qilish</button></div>` : ''}${inner}</div>
     <a class="about-btn" href="https://lahzam.uz" target="_blank" rel="noopener">✦ Loyiha bilan tanishish <span aria-hidden="true">→</span></a></div>`;
   if (s === 'start') return shell(`
     <h2 style="font-family:var(--head);font-size:20px;margin:0">Kirish</h2>
+    <label class="agree"><input type="checkbox" id="agree" ${AUTH.agree ? 'checked' : ''}><span>Men <b>13 yoshdan kattaman</b> va Lahzamning <a href="/shartlar" data-link>Foydalanish shartlari</a>, <a href="/maxfiylik" data-link>Maxfiylik siyosati</a> hamda <a href="/qoidalar" data-link>Jamiyat qoidalari</a>ga roziman</span></label>
+    <div class="gwrap big${AUTH.agree ? '' : ' locked'}"><a class="gfake" id="glink" rel="nofollow" ${gHref() ? `href="${gHref()}"` : ''}><svg width="26" height="26" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span>Google bilan davom etish</span></a><button type="button" class="glock" data-act="glock" aria-label="Avval rozilik belgisini qo‘ying"></button></div>
+    <p class="muted" style="margin:0;text-align:center;font-size:13px">Yangi akkaunt ham, kirish ham — bitta tugma. Avval belgini qo‘ying.</p>
+    <div class="or-line"><span>yoki</span></div>
+    <h3 style="font-size:15px;margin:0;opacity:.75">Username va parol bilan</h3>
     <form class="stack" data-form="login" style="gap:10px">
       <div class="field"><label for="lu">Username</label><input class="inp" id="lu" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="@username"></div>
       <div class="field"><label for="lp">Parol</label><input class="inp" id="lp" type="password" required autocomplete="current-password"></div>
       <div class="hint bad" id="li-hint"></div>
       <button class="btn acc full">Kirish</button>
-    </form>
-    <div class="or-line"><span>yoki</span></div>
-    <label class="agree"><input type="checkbox" id="agree" ${AUTH.agree ? 'checked' : ''}><span>Men <b>13 yoshdan kattaman</b> va Lahzamning <a href="/shartlar" data-link>Foydalanish shartlari</a>, <a href="/maxfiylik" data-link>Maxfiylik siyosati</a> hamda <a href="/qoidalar" data-link>Jamiyat qoidalari</a>ga roziman</span></label>
-    <div class="gwrap${AUTH.agree ? '' : ' locked'}"><a class="gfake" id="glink" rel="nofollow" ${gHref() ? `href="${gHref()}"` : ''}><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span>Google bilan davom etish</span></a><button type="button" class="glock" data-act="glock" aria-label="Avval rozilik belgisini qo‘ying"></button></div>
-    <p class="muted" style="margin:0;text-align:center;font-size:13px">Yangi akkaunt Google bilan ochiladi: avval belgini qo‘ying.</p>`);
+    </form>`);
   if (s === 'username') return shell(`
     <h2 style="font-family:var(--head);font-size:20px;margin:0">Username tanlang</h2>
     <p class="muted" style="margin:0">${esc(AUTH.email)} ✅ Google tasdiqladi. Username: 3–15 belgi, harf bilan boshlanadi, kichik harf, raqam, ko‘pi bilan 2 ta nuqta yoki pastki chiziq.</p>
@@ -3570,8 +3590,8 @@ document.addEventListener('submit', async e => {
     const r = await server({ t: 'tstart', chat: f.dataset.id, game, mins }, 'Turnir boshlandi! 🏁'); if (r.ok) { closeSheet(); await syncNow(); render(); } return;
   }
   if (kind === 'qans') {
-    const v = $('#q-in').value.trim(); if (v.length < 2) return toast('Javob juda qisqa');
-    DB.daily = [{ id: 'qtmp', uid: u.id, text: v, t: now(), likes: 0 }, ...(DB.daily || [])]; render();
+    const v = ((f.querySelector('input') || {}).value || '').trim(); if (v.length < 2) return toast('Javob juda qisqa');
+    DB.daily = [{ id: 'qtmp', uid: u.id, text: v, t: now(), likes: 0 }, ...(DB.daily || [])]; if (f.closest('.sheet')) closeSheet(); render();
     server({ t: 'qans', text: v }).then(r => { if (!r || !r.ok) return; if (r.up) streakPop(r.streak, r.lost); else toast('Javobingiz yangilandi ✨'); }); return;
   }
   if (kind === 'qset') {
