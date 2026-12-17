@@ -1647,7 +1647,7 @@ article[data-post]{content-visibility:auto;contain-intrinsic-size:auto 240px}
 /* Pastki menyu: tekis, sahifa foni, faol punkt — yorqin rang (pufak yo'q) */
 @media (max-width:1079px){
   .dock{background:color-mix(in srgb,var(--bg) 96%,transparent)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:0 -1px 0 var(--line)!important;color:var(--mute)!important}
-  .dock .nav-ind,.dock-gl{display:none!important}
+  .dock-gl{display:none!important}
   .dock .tab.on,.dock .ico.on,.dock.has-ind .tab.on,.dock.has-ind .ico.on{background:none!important;color:var(--ink)!important}
   .dock .tab,.dock .ico{color:var(--mute)}
   .dock .dk-me.on .av{box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--ink)}
@@ -1657,7 +1657,7 @@ article[data-post]{content-visibility:auto;contain-intrinsic-size:auto 240px}
 /* Kompyuter: tekis yon menyu, guruhlangan punktlar */
 @media (min-width:1080px){
   .side{background:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important;border:0!important;border-right:1px solid var(--line)!important;border-radius:0!important;margin:0!important;top:0!important;height:100vh!important;padding:22px 14px!important}
-  .side .nav-ind,.side-gl{display:none!important}
+  .side-gl{display:none!important}
   .side .snav{color:#C9C6C0}
   [data-theme=light] .side .snav,:root:not([data-theme=dark]) .side .snav{color:var(--mute)}
   .side .snav.on,.side.has-ind .snav.on{background:var(--card)!important;color:var(--ink)!important}
@@ -1678,8 +1678,8 @@ article[data-post]{content-visibility:auto;contain-intrinsic-size:auto 240px}
 
 /* ⚡ Telegram'dek silliqlik: tez va yengil o'tishlar, darhol javob beruvchi bosishlar */
 @keyframes pgIn{from{opacity:0;transform:translateX(22px)}to{opacity:1;transform:none}}
-@keyframes pgT{from{opacity:.4}to{opacity:1}}
-.pg-r .shell > :not(.dock):not(.top),.pg-l .shell > :not(.dock):not(.top){animation:pgT .14s ease-out both}
+@keyframes pgT{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.pg-r .shell > :not(.dock):not(.top),.pg-l .shell > :not(.dock):not(.top){animation:pgT .24s cubic-bezier(.2,.8,.2,1) both}
 .pg-u .shell > :not(.dock):not(.top){animation:pgIn .24s cubic-bezier(.2,.8,.2,1) both}
 .li,.snav,.dock a,.dock button,.btn,.ibtn{touch-action:manipulation}
 .li:active,.snav:active{background:var(--soft)}
@@ -1730,13 +1730,30 @@ html[data-glass] .sheet{background:color-mix(in srgb,var(--bg) 82%,transparent)!
     background:color-mix(in srgb,var(--bg) 58%,transparent)!important;-webkit-backdrop-filter:blur(26px) saturate(180%)!important;backdrop-filter:blur(26px) saturate(180%)!important;
     border:1px solid rgba(255,255,255,.10)!important;box-shadow:0 12px 34px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.14)!important}
   html[data-glass]:not([data-theme=dark]) .dock{border-color:rgba(0,0,0,.06)!important;box-shadow:0 12px 30px rgba(40,30,20,.14),inset 0 1px 0 rgba(255,255,255,.7)!important}
-  html[data-glass] .dock .nav-ind{display:none!important}
-  html[data-glass] .dock .tab.on,html[data-glass] .dock .ico.on{background:color-mix(in srgb,var(--ink) 10%,transparent)!important;color:var(--ink)!important;border-radius:999px}
+  html[data-glass] .dock:not(.has-ind) .tab.on,html[data-glass] .dock:not(.has-ind) .ico.on{background:color-mix(in srgb,var(--ink) 10%,transparent)!important;color:var(--ink)!important;border-radius:999px}
   html[data-glass] .shell{padding-bottom:120px}
 }
 @media (min-width:1080px){
   html[data-glass] .side{background:color-mix(in srgb,var(--bg) 60%,transparent)!important;-webkit-backdrop-filter:blur(22px) saturate(170%)!important;backdrop-filter:blur(22px) saturate(170%)!important;border:0!important;border-right:1px solid var(--line)!important;border-radius:0!important;margin:0!important;top:0!important;height:100vh!important;box-shadow:none!important}
-  html[data-glass] .side .nav-ind{display:none!important}
   html[data-glass] .side .snav.on,html[data-glass] .side.has-ind .snav.on{background:var(--card)!important;color:var(--ink)!important}
   html[data-glass] .side::before,html[data-glass] .side::after{display:none!important}
 }
+
+/* ✨ Menyudagi suzuvchi ko'rsatkich (nav-ind) — yana ishlaydi: tanlangan punkt ostida yumshoq kapsula sirpanadi */
+.dock .nav-ind{display:block;background:color-mix(in srgb,var(--ink) 11%,transparent)!important;box-shadow:none!important;border:0!important;opacity:1!important}
+html[data-glass] .dock .nav-ind{background:color-mix(in srgb,var(--ink) 13%,transparent)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.18)!important}
+.side .nav-ind{display:block;background:var(--card)!important;box-shadow:none!important;border-radius:14px!important;opacity:1!important}
+.dock.has-ind .tab.on,.dock.has-ind .ico.on,.side.has-ind .snav.on{background:transparent!important}
+/* ✍️ Chat yozish qatori — Telegram'dek: 📎 chapda, stiker/emoji maydon ichida o'ngda, maydon keng */
+.cin-row{gap:6px!important;align-items:flex-end}
+.cin-ic{width:40px;height:48px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--mute);background:none;border:0;padding:0;border-radius:50%}
+.cin-ic:active{color:var(--ink)}
+.cin-ic.on{color:var(--acc)}
+.cin-field{flex:1 1 auto;min-width:0;display:flex;align-items:flex-end;border-radius:24px;background:color-mix(in srgb,var(--ink) 7%,transparent);border:1px solid var(--line);padding-right:4px}
+.cin-lbl{flex:1 1 auto;min-width:0;display:flex}
+.cin-field textarea,html[data-glass] .cin-field textarea,:root:not([data-theme=dark]) .chat-in .cin-field textarea{flex:1;width:100%;min-width:0;border:0!important;background:transparent!important;color:var(--ink)!important;box-shadow:none!important;padding-right:4px}
+.cin-ic.in{width:36px;height:46px}
+.cin-row > .attach.cin-ic{width:40px}
+.cin-field textarea{padding-left:14px!important;padding-right:2px!important}
+.cin-field:has(textarea:not(:placeholder-shown)) [data-act=stickers]{display:none}
+.cin-row > .attach.cin-ic{width:34px}
