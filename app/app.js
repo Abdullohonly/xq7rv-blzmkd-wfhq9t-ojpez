@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.71.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.71.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -803,7 +803,7 @@ function tourGo(i) {
   TR.i = Math.max(0, i); const st = TOUR[TR.i], last = TR.i === TOUR.length - 1, c = TR.el.querySelector('.tr-card');
   c.innerHTML = `<div class="tr-step">${TR.i + 1} / ${TOUR.length}</div><h3>${st.t}</h3><p>${st.d}</p>
     <div class="tr-dots" aria-hidden="true">${TOUR.map((_, k) => `<i class="${k === TR.i ? 'on' : ''}"></i>`).join('')}</div>
-    <div class="tr-btns">${last ? '' : '<button class="tr-b ghost" data-tr="end">Tugatish</button>'}<span style="flex:1"></span>
+    <div class="tr-btns">${last ? '' : '<button class="tr-b end" data-tr="end">✕ Tugatish</button>'}<span style="flex:1"></span>
       <button class="tr-b ghost" data-tr="prev" ${TR.i ? '' : 'disabled'}>‹ Oldingi</button>
       <button class="tr-b acc" data-tr="${last ? 'end' : 'next'}">${last ? 'Tugatish ✓' : 'Keyingi ›'}</button></div>`;
   TR.pos = null; tourPlace(); c.querySelector('.tr-b.acc').focus({ preventScroll: true });
@@ -844,6 +844,7 @@ function render() {
   if (!me() && !PUBLIC.includes(name)) { try { if (/^\/(g|p|@)/.test(location.pathname)) sessionStorage.setItem('lahzam_after', location.pathname); } catch (e) {} return go('/kirish', true); }
   if (me() && name === 'auth') return go('/', true);
   const V = { home, auth, groups, dms, search, notifs, settings, admin, profile, post, chat, group, tag, updates, leaders, doc: docPage, games: gamesPage, star: starPage, shop: shopPage, arch: archPage, stats: statsPage, reels: a => window.__rl ? reelsPage(a) : '', '404': notFound }[name];
+  { const off = name === 'auth'; if (off !== !!window.__snowOff) { window.__snowOff = off; try { snowApply(); } catch (e) {} } } // ❄️ kirish sahifasida qor ko'rinmaydi
   const html = V(arg);
   if (name !== 'reels') document.body.classList.remove('rl-on');
   const desk = DESK.matches && me() && !['auth', 'admin'].includes(name);
@@ -2627,7 +2628,7 @@ const admWhen = t => { const d = new Date(t); return isNaN(d) ? '' : `${d.toLoca
 const snowOn = () => { let v = null; try { v = localStorage.getItem('lz_snow'); } catch (e) {} if (v) return v === 'on'; try { return !matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return true; } };
 const SN = { cv: null, raf: 0, F: null };
 function snowApply() {
-  const on = snowOn(); document.documentElement.classList.toggle('snowy', on); setTimeout(() => { try { logoSnow(); } catch (e) {} }, 0); // ❄️ Lahzam yozuvi ustida qor qalpoq + ostida mayda qor
+  const on = snowOn() && !window.__snowOff; document.documentElement.classList.toggle('snowy', on); // 🔐 kirish sahifasida qor yo'q setTimeout(() => { try { logoSnow(); } catch (e) {} }, 0); // ❄️ Lahzam yozuvi ustida qor qalpoq + ostida mayda qor
   if (!on) { cancelAnimationFrame(SN.raf); SN.raf = 0; if (SN.cv) { SN.cv.remove(); SN.cv = null; } return; }
   if (!SN.cv) { SN.cv = document.createElement('canvas'); SN.cv.id = 'snow'; SN.cv.setAttribute('aria-hidden', 'true'); document.body.appendChild(SN.cv); }
   if (!SN.raf && !document.hidden) SN.raf = requestAnimationFrame(snowFrame);
