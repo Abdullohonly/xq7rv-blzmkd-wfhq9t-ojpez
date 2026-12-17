@@ -260,10 +260,12 @@ export const GIFTS = {
 };
 export const GIFT_LAUNCH_END = Date.parse('2026-12-06T19:00:00+05:00'); // ilk hafta: 20% arzon
 export const GIFT_SENDS = 3;
+export const GIFT_FLAT = 5000; // hamma sotiladigan sovg'a narxi (so'm)
 // narx: har 25% sotilganda ~+17%; ilk hafta −20%; Lahzam+ a'zosiga −10%
 export function giftPrice(kind, sold, plus, at = Date.now()) {
   const g = GIFTS[kind]; if (!g) return 0;
   if (g.special) return 0;
+  return GIFT_FLAT; // 💸 hozircha hamma sovg'a bir xil narxda (Boss qarori, 17.12.2026)
   if (g.fixed) return Math.round(g.base * (plus ? .9 : 1) / 1000) * 1000; // yangi tangalar: belgilangan narx (faqat Lahzam+ −10%)
   const step = Math.min(3, Math.floor(sold / (g.total / 4)));
   let p = g.base * (1 + step / 6);

@@ -1607,3 +1607,90 @@ html:not([data-glass])[data-theme=dark] .card{box-shadow:inset 0 0 0 1px var(--l
 .pm3 .stat span{font-size:13.5px}
 .pm3 .pm3-sq{flex:none!important;width:48px;padding:0;display:inline-flex;align-items:center;justify-content:center}
 .pm3>.row,.pm3 .row[style*="margin:12px 16px 0"]{margin-left:20px!important;margin-right:20px!important}
+
+/* =====================================================================
+   2.0 · MINIMAL (landing uslubi) — tun rejimiga moslangan, Telegram'dek yengil
+   Eski qatlamlar ustidan yoziladi: to'q sariq bloklar o'rniga toza fon, ingichka chiziqlar,
+   og'ir shisha (blur) effektlari o'chirilgan — telefonda aylantirish silliq bo'ladi.
+   ===================================================================== */
+[data-theme=dark]{--bg:#0B0B0C;--card:#151517;--soft:#1C1C1F;--line:rgba(244,242,238,.08);--ink:#F4F2EE;--mute:#8F8D88}
+:root{--line2:var(--line)}
+body{background:var(--bg);-webkit-tap-highlight-color:transparent}
+
+/* Tepa panel: rangli blok emas, sahifa foni + ingichka chiziq */
+.top,.chat-top{background:var(--bg)!important;color:var(--ink)!important;border-radius:0!important;box-shadow:0 1px 0 var(--line)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;padding-bottom:12px}
+.center .top,.center .chat-top{border-radius:0!important;top:0}
+.brand{color:var(--ink)}
+.brand-t small{color:var(--mute)}
+.top .ibtn,.chat-top .ibtn{background:transparent!important;color:var(--ink)!important;border:1px solid var(--line)}
+.top .ibtn:active,.chat-top .ibtn:active{background:var(--soft)!important}
+.top .badge{box-shadow:0 0 0 2px var(--bg)}
+.top .title-h{font-family:Manrope,var(--head);font-weight:800;font-size:34px;letter-spacing:-.05em;line-height:1}
+.top .title-h::after{content:".";color:var(--acc)}
+.top .sub-h{color:var(--mute);font-weight:500;opacity:1;margin-top:6px}
+.top .btn:not(.acc){background:var(--ink)!important;color:var(--bg)!important;border-radius:999px}
+.chat-top{gap:8px}
+.chat-top .muted,.chat-top small{color:var(--mute)!important}
+
+/* Kartalar: soyasiz, tekis */
+.card{box-shadow:none!important;background-image:none!important}
+html:not([data-glass])[data-theme=dark] .card{box-shadow:none!important}
+
+/* Postlar: kartasiz, chiziq bilan ajratilgan — lenta Instagram'dek toza */
+article.card[data-post]{background:transparent;border-radius:0;padding:16px 4px;border-bottom:1px solid var(--line)}
+article.card[data-post].boosted{background:color-mix(in srgb,var(--acc) 6%,transparent);border-radius:20px;padding:16px 14px;border-bottom:0}
+article.card[data-post] .txt{font-size:16.5px;line-height:1.5}
+article.card[data-post] .ibtn.dark{background:transparent;color:var(--mute)}
+.stack:has(> article.card[data-post]){gap:0}
+article[data-post]{content-visibility:auto;contain-intrinsic-size:auto 240px}
+
+/* Pastki menyu: tekis, sahifa foni, faol punkt — yorqin rang (pufak yo'q) */
+@media (max-width:1079px){
+  .dock{background:color-mix(in srgb,var(--bg) 96%,transparent)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:0 -1px 0 var(--line)!important;color:var(--mute)!important}
+  .dock .nav-ind,.dock-gl{display:none!important}
+  .dock .tab.on,.dock .ico.on,.dock.has-ind .tab.on,.dock.has-ind .ico.on{background:none!important;color:var(--ink)!important}
+  .dock .tab,.dock .ico{color:var(--mute)}
+  .dock .dk-me.on .av{box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--ink)}
+}
+:root:not([data-theme=dark]) .dock .tab.on,:root:not([data-theme=dark]) .dock .ico.on{color:var(--ink)!important}
+
+/* Kompyuter: tekis yon menyu, guruhlangan punktlar */
+@media (min-width:1080px){
+  .side{background:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important;border:0!important;border-right:1px solid var(--line)!important;border-radius:0!important;margin:0!important;top:0!important;height:100vh!important;padding:22px 14px!important}
+  .side .nav-ind,.side-gl{display:none!important}
+  .side .snav{color:#C9C6C0}
+  [data-theme=light] .side .snav,:root:not([data-theme=dark]) .side .snav{color:var(--mute)}
+  .side .snav.on,.side.has-ind .snav.on{background:var(--card)!important;color:var(--ink)!important}
+  .side-sec{padding:18px 14px 6px;font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+  .side-sec ~ .snav{min-height:38px;font-size:15px}
+  .rail .card{background:transparent;border-radius:0;border-bottom:1px solid var(--line);padding:16px 2px}
+  .rail .card[style*="#121212"]{background:var(--card)!important;border-radius:20px;border:0;padding:16px}
+  /* 💬 Chat: chapda ro'yxat, o'ngda suhbat (Telegram Desktop'dek) */
+  .desk.desk-chat{grid-template-columns:260px 340px minmax(0,1fr);max-width:1440px;gap:0;padding:0}
+  .desk-chat .center{border-left:1px solid var(--line);min-width:0}
+  .chat-list{position:sticky;top:0;height:100vh;overflow-y:auto;padding:24px 12px;border-left:1px solid var(--line)}
+  .chat-list h2{margin:0 8px 14px;font:800 30px/1 Manrope,var(--head);letter-spacing:-.05em}
+  .chat-list h2::after{content:".";color:var(--acc)}
+  .chat-list .li{border-radius:16px;padding:10px;border:0}
+  .chat-list .li.on{background:var(--card)}
+  .chat-list .li:hover{background:color-mix(in srgb,var(--card) 70%,transparent)}
+}
+
+/* ⚡ Telegram'dek silliqlik: tez va yengil o'tishlar, darhol javob beruvchi bosishlar */
+@keyframes pgIn{from{opacity:0;transform:translateX(22px)}to{opacity:1;transform:none}}
+@keyframes pgT{from{opacity:.4}to{opacity:1}}
+.pg-r .shell > :not(.dock):not(.top),.pg-l .shell > :not(.dock):not(.top){animation:pgT .14s ease-out both}
+.pg-u .shell > :not(.dock):not(.top){animation:pgIn .24s cubic-bezier(.2,.8,.2,1) both}
+.li,.snav,.dock a,.dock button,.btn,.ibtn{touch-action:manipulation}
+.li:active,.snav:active{background:var(--soft)}
+@media (prefers-reduced-motion:reduce){.pg-u .shell > *{animation:none!important}}
+/* 💬 Kelgan xabarlar: tun rejimida to'q pufak (oq emas), o'zingizniki — to'q sariq */
+[data-theme=dark] .m.in{background:#1E1E21;color:var(--ink)}
+[data-theme=dark] .m.in .who{color:#FF8A5C}
+:root:not([data-theme=dark]) .m.in{background:#FFFFFF;color:#111113;box-shadow:0 0 0 1px var(--line)}
+:root:not([data-theme=dark]) .m.in .who{color:#C2410C}
+/* Kunduzgi rejimda ham hammasi o'qiladigan bo'lsin */
+.chat-top b,.chat-top .ct-name,.chat-top h1,.chat-top h2{color:var(--ink)}
+@media (max-width:1079px){.dock .tab,.dock .ico,.dock button.ico{color:var(--mute)!important}.dock .tab.on,.dock .ico.on{color:var(--ink)!important}}
+:root:not([data-theme=dark]) .chat-in{background:var(--bg)!important;box-shadow:0 -1px 0 var(--line)!important}
+:root:not([data-theme=dark]) .chat-in .inp,:root:not([data-theme=dark]) .chat-in textarea{background:var(--card)!important;color:var(--ink)!important}

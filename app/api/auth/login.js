@@ -1,7 +1,7 @@
 import { TERMS_VER, sql, checkPassword, hashPassword, checkUsername, setSession, publicUser, send, onlyMethod, sameOrigin, rateLimit, clearLimit, clientIp, tooMany, vpnBlocked, vpnRes } from '../_lib.js';
 const COLORS = ['#FFD9C7', '#C9E4FF', '#FFE3A3', '#BDEBD6', '#D9D0FF', '#FFC9DA', '#E8E2D8', '#CDEBF2'];
-// POST /api/auth/login { username, password, agree? }
-// 🔑 Bitta forma: username bor bo'lsa — kirish; yo'q bo'lsa — shu username va parol bilan yangi akkaunt ochiladi (Gmailsiz).
+// POST /api/auth/login { username, password, create? }
+// 🔑 Bitta forma: username bor bo'lsa — kirish; yo'q bo'lsa — foydalanuvchi tasdiqlagach (create: true) yangi akkaunt ochiladi (Gmailsiz).
 // Gmail keyin Sozlamalar → “Gmail ulash” orqali qo'shiladi. 13 yosh va shartlarga rozilik — kirgandan keyin ekranda so'raladi (rozi bo'lmaguncha ilova ishlamaydi).
 export default async function handler(req, res) {
   if (res && !res.req) res.req = req; // send() yozishni aniqlashi uchun (kesh versiyasi)
@@ -26,7 +26,9 @@ export default async function handler(req, res) {
       setSession(res, u);
       return send(res, 200, { user: publicUser(u) });
     }
-    // 🆕 Bunday username yo'q — yangi akkaunt
+    // 🆕 Bunday username yo'q. Akkaunt faqat foydalanuvchi aniq tasdiqlasa ochiladi (create: true):
+    // aks holda username'da bitta harf xato (yoki brauzer avto-to'ldirishi) jimgina boshqa yangi akkaunt ochib, odamni unga kiritib qo'yardi.
+    if (b.create !== true) return send(res, 404, { error: 'nouser', message: `@${un} degan akkaunt yo‘q. Username’ni tekshiring yoki shu nom bilan yangi akkaunt oching` });
     if (vpnBlocked(req)) return vpnRes(res);
     const bad = checkUsername(un, null);
     if (bad) return send(res, 400, { error: 'username', message: bad });
