@@ -102,6 +102,8 @@ export default async function handler(req, res) {
       await db`update users set terms_ver = ${TERMS_VER}, terms_at = now() where id = ${uid}`;
       return send(res, 200, { ok: true });
     }
+    // 📜 13 yosh va shartlarga rozilik bermaganlar hech narsa yoza olmaydi (faqat o'qish va akkauntni o'chirish mumkin)
+    if (Number(me.terms_ver || 0) < TERMS_VER && !['agree', 'deleteme', 'read', 'views', 'rfeed', 'rget', 'rview'].includes(t)) return send(res, 403, { error: 'terms', message: 'Avval 13 yoshdan kattaligingizni va shartlarga rozilikni tasdiqlang' });
     if (REEL_ACTS.includes(t)) { const out = await reelAct(t, { db, me, uid, b, res, admin, notify }); if (out !== null) return out; }
     // 🐘 faqat o'qiydigan yoki faqat o'zingizga tegishli amallar umumiy versiyani yangilamaydi (boshqalarning telefoni behuda to'liq sync qilmasin)
     if (['xoget', 'msearch', 'lboard', 'gifts', 'mctx', 'typing', 'pushsub', 'pushoff', 'views', 'xobot', 'xobotsync', 'gscore', 'giftpos', 'giftorder', 'lvarch', 'stats'].includes(t)) res._noBump = true;
