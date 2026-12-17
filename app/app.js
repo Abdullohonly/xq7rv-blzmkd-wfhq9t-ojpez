@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.74.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.75.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -2112,7 +2112,7 @@ function msgCtx(mEl, px, py) {
   const mine = m.uid === u.id, plain = !m.game && !m.poll, my = Object.keys(m.reacts || {}).find(k => (m.reacts[k] || []).includes(u.id));
   const B = (act2, ic, label, red) => `<button role="menuitem" class="mc-i${red ? ' red' : ''}" data-act="${act2}" data-c="${c.id}" data-m="${m.id}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CTXI[ic]}</svg>${label}</button>`;
   const nSeen = mine && !m.tmp && !m.sched && !isSaved(c) ? readersOf(c, m).length + Object.values(m.reacts || {}).flat().filter(x => x !== u.id).length : 0; // 👁 har qanday o'z xabarim — kim ko'rdi
-  const items = (mine && !m.tmp && !m.sched && !isSaved(c) ? B('readers', 'eye', nSeen ? `Kim ko‘rdi (${readersOf(c, m).length})` : 'Hali hech kim ko‘rmadi') : '') + (m.tmp || m.sched ? '' : B('m-reply', 'rep', 'Javob berish')) + (m.text ? B('m-copy', 'copy', 'Nusxa olish') : '') + (mine && plain && m.text && !m.tmp ? B('m-edit', 'edit', 'Tahrirlash') : '')
+  const items = (mine && !m.tmp && !m.sched && !isSaved(c) ? B('readers', 'eye', nSeen ? `Kim ko‘rdi (${readersOf(c, m).length})` : 'Hali hech kim ko‘rmadi') : '') + (m.tmp || m.sched ? '' : B('m-reply', 'rep', 'Javob berish')) + (m.img ? B('m-copyimg', 'copy', 'Rasmni nusxalash') : '') + (m.text ? B('m-copy', 'copy', m.img ? 'Matnni nusxalash' : 'Nusxa olish') : '') + (mine && plain && m.text && !m.tmp ? B('m-edit', 'edit', 'Tahrirlash') : '')
     + (!m.game && !m.tmp ? B('m-fwd', 'fwd', 'Uzatish') : '') + (!m.game && !m.tmp && !isSaved(c) ? B('m-save', 'save', 'Saqlash') : '') + (canPin(c) && !m.tmp ? B('m-pin', 'pin', c.pin === m.id ? 'Qadashni olib tashlash' : 'Qadash') : '')
     + (canDelMsg(c, m) ? B('delmsg', 'del', 'O‘chirish', true) : '');
   const dim = document.createElement('div'); dim.id = 'mctx-dim'; document.body.appendChild(dim);
@@ -3412,7 +3412,7 @@ document.addEventListener('click', async e => {
       const mine = m.uid === u.id, canDel = canDelMsg(c, m), plain = !m.game && !m.poll;
       const B = (act2, label, extra = '') => `<button class="btn ghost full" style="justify-content:flex-start;${extra}" data-act="${act2}" data-c="${c.id}" data-m="${m.id}">${label}</button>`;
       sheet(`<h2>Xabar</h2><p class="muted" style="margin:-6px 0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(msgPreview(m))}</p><div class="stack" style="gap:8px">
-        ${B('m-reply', '↩️ Javob berish')}${m.text ? B('m-copy', '📋 Nusxa olish') : ''}${mine && plain && m.text && !m.tmp ? B('m-edit', '✏️ Tahrirlash') : ''}
+        ${B('m-reply', '↩️ Javob berish')}${m.img ? B('m-copyimg', '🖼 Rasmni nusxalash') : ''}${m.text ? B('m-copy', m.img ? '📋 Matnni nusxalash' : '📋 Nusxa olish') : ''}${mine && plain && m.text && !m.tmp ? B('m-edit', '✏️ Tahrirlash') : ''}
         ${!m.game && !m.tmp ? B('m-fwd', '↪️ Uzatish') : ''}${!m.game && !m.tmp && !isSaved(c) ? B('m-save', '🔖 Saqlash') : ''}${canPin(c) && !m.tmp ? B('m-pin', c.pin === m.id ? '📌 Qadashni olib tashlash' : '📌 Qadash') : ''}
         ${canDel ? B('delmsg', '🗑 O‘chirish', 'color:var(--danger)') : ''}</div>`);
       break;
@@ -3494,7 +3494,7 @@ document.addEventListener('click', async e => {
       m.poll.opts.forEach(o => o.v = o.v.filter(x => x !== u.id)); if (!had) m.poll.opts[i].v.push(u.id);
       const y = window.scrollY; render(); window.scrollTo(0, y); server({ t: 'vote', msg: m.id, opt: i }); break;
     }
-    case 'viewimg': { const m = DB.chats.find(x => x.id === el.dataset.c).msgs.find(x => x.id === el.dataset.m); sheet(`<img src="${esc(m.img)}" alt="Rasm" style="width:100%;border-radius:16px;display:block"><button class="btn ghost full" style="margin-top:10px" data-act="close-sheet-btn">Yopish</button>`); break; }
+    case 'viewimg': { const m = DB.chats.find(x => x.id === el.dataset.c).msgs.find(x => x.id === el.dataset.m); sheet(`<img src="${esc(m.img)}" alt="Rasm" style="width:100%;border-radius:16px;display:block"><div class="iv-row"><button class="btn acc" data-act="copyimg" data-src="${esc(m.img)}">📋 Nusxa olish</button><button class="btn ghost" data-act="close-sheet-btn">Yopish</button></div>`); break; }
     case 'delmsg': {
       const c = DB.chats.find(x => x.id === el.dataset.c); if (!c) break;
       const m = c.msgs.find(x => x.id === el.dataset.m); if (!m || !canDelMsg(c, m)) break;
@@ -3570,7 +3570,9 @@ document.addEventListener('click', async e => {
         <img src="${esc(p.img)}" alt="${esc(w.name)} lahzasi" style="width:100%;border-radius:18px;display:block">${p.cap ? `<p style="margin:10px 2px 0">${esc(p.cap)}</p>` : ''}
         ${(() => { const L = p.likes || [], on = L.includes(me().id); return `<button class="lv-like${on ? ' on' : ''}" data-act="lvlike" data-id="${p.id}" aria-pressed="${on}" aria-label="Yoqtirish">${I.heart(on)}<b>${L.length}</b>${own ? '<span class="muted">yoqtirdi</span>' : ''}</button>`; })()}
         ${own || isAdmin() ? `<button class="btn ghost full" style="margin-top:12px;color:var(--danger)" data-act="lvdel" data-id="${p.id}">O‘chirish</button>` : ''}<button class="btn ghost full" style="margin-top:8px" data-act="close-sheet-btn">Yopish</button>`); break; }
-    case 'avview': sheet(`<div class="av-view"><img src="${esc(el.dataset.src)}" alt="${esc(el.dataset.n || 'Rasm')}"><b>${esc(el.dataset.n || '')}</b></div>`); break;
+    case 'avview': sheet(`<div class="av-view"><img src="${esc(el.dataset.src)}" alt="${esc(el.dataset.n || 'Rasm')}"><b>${esc(el.dataset.n || '')}</b></div><div class="iv-row"><button class="btn acc" data-act="copyimg" data-src="${esc(el.dataset.src)}">📋 Nusxa olish</button><button class="btn ghost" data-act="close-sheet-btn">Yopish</button></div>`); break;
+    case 'copyimg': copyImg(el.dataset.src); break;
+    case 'm-copyimg': { const m = DB.chats.find(x => x.id === el.dataset.c).msgs.find(x => x.id === el.dataset.m); closeSheet(); ctxClose(); if (m && m.img) copyImg(m.img); break; }
     case 'gphotodel': { if (!confirm('Guruh rasmini olib tashlaysizmi?')) break; const r = await server({ t: 'gphoto', chat: id, photo: null }, 'Olib tashlandi'); if (r.ok) sync(true); break; }
     case 'lvlike': {
       const p = ((DB.lv && DB.lv.posts) || []).find(x => x.id === el.dataset.id); if (!p) break; p.likes = p.likes || [];
@@ -3620,7 +3622,7 @@ document.addEventListener('click', async e => {
     case 'cd-ins': { const ta = $('#post-text'); if (!ta) break; const v = el.dataset.v, pre = ta.value && !/\s$/.test(ta.value) ? ' ' : ''; ta.value += pre + v; ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); ta.dispatchEvent(new Event('input', { bubbles: true })); break; }
     case 'postimg-x': POSTIMG = POSTIMG2; POSTIMG2 = null; $('#post-prev').innerHTML = pprevHtml(); break;
     case 'postimg2-x': POSTIMG2 = null; $('#post-prev').innerHTML = pprevHtml(); break;
-    case 'viewpimg': { const p = P(); if (p && p.img) sheet(`<img src="${esc(el.dataset.n === '2' && p.img2 ? p.img2 : p.img)}" alt="Post rasmi" style="width:100%;border-radius:16px;display:block"><button class="btn ghost full" style="margin-top:10px" data-act="close-sheet-btn">Yopish</button>`); break; }
+    case 'viewpimg': { const p = P(); if (p && p.img) { const src = el.dataset.n === '2' && p.img2 ? p.img2 : p.img; sheet(`<img src="${esc(src)}" alt="Post rasmi" style="width:100%;border-radius:16px;display:block"><div class="iv-row"><button class="btn acc" data-act="copyimg" data-src="${esc(src)}">📋 Nusxa olish</button><button class="btn ghost" data-act="close-sheet-btn">Yopish</button></div>`); } break; }
     case 'follist': {
       const pid = +id, isFl = el.dataset.v === 'fl', ids = isFl ? followers(pid) : following(pid), who = user(pid);
       const list = ids.map(user).filter(x => x && !x.ghost && !x.blocked);
@@ -3858,19 +3860,73 @@ document.addEventListener('submit', async e => {
 let POSTIMG = null, POSTIMG2 = null; // postga tanlangan rasm(lar) (siqilgan); 2-rasm ✦ Lahzam+
 const pprevHtml = () => POSTIMG ? `<div class="pprev-row"><div class="pprev"><img src="${POSTIMG}" alt="Tanlangan rasm"><button type="button" data-act="postimg-x" aria-label="Rasmni olib tashlash">✕</button></div>${POSTIMG2 ? `<div class="pprev"><img src="${POSTIMG2}" alt="2-rasm"><button type="button" data-act="postimg2-x" aria-label="2-rasmni olib tashlash">✕</button></div>` : me() && me().star ? '<label class="pprev-add" aria-label="2-rasm qo‘shish">+ 2-rasm<span class="muted">✦ Lahzam+</span><input type="file" id="post-img2" accept="image/*" class="sr"></label>' : ''}</div>` : '';
 
+
+/* 📷 Chatga rasm yuborish — fayl tanlash, Ctrl+V va sudrab tashlash (drag & drop) uchun bitta yo'l */
+async function sendChatImage(file, f) {
+  f = f || ($('#img-file') && $('#img-file').form); if (!file || !f) return;
+  if (!/^image\//.test(file.type)) { toast('Faqat rasm tashlash mumkin', true); return; }
+  const c = DB.chats.find(x => x.id === f.dataset.id), u = me(), inp = $('#msg-in'), cap = inp ? inp.value.trim() : ''; if (!c || !u) return;
+  if (!guard('msg', cap || 'rasm')) return save();
+  let img; try { img = await compressImage(file); } catch (err) { toast('Rasmni ochib bo‘lmadi', true); return; }
+  const replyTo = CH.reply && !String(CH.reply).startsWith('tmp') ? CH.reply : null;
+  c.msgs.push({ id: 'tmp' + uid(), tmp: true, uid: u.id, text: cap, img, t: now(), reacts: {} });
+  CH.reply = null; if (inp) inp.value = ''; render(); toast('Rasm yuborilmoqda…');
+  const r = await server({ t: 'msg', chat: c.id, img, body: cap, replyTo });
+  if (r.ok) toast('Rasm yuborildi 📷');
+}
+/* ✍️ Post oynasiga rasm (Ctrl+V / sudrab tashlash) */
+async function setPostImage(file) {
+  if (!file || !/^image\//.test(file.type)) return false;
+  try { const d = await compressImage(file); if (POSTIMG && me() && me().star && !POSTIMG2) POSTIMG2 = d; else POSTIMG = d; } catch (err) { toast('Rasmni ochib bo‘lmadi', true); return true; }
+  const pv = $('#post-prev'); if (pv) pv.innerHTML = pprevHtml(); toast('Rasm qo‘shildi 🖼'); return true;
+}
+const imgFiles = dt => dt ? [...(dt.files && dt.files.length ? dt.files : [])].concat([...(dt.items || [])].filter(i => i.kind === 'file' && !(dt.files && dt.files.length)).map(i => i.getAsFile()).filter(Boolean)).filter(f => /^image\//.test(f.type)) : [];
+const imgTarget = () => $('#post-img') ? 'post' : ($('#img-file') && $('#img-file').form) ? 'chat' : '';
+async function takeImages(files) {
+  const t = imgTarget(); if (!t || !files.length) return false;
+  if (t === 'post') { for (const f of files.slice(0, 2)) await setPostImage(f); return true; }
+  for (const f of files.slice(0, 5)) await sendChatImage(f); return true;
+}
+// 📋 Ctrl+V / ⌘V: chatda yoki post oynasida rasm bo'lsa — darhol qo'yiladi (matn odatdagidek qo'yiladi)
+document.addEventListener('paste', e => { const fs = imgFiles(e.clipboardData); if (!fs.length || !imgTarget()) return; e.preventDefault(); takeImages(fs); });
+// 🖱 Drag & drop: rasmni chat yoki post oynasi ustiga sudrab tashlang
+{ let dd = 0;
+  const hasFiles = e => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
+  const show = on => { let o = $('#drop-ov'); if (on && !o) { o = document.createElement('div'); o.id = 'drop-ov'; o.innerHTML = '<div><b>🖼</b><span>Rasmni shu yerga tashlang</span><small>' + (imgTarget() === 'post' ? 'Postga qo‘shiladi' : 'Chatga yuboriladi') + '</small></div>'; document.body.appendChild(o); } if (!on && o) o.remove(); };
+  document.addEventListener('dragenter', e => { if (!hasFiles(e) || !imgTarget()) return; e.preventDefault(); dd++; show(true); });
+  document.addEventListener('dragover', e => { if (!hasFiles(e) || !imgTarget()) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+  document.addEventListener('dragleave', e => { if (!hasFiles(e)) return; dd = Math.max(0, dd - 1); if (!dd) show(false); });
+  document.addEventListener('drop', e => { if (!hasFiles(e)) return; dd = 0; show(false); if (!imgTarget()) return; e.preventDefault(); const fs = imgFiles(e.dataTransfer); if (!fs.length) { toast('Faqat rasm tashlash mumkin', true); return; } takeImages(fs); });
+}
+/* 📋 Rasmni nusxalash: buferga PNG qilib yoziladi; bo'lmasa — ulashish yoki yuklab olish */
+async function imgPng(src) {
+  const get = async u => { const r = await fetch(u, { mode: 'cors', credentials: /^\/|^https:\/\/app\.lahzam\.uz/.test(u) ? 'include' : 'omit' }); if (!r.ok) throw new Error('http'); return r.blob(); };
+  let b;
+  try { b = await get(src); } catch (e) { if (/^https:\/\//.test(src)) b = await get('/api/img?src=' + encodeURIComponent(src)); else throw e; }
+  if (b.type === 'image/png') return b;
+  const bm = await createImageBitmap(b), cv = document.createElement('canvas'); cv.width = bm.width; cv.height = bm.height; cv.getContext('2d').drawImage(bm, 0, 0);
+  return await new Promise((ok, no) => cv.toBlob(x => x ? ok(x) : no(new Error('png')), 'image/png'));
+}
+async function copyImg(src) {
+  if (!src) return;
+  try {
+    if (!navigator.clipboard || !window.ClipboardItem) throw new Error('noclip');
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': imgPng(src) })]);
+    toast('📋 Rasm nusxalandi — Ctrl+V bilan istalgan joyga qo‘ying');
+  } catch (e) {
+    try {
+      const b = await imgPng(src), f = new File([b], 'lahzam.png', { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'lahzam.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      toast('Brauzer nusxalashga ruxsat bermadi — rasm yuklab olindi ⬇️');
+    } catch (e2) { if (e2 && e2.name === 'AbortError') return; toast('Rasmni nusxalab bo‘lmadi', true); }
+  }
+}
 let PHOTO; // undefined: o'zgarmagan, null: olib tashlandi, string: yangi rasm
 document.addEventListener('change', async e => {
   if (e.target.id === 'img-file') {
     const file = e.target.files[0], f = e.target.form; e.target.value = ''; if (!file || !f) return;
-    if (!/^image\//.test(file.type)) { toast('Faqat rasm tanlang', true); return; }
-    const c = DB.chats.find(x => x.id === f.dataset.id), u = me(), cap = $('#msg-in').value.trim();
-    if (!guard('msg', cap || 'rasm')) return save();
-    let img; try { img = await compressImage(file); } catch (err) { toast('Rasmni ochib bo‘lmadi', true); return; }
-    const replyTo = CH.reply && !String(CH.reply).startsWith('tmp') ? CH.reply : null;
-    c.msgs.push({ id: 'tmp' + uid(), tmp: true, uid: u.id, text: cap, img, t: now(), reacts: {} });
-    CH.reply = null; $('#msg-in').value = ''; render(); toast('Rasm yuborilmoqda…');
-    const r = await server({ t: 'msg', chat: c.id, img, body: cap, replyTo });
-    if (r.ok) toast('Rasm yuborildi 📷'); return;
+    return sendChatImage(file, f);
   }
   if (e.target.id === 'post-img') {
     const file = e.target.files[0]; e.target.value = ''; if (!file) return;

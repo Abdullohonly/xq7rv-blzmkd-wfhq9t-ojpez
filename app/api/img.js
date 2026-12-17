@@ -62,6 +62,12 @@ export default async function handler(req, res) {
   if (req.method !== 'GET') return send(res, 405, { error: 'method' });
   try {
     const q = req.query || {}, db = sql();
+    // 📋 rasmni nusxalash uchun: faqat kirgan foydalanuvchi, faqat o'zimizning R2 rasmlari (boshqa saytga proksi emas)
+    if (typeof q.src === 'string' && q.src) {
+      if (!/^https:\/\//.test(q.src) || !ALLOWED(q.src)) return send(res, 404, { error: 'not_found' });
+      const me = await currentUser(req); if (!me) return send(res, 401, { error: 'auth' });
+      return await out(res, q.src, 'private, max-age=86400');
+    }
     const u = Number(q.u), m = Number(q.m), p = Number(q.p), gp = Number(q.gp);
     if (Number.isSafeInteger(gp) && gp > 0) { // guruh rasmi: ommaviy (v= o'zgarsa yangisi olinadi)
       const [r] = await db`select photo from chats where id = ${gp} and kind = 'group'`;
