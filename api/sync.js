@@ -238,11 +238,35 @@ export default async function handler(req, res) {
     const peek = admin ? chats.filter(c => c.kind === 'group' && c.access === 'open').map(c => Number(c.id)) : [];
     const readable = [...new Set([...mem, ...peek])];
     let msgs = [], reacts = [], votes = [];
+    // 💬 Har bir chat uchun alohida iz: telefonda bori o'zgarmagan chatlarning xabarlari qayta yuborilmaydi
+    const mfMap = {}, sendM = new Set(), partM = new Set();
     if (need('m') && readable.length) {
+      const cmIn = new Map(String(q.cm || '').split(',').map(x => x.split(':')).filter(x => x.length === 2).map(([a, b]) => [Number(a), b]));
+      const cf = await db`select c.id as chat_id, concat_ws(':',
+          (select count(*) || '.' || coalesce(max(id), 0) || '.' || count(*) filter (where edited) || '.' || coalesce(sum(length(coalesce(xo::text, ''))), 0) || '.' || count(*) filter (where created_at > now()) || '.' || coalesce(sum(length(coalesce(body, ''))), 0) from messages where chat_id = c.id),
+          (select count(*) || '.' || coalesce(sum(hashtext(r.emoji || r.user_id)), 0) from reactions r join messages m on m.id = r.message_id where m.chat_id = c.id),
+          (select count(*) || '.' || coalesce(sum(v.opt), 0) from poll_votes v join messages m on m.id = v.message_id where m.chat_id = c.id),
+          (select coalesce(cleared_at::text, '') from chat_members where chat_id = c.id and user_id = ${uid}),
+          (select vanish::text from chats where id = c.id)) as f
+        from unnest(${readable}::bigint[]) as c(id)`;
+      const diff = [];
+      for (const r of cf) { const id = Number(r.chat_id), f = H(r.f + ':' + uid + SALT), [n, last] = String(r.f).split(':')[0].split('.').map(Number); mfMap[id] = f; if (cmIn.get(id) !== f) diff.push({ id, n: n || 0, last: last || 0, had: cmIn.get(id) }); }
+      // ⚡ Bitta javobda ~350 tagacha xabar: eng faol chatlar to'liq, qolganlari oxirgi 30 tasi ('p') yoki keyingi sync'ga qoladi.
+      // Yangi telefonda ham birinchi ochilish yengil bo'ladi (Workers CPU limiti); hammasi bir necha soniyada to'liq keladi.
+      let budget = q.lite ? 120 : 350; // lite: oldingi javob og'irlikdan yiqilgan — kichikroq bo'lak
+      for (const d of diff.sort((a, b) => b.last - a.last)) {
+        const full = Math.min(d.n, 300);
+        if (full <= budget) { sendM.add(d.id); budget -= full; continue; }
+        if (d.had === 'p') { mfMap[d.id] = 'p'; partM.add(d.id); continue; } // telefonda 30 tasi bor — kutib turadi
+        if (d.had === undefined && budget >= 30) { sendM.add(d.id); partM.add(d.id); mfMap[d.id] = 'p'; budget -= 30; continue; }
+        mfMap[d.id] = d.had === undefined ? undefined : 'p'; partM.add(d.id);
+      }
+    }
+    if (need('m') && sendM.size) {
       msgs = await db`select * from (select id, chat_id, user_id, body, is_game, is_sys, reply_to, edited, case when img like 'https://%' then img when img is not null then '' end as img_url, poll, fwd_user, xo, created_at,
-          row_number() over (partition by chat_id order by created_at desc) rn from messages where chat_id = any(${readable}::bigint[]) and (created_at <= now() or user_id = ${uid})
+          row_number() over (partition by chat_id order by created_at desc) rn from messages where chat_id = any(${[...sendM]}::bigint[]) and (created_at <= now() or user_id = ${uid})
           and created_at > coalesce((select cm.cleared_at from chat_members cm where cm.chat_id = messages.chat_id and cm.user_id = ${uid}), '-infinity'::timestamptz)
-          and (created_at > now() - interval '24 hours' or not exists (select 1 from chats vc where vc.id = messages.chat_id and vc.vanish))) x where rn <= 300 order by created_at`;
+          and (created_at > now() - interval '24 hours' or not exists (select 1 from chats vc where vc.id = messages.chat_id and vc.vanish))) x where rn <= case when chat_id = any(${[...partM, 0]}::bigint[]) then 30 else 300 end order by created_at`;
       if (msgs.length) {
         const mids = msgs.map(m => Number(m.id));
         [reacts, votes] = await Promise.all([
@@ -289,7 +313,7 @@ export default async function handler(req, res) {
     }
     const payload = {
       lv: need('l') ? (lv || null) : undefined,
-      me: Number(me.id), admin, maint: fpRow.maint || undefined, fs, g: gkey(admin, uvMe), on: (await onQ.catch(() => null)) || undefined,
+      me: Number(me.id), admin, maint: fpRow.maint || undefined, fs: partM.size ? KEYS.map(k => k === 'm' ? 'p' : F[k]).join('.') : fs, g: gkey(admin, uvMe), on: (await onQ.catch(() => null)) || undefined,
       users: !need('u') ? undefined : users.filter(u => !u.is_blocked || admin || Number(u.id) === uid).map(u => ({
         id: Number(u.id), u: u.username, name: u.name, bio: u.bio, color: u.color, system: u.is_system || undefined,
         blocked: u.is_blocked || undefined, joined: ms(u.created_at), photo: PUB(u.purl) || photoUrl(u.id, u.ph), // R2/Google rasmi — to'g'ridan-to'g'ri (server orqali emas: tezroq, CPU sarflanmaydi)
@@ -328,7 +352,7 @@ export default async function handler(req, res) {
           grecord: c.g2048_score ? { score: c.g2048_score, uid: Number(c.g2048_user) } : null,
           typing: isMember ? ms2.filter(m => m.typing && Number(m.user_id) !== uid).map(m => Number(m.user_id)) : [],
           muted: mine && mine.muted || undefined,
-          pin: c.pin_id ? 'm' + c.pin_id : null, read, msgs: !canRead ? [] : need('m') ? (byChat[c.id] || []) : undefined, full: canRead
+          pin: c.pin_id ? 'm' + c.pin_id : null, read, msgs: !canRead ? [] : need('m') && sendM.has(Number(c.id)) ? (byChat[c.id] || []) : undefined, mf: canRead ? mfMap[Number(c.id)] : undefined, full: canRead
         };
       }),
       dq: !need('d') ? undefined : dq[0] ? dq[0].body : null,
@@ -346,5 +370,5 @@ export default async function handler(req, res) {
     if (req.headers['if-none-match'] === tag) return res.status(304).end();
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.status(200).end(body);
-  } catch (e) { console.error('sync', e && (e.stack || e.message)); send(res, 500, { error: 'server' }); }
+  } catch (e) { send(res, 500, { error: 'server' }); }
 }
