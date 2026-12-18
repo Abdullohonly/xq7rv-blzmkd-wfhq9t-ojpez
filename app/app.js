@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.79.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.79.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -1137,7 +1137,7 @@ function plusHub(u, until) {
       ${W('🚀', 'Boost — postni tepaga chiqarish', 'Postingiz ⋯ menyusi → Boost (kuniga 1 marta, 1 soat)', 'boost')}
       ${W('😎', 'Maxsus stikerlar', 'Chat → pastdagi 🎨 tugma → Lahzam+ stikerlari', 'stk')}
       ${W('⏳', 'Yo‘qoladigan xabarlar', 'Shaxsiy chat → tepadagi ⏳ tugma', 'vanish')}
-      ${W('🖼', '2 ta rasm va uzun post', 'Post yozish oynasi → rasmdan keyin «+ 2-rasm»', 'post')}
+      ${W('🖼', '2 ta rasm va uzun post', 'Post yozish oynasi → «Rasm» → 2 ta rasmni birga tanlang', 'post')}
       ${W('⏳', 'Kuniga 8 ta Lahza', 'Ochiq maydon → tepadagi Lahza doirasi', 'lahza')}
       ${W('🔁', 'Lahzani qayta olish', 'Lahza suratga olinayotganda «Qayta olish»', 'lv')}
       ${W('🔗', 'Bio’da havola', 'Profil → Tahrirlash → Bio', 'bio')}
@@ -1728,7 +1728,7 @@ function composeForm() {
       <div class="row" style="gap:6px">${CMP.poll.opts.length < 4 ? '<button type="button" class="cd-chip" data-act="ppadd">+ Variant</button>' : ''}<button type="button" class="cd-chip" data-act="cmppoll">✕ Olib tashlash</button></div></div>` : ''}
     ${CMP.quote ? `<div class="cmp-quote"><button type="button" class="cmp-x" data-act="cmpunquote" aria-label="Iqtibosni olib tashlash">✕</button>${quoteCard(CMP.quote)}</div>` : ''}
     <div class="cd-chips">
-      <label class="cd-chip cd-img" aria-label="Rasm qo‘shish"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>Rasm<input type="file" accept="image/*" id="post-img" class="sr"></label>
+      <label class="cd-chip cd-img" aria-label="Rasm qo‘shish"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>Rasm<input type="file" accept="image/*" id="post-img" class="sr"${(me() || {}).star ? ' multiple' : ''}></label>
       <label class="cd-chip" title="24 soatdan keyin yo‘qoladi"><input type="checkbox" id="post-lahza" class="sr"><span>⏳ Lahza</span></label>
       <button type="button" class="cd-chip${CMP.poll ? ' on' : ''}" data-act="cmppoll">📊 So‘rovnoma</button>
       ${u.star ? `<button type="button" class="cd-chip${CMP.at ? ' on' : ''}" data-act="cmpsched">⏰ ${CMP.at ? new Date(CMP.at).toLocaleString('uz-UZ', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Keyinroq'}</button>` : ''}
@@ -3896,7 +3896,7 @@ document.addEventListener('submit', async e => {
 });
 
 let POSTIMG = null, POSTIMG2 = null; // postga tanlangan rasm(lar) (siqilgan); 2-rasm ✦ Lahzam+
-const pprevHtml = () => POSTIMG ? `<div class="pprev-row"><div class="pprev"><img src="${POSTIMG}" alt="Tanlangan rasm"><button type="button" data-act="postimg-x" aria-label="Rasmni olib tashlash">✕</button></div>${POSTIMG2 ? `<div class="pprev"><img src="${POSTIMG2}" alt="2-rasm"><button type="button" data-act="postimg2-x" aria-label="2-rasmni olib tashlash">✕</button></div>` : me() && me().star ? '<label class="pprev-add" aria-label="2-rasm qo‘shish">+ 2-rasm<span class="muted">✦ Lahzam+</span><input type="file" id="post-img2" accept="image/*" class="sr"></label>' : ''}</div>` : '';
+const pprevHtml = () => POSTIMG ? `<div class="pprev-row"><div class="pprev"><img src="${POSTIMG}" alt="Tanlangan rasm"><button type="button" data-act="postimg-x" aria-label="Rasmni olib tashlash">✕</button></div>${POSTIMG2 ? `<div class="pprev"><img src="${POSTIMG2}" alt="2-rasm"><button type="button" data-act="postimg2-x" aria-label="2-rasmni olib tashlash">✕</button></div>` : me() && me().star ? '<label class="pprev-add ic" aria-label="Yana rasm qo‘shish"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><input type="file" id="post-img2" accept="image/*" class="sr"></label>' : ''}</div>` : '';
 
 
 /* 📷 Chatga rasm yuborish — fayl tanlash uchun (Ctrl+V va sudrab tashlash esa avval qo'yadi, keyin yuboriladi) */
@@ -3985,9 +3985,9 @@ document.addEventListener('change', async e => {
     return sendChatImage(file, f);
   }
   if (e.target.id === 'post-img') {
-    const file = e.target.files[0]; e.target.value = ''; if (!file) return;
-    if (!/^image\//.test(file.type)) { toast('Faqat rasm tanlang', true); return; }
+    const all = [...e.target.files], fs = all.filter(f => /^image\//.test(f.type)), file = fs[0]; e.target.value = ''; if (!file) { if (all.length) toast('Faqat rasm tanlang', true); return; }
     try { POSTIMG = await compressImage(file); } catch (err) { toast('Rasmni ochib bo‘lmadi', true); return; }
+    if (fs[1] && me() && me().star) { try { POSTIMG2 = await compressImage(fs[1]); } catch (err) {} } // ✦ ikkita rasm bir yo'la tanlansa, ikkalasi ham qo'yiladi
     const pv = $('#post-prev'); if (pv) pv.innerHTML = pprevHtml();
     return;
   }

@@ -2019,3 +2019,7 @@ html.gcur :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[t
 .pm3.pm-own .stats+.row .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
 .pm3.pm-own .pmain>*{align-self:stretch}
 .pm3.pm-own .pmain>.link-btn,.pm3.pm-own .pmain>.tag,.pm3.pm-own .pmain>.ct-real{align-self:flex-start}
+.pprev-add.ic{flex:0 0 90px;width:90px;height:90px;min-height:0;color:var(--mute)}
+.pprev-add.ic{align-self:flex-start;margin-top:10px}
+.ph-tabs{background:var(--bg);padding:6px 0;margin-top:-6px;box-shadow:0 8px 12px -10px rgba(0,0,0,.35)}
+.ph-tabs{top:calc(58px + env(safe-area-inset-top));padding-top:12px;margin-top:-12px}
