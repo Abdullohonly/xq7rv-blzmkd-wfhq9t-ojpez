@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.76.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.77.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -1118,8 +1118,40 @@ function plusPrices(u, active, until) {
     <div class="plans3">${small}</div>
     ${members >= 5 ? `<p class="muted" style="margin:0;font-size:13.5px;text-align:center">🌟 ${members} kishi allaqachon Lahzam+ a’zosi</p>` : ''}`;
 }
+// ✦ Lahzam+ boshqaruvi: a'zolar uchun hammasi bir joyda — holat, jonli ko'rinish, 3 qadamli sozlash, imkoniyatlar qayerdaligi
+function plusHub(u, until) {
+  const S = SESSION || {}, owner = isOwnerSession(), left = until && !owner ? Math.max(0, Math.ceil((new Date(until).getTime() - Date.now()) / 864e5)) : null;
+  let acc = ''; try { acc = localStorage.getItem('lz_acc') || ''; } catch (e) {}
+  const steps = [['Nametag rangini tanlang', !!S.starColor, 'set-nametag'], ['Profil muqovasini qo‘ying', !!S.cover, 'set-cover'], ['Ilova rangini tanlang', !!acc, 'set-acc']], done = steps.filter(x => x[1]).length;
+  const pv = { ...u, starColor: S.starColor || u.starColor || 'tilla' };
+  const W = (ico, t, where, to) => `<button class="li perk-go ph-perk" style="width:100%;text-align:left" data-act="plusgo" data-to="${to}"><span class="perk-i">${ico}</span><span style="flex:1;min-width:0"><b>${t}</b><span class="muted ph-where">📍 ${where}</span></span><span class="ph-show">Ko‘rsat ›</span></button>`;
+  return `<div class="shell">${backBar('✦ Lahzam+ boshqaruvi')}<div class="pad stack">
+    <div class="card ph-status"><span class="ph-st-ic">${STAR_I.replace('width="13" height="13"', 'width="30" height="30"')}</span><span style="flex:1;min-width:0"><b>Lahzam+ faol</b><span class="ph-st-s">${owner ? 'Cheksiz' : left != null ? `${uzDate(new Date(until).getTime(), true)} gacha · <b>${left} kun</b> qoldi` : 'Faol'}</span>${left != null ? `<i class="ph-bar"><em style="width:${Math.min(100, Math.round(left / 30 * 100))}%"></em></i>` : ''}</span><a class="btn ph-ext" href="${PLUS_BUY}" target="_blank" rel="noopener">Uzaytirish</a></div>
+    <div class="card ph-prev"><div class="ph-cover" style="${coverCss(S.cover) || 'background:linear-gradient(135deg,#2a2a2a,#121212)'}"></div><div class="ph-who">${avatar(u, 64)}<span style="min-width:0"><span class="ph-nm">${NM0(pv, true)}</span><span class="muted" style="display:block">@${esc(u.u)}</span></span></div><p class="muted ph-prev-t">👀 Boshqalar profilingizni shunday ko‘radi — pastda tanlaganingiz shu yerda darhol ko‘rinadi</p></div>
+    ${done < 3 ? `<div class="card ph-steps"><b>🚀 Lahzam+ ni 3 qadamda sozlang · ${done}/3</b>${steps.map(([t, ok, id], i) => `<button class="ph-step${ok ? ' ok' : ''}" data-act="phjump" data-id="${id}"><span class="ph-n">${ok ? '✓' : i + 1}</span><span style="flex:1;text-align:left">${t}</span>${ok ? '' : '<span class="ph-show">Tanlash ›</span>'}</button>`).join('')}</div>` : ''}
+    <nav class="seg ph-tabs" aria-label="Bo‘limlar"><button data-act="phjump" data-id="ph-look">🎨 Ko‘rinish</button><button data-act="phjump" data-id="set-hide">🔒 Maxfiylik</button><button data-act="phjump" data-id="ph-where">⚡ Qayerda?</button></nav>
+    <div id="ph-look">${starSettings(u)}</div>
+    <h3 class="set-h" id="ph-where">⚡ Imkoniyatlar qayerda?</h3>
+    <p class="muted" style="margin:-4px 0 0;font-size:14px">«Ko‘rsat»ni bossangiz — o‘sha joyga olib borib, tugmani yoritib beraman.</p>
+    <div class="card" style="padding:4px 16px">
+      ${W('🚀', 'Boost — postni tepaga chiqarish', 'Postingiz ⋯ menyusi → Boost (kuniga 1 marta, 1 soat)', 'boost')}
+      ${W('😎', 'Maxsus stikerlar', 'Chat → pastdagi 🎨 tugma → Lahzam+ stikerlari', 'stk')}
+      ${W('⏳', 'Yo‘qoladigan xabarlar', 'Shaxsiy chat → tepadagi ⏳ tugma', 'vanish')}
+      ${W('🖼', '2 ta rasm va uzun post', 'Post yozish oynasi → rasmdan keyin «+ 2-rasm»', 'post')}
+      ${W('⏳', 'Kuniga 8 ta Lahza', 'Ochiq maydon → tepadagi Lahza doirasi', 'lahza')}
+      ${W('🔁', 'Lahzani qayta olish', 'Lahza suratga olinayotganda «Qayta olish»', 'lv')}
+      ${W('🔗', 'Bio’da havola', 'Profil → Tahrirlash → Bio', 'bio')}
+      ${W('👥', 'Ikkinchi akkaunt', 'Profil tugmasini bosib turing (kompyuterda o‘ng tugma)', 'acc2')}
+      ${W('🔒', 'Faqat Gmail bilan kirish', 'Sozlamalar → Akkaunt', 'gonly')}
+      ${W('🎁', 'Sovg‘alar', 'Sovg‘alar sahifasi', 'gifts')}</div>
+    <p class="muted" style="margin:0;font-size:13px;text-align:center">😍 3 ta reaksiya va 🔗 ishlaydigan havolalar o‘zi ishlaydi — hech narsa yoqish shart emas.</p>
+    ${plusPrices(u, true, until)}
+    <a class="btn acc full" style="height:54px;border-radius:999px;font-size:16px" href="${PLUS_BUY}" target="_blank" rel="noopener">Muddatni uzaytirish · Telegram</a>
+  </div></div>`;
+}
 function starPage() {
   const u = me(), active = u && u.star, until = SESSION && SESSION.starUntil;
+  if (active) return plusHub(u, until);
   const perk = (ico, t, d, to) => active && to ? `<button class="li perk-go" style="width:100%;text-align:left" data-act="plusgo" data-to="${to}"><span class="perk-i">${ico}</span><span style="flex:1"><b>${t}</b><span class="muted" style="display:block;font-size:14px">${d}</span></span>›</button>` : `<div class="li"><span class="perk-i">${ico}</span><span style="flex:1"><b>${t}</b><span class="muted" style="display:block;font-size:14px">${d}</span></span></div>`;
   const plan = (t, pr, sub, best) => `<div class="card plan${best ? ' best' : ''}">${best ? `<span class="badge-best">${best}</span>` : ''}<span class="muted">${t}</span><b>${pr}</b><span class="muted" style="font-size:13px">${sub}</span></div>`;
   return `<div class="shell">${backBar('✦ Lahzam+')}<div class="pad stack">
@@ -2482,7 +2514,7 @@ function settings(sec) {
       <div class="li set-row" style="flex-wrap:wrap"><span style="flex:1;min-width:160px"><b>🔠 Matn o‘lchami</b><span class="muted" style="display:block">Postlar va xabarlar</span></span>
         <div class="seg" style="grid-template-columns:repeat(3,64px)">${[['sm', 'A-'], ['md', 'A'], ['lg', 'A+']].map(([k, l]) => `<button type="button" class="${fs === k ? 'on' : ''}" data-act="fs" data-v="${k}" aria-pressed="${fs === k}">${l}</button>`).join('')}</div></div>
     </div>`);
-  if (sec === 'plus') return box('✦ Lahzam+', u.star ? 'Shaxsiylashtirish' : 'Obuna', u.star ? starSettings(u) : starPromo());
+  if (sec === 'plus') return box('✦ Lahzam+', u.star ? 'Shaxsiylashtirish' : 'Obuna', u.star ? `<a href="/plus" data-link class="card ph-link"><span style="font-size:24px">✦</span><span style="flex:1"><b>Lahzam+ boshqaruvi</b><span class="muted" style="display:block">Holat, jonli ko‘rinish va barcha imkoniyatlar qayerdaligi — bir joyda</span></span>›</a>` + starSettings(u) : starPromo());
   if (sec === 'yordam') return box('Yordam va ma’lumot', 'Hujjatlar, o‘yinlar, tanishuv', `<div class="card st-card">
       <a href="/yangiliklar" data-link class="li set-row"><span style="flex:1"><b>✨ Lahzam Updates</b><span class="muted" style="display:block">Ilovada nimalar yangilandi</span></span>${unreadUpdates() ? `<span class="dot">${unreadUpdates()}</span>` : '›'}</a>
       ${standalone() ? '' : `<button class="li set-row" style="width:100%;text-align:left" data-act="install"><span style="flex:1"><b>📲 Ilovani o‘rnatish</b><span class="muted" style="display:block">Lahzam telefon ekraningizda alohida ilova bo‘ladi</span></span>›</button>`}
@@ -3637,8 +3669,9 @@ document.addEventListener('click', async e => {
     case 'vanish': { const c = DB.chats.find(x => x.id === id); if (!c) break; if (!u.star) { closeSheet(); go('/plus'); toast('Yo‘qoladigan xabarlar ✦ Lahzam+ a’zolari uchun'); break; } closeSheet(); c.vanish = !c.vanish; render(); server({ t: 'vanish', chat: c.id, on: c.vanish }, c.vanish ? '⏳ Yangi xabarlar 24 soatdan keyin o‘chadi' : 'Yo‘qoladigan xabarlar o‘chirildi'); break; }
     case 'acc': { if (!u.star) break; try { localStorage.setItem('lz_acc', el.dataset.v); } catch (e) {} const y = scrollY; render(); scrollTo(0, y); break; }
     case 'cbg': { if (!u.star) break; try { localStorage.setItem('lz_cbg', el.dataset.v); } catch (e) {} const y = scrollY; render(); scrollTo(0, y); break; }
+    case 'phjump': { const t = document.getElementById(el.dataset.id); if (t) { t.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }); t.classList.remove('hl-flash'); void t.offsetWidth; t.classList.add('hl-flash'); setTimeout(() => t.classList.remove('hl-flash'), 1600); } break; }
     case 'plusgo': { const to = el.dataset.to, me1 = me();
-      const T = { gifts: ['/sovgalar', '.g-banner.plus'], acc: ['/sozlamalar/plus', '#set-acc'], cbg: ['/sozlamalar/plus', '#set-cbg'], nametag: ['/sozlamalar/plus', '#set-nametag'], cover: ['/sozlamalar/plus', '#set-cover'], gonly: ['/sozlamalar/akkaunt', '#set-gonly'], hide: ['/sozlamalar/plus', '#set-hide'], chun: ['/sozlamalar/plus', '#set-chun'], stats: ['/sozlamalar/plus', '#set-stats'],
+      const T = { gifts: ['/sovgalar', '.g-banner.plus'], acc: ['/plus', '#set-acc'], cbg: ['/plus', '#set-cbg'], nametag: ['/plus', '#set-nametag'], cover: ['/plus', '#set-cover'], gonly: ['/sozlamalar/akkaunt', '#set-gonly'], hide: ['/plus', '#set-hide'], chun: ['/plus', '#set-chun'], stats: ['/plus', '#set-stats'],
         post: ['/', '.home-new', '✍️ Post yozing: 1500 belgi va 2 ta rasm'], lahza: ['/', '.lz-ring, .lv-card', '⏳ Kuniga 8 tagacha Lahza'], lv: ['/', '.lv-card', '🔁 Lahza vaqtida “Qayta olish” tugmasi chiqadi'], boost: ['/', '.card[data-post] [data-act="postmenu"]', '🚀 Postingizning ⋯ menyusida “Boost”'],
         stk: ['/shaxsiy', '.dock [href="/shaxsiy"], .side [href="/shaxsiy"]', '😎 Chatda 🎨 tugmasini bosing: pastda Lahzam+ stikerlari'], vanish: ['/shaxsiy', '.dock [href="/shaxsiy"], .side [href="/shaxsiy"]', '⏳ Shaxsiy chatni oching: tepadagi ⏳ tugmasi'],
         bio: ['/@' + me1.u, '[data-act="editprofile"], .pmain p', '🔗 Profilni tahrirlab bio’ga havola yozing'], acc2: ['/', '.dock .dk-me, .side-me', '👥 Profil tugmasini bosib turing (kompyuterda o‘ng tugma)'] }[to];
