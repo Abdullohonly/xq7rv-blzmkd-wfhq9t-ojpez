@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.75.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.76.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -4815,4 +4815,39 @@ document.addEventListener('error', e => { const v = e.target; if (!v || v.tagNam
 window.__rl = 1; // birinchi chizish bu bo'limdan oldin bo'lgan bo'lsa — /reels yoki /r/ID qayta chiziladi
 if (route()[0] === 'reels') render();
 
+})();
+
+/* 🖱 Glitch uchqun kursor: sichqoncha bilan ishlaydigan kompyuterlarda. Bosiladigan joyda glitch kvadrat, harakatda uchqunlar, bosganda glitch portlash */
+(() => {
+  const fine = matchMedia('(hover:hover) and (pointer:fine)'); if (!fine.matches) return;
+  const root = document.documentElement; root.classList.add('gcur');
+  const PTR = 'a,button,[data-act],label,summary,select,[role=button],[role=tab],[role=menuitem]';
+  let lastT = null;
+  document.addEventListener('pointerover', e => {
+    if (e.pointerType !== 'mouse' || e.target === lastT) return; lastT = e.target;
+    root.classList.remove('gptr');
+    const t = e.target; if (!(t instanceof Element)) return;
+    if (t.closest('input,textarea,[contenteditable=true]')) return;
+    if (t.closest(PTR) || getComputedStyle(t).cursor === 'pointer') root.classList.add('gptr');
+  }, true);
+  document.addEventListener('pointerleave', () => root.classList.remove('gptr'));
+  const RM = matchMedia('(prefers-reduced-motion: reduce)');
+  const cv = document.createElement('canvas'); cv.id = 'gspark'; cv.setAttribute('aria-hidden', 'true'); document.body.appendChild(cv);
+  const cx = cv.getContext('2d'), Q = [], C = ['#00F0FF', '#FF2BD6', '#FF5A1F', '#FFB020', '#ffffff'];
+  let dpr = 1, raf = 0, lx = null, ly = null;
+  const fit = () => { dpr = Math.min(1.5, devicePixelRatio || 1); cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0); };
+  fit(); addEventListener('resize', fit);
+  const emit = (x, y, n, burst) => { if (Q.length > 260) return; for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, sp = burst ? 2 + Math.random() * 5 : Math.random() * 1.4; Q.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp + (burst ? 0 : .35), l: 1, c: C[Math.random() * 5 | 0], s: 1.5 + Math.random() * 2.5, b: Math.random() < (burst ? .6 : .28) }); } if (!raf) raf = requestAnimationFrame(loop); };
+  const loop = () => {
+    raf = 0; cx.clearRect(0, 0, innerWidth, innerHeight);
+    for (let i = Q.length - 1; i >= 0; i--) { const p = Q[i]; p.x += p.vx; p.y += p.vy; p.vx *= .97; p.vy *= .97; p.l -= .028; if (p.l <= 0) { Q.splice(i, 1); continue; }
+      cx.globalAlpha = p.l;
+      if (p.b) { const jx = Math.random() < .15 ? (Math.random() - .5) * 10 : 0, w = p.s * 3.2 * (Math.random() < .2 ? 2.4 : 1), h = p.s * 1.1;
+        cx.fillStyle = '#00F0FF'; cx.fillRect(p.x + jx - 1.5, p.y, w, h); cx.fillStyle = '#FF2BD6'; cx.fillRect(p.x + jx + 1.5, p.y, w, h); cx.fillStyle = p.c; cx.fillRect(p.x + jx, p.y, w, h); }
+      else { cx.fillStyle = p.c; cx.beginPath(); cx.arc(p.x, p.y, p.s * p.l, 0, 7); cx.fill(); } }
+    cx.globalAlpha = 1; if (Q.length) raf = requestAnimationFrame(loop);
+  };
+  addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || RM.matches) return; const sp = lx == null ? 0 : Math.hypot(e.clientX - lx, e.clientY - ly); lx = e.clientX; ly = e.clientY; emit(lx, ly, 1 + Math.min(4, sp / 8 | 0), false); }, { passive: true });
+  addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || RM.matches) return; emit(e.clientX, e.clientY, e.target instanceof Element && e.target.closest(PTR) ? 46 : 18, true); }, { passive: true });
+  document.addEventListener('mouseleave', () => { lx = ly = null; });
 })();
