@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.76.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.76.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -4166,17 +4166,13 @@ function updAuto(sec) {
     updGo();
   }, 500);
 }
+let UPD_HID = 0;
 function updPrompt(v) {
-  // 🤫 Yangi versiya: hech qanday oyna chiqmaydi. Ilova fonga o'tganda (boshqa ilovaga o'tsangiz, ekran o'chsa)
-  // jimgina yangilanadi — keyingi ochganingizda hammasi bitta yangilanishda tayyor bo'ladi. Yozayotgan/o'ynayotgan bo'lsangiz kutadi.
+  // ✨ Yangi versiya: pastda “Yangi versiya tayyor” oynasi chiqadi va 10 soniyada o'zi yangilaydi.
+  // Yozayotgan bo'lsangiz yoki o'yin/Reels ochiq bo'lsa — tugatguningizcha kutadi. Ilova fonga o'tsa, jimgina yangilanadi.
   if (v) UPD_V = v;
-  if (UPD_W) return; UPD_W = 1;
-  const tryNow = () => { if (!document.hidden || busy() || !!document.querySelector('.game-wrap')) return; try { sessionStorage.setItem('lahzam_upd', 'q'); } catch (e) {} location.reload(); };
-  document.addEventListener('visibilitychange', tryNow);
-}
-function updPromptOld(v) {
-  if (v) UPD_V = v;
-  if (playing()) { clearTimeout(UPD_W); UPD_W = setTimeout(() => updPrompt(''), 3000); return; } // o'yin paytida oyna ham chiqmaydi
+  if (!UPD_HID) { UPD_HID = 1; document.addEventListener('visibilitychange', () => { if (!document.hidden || busy() || !!document.querySelector('.game-wrap')) return; try { sessionStorage.setItem('lahzam_upd', UPD_V || 'q'); } catch (e) {} location.reload(); }); }
+  if (playing()) { clearTimeout(UPD_W); UPD_W = setTimeout(() => updPrompt(''), 3000); return; } // o'yin paytida oyna chiqmaydi
   if (document.getElementById('upd-pr') || UPD_T) return;
   const d = document.createElement('div'); d.id = 'upd-pr'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Yangi versiya');
   d.innerHTML = `<div class="upd-pr-in"><span class="upd-pr-ic">✨</span><span style="flex:1;min-width:0"><b>Yangi versiya tayyor</b><span class="upd-pr-s">${UPD_V ? 'v' + UPD_V + ' · ' : ''}10 soniyada o‘zi yangilanadi</span></span>
@@ -4208,7 +4204,7 @@ function showUpd(v) {
 setTimeout(() => { const o = document.getElementById('upd-ov'); let v = null; try { v = sessionStorage.getItem('lahzam_upd'); sessionStorage.removeItem('lahzam_upd'); } catch (e) {}
   if (o) { o.classList.add('done'); setTimeout(() => o.remove(), 500); if (v && v.length > 1) toast(`Lahzam v${v} ga yangilandi ✨`); } }, 600);
 setTimeout(() => { let f = null; try { f = sessionStorage.getItem('lahzam_icon_done'); sessionStorage.removeItem('lahzam_icon_done'); } catch (e) {} if (f && SESSION) iconHelp(); }, 1200);
-checkBuild(); setInterval(() => document.visibilityState === "visible" && Date.now() - LAST_ACT < IDLE_MS && checkBuild(), 180e3); // 3 daqiqada bir
+checkBuild(); setInterval(() => document.visibilityState === "visible" && Date.now() - LAST_ACT < IDLE_MS && checkBuild(), 60e3); // daqiqada bir (statik fayl — server yuklanmaydi)
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkBuild(); });
 // Avtomatik yangilanish: yangi versiya chiqsa, telefon o'zi aniqlaydi va sahifani yangilaydi
 if ('serviceWorker' in navigator) addEventListener('load', () => {
