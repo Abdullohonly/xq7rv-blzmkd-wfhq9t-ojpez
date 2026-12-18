@@ -1993,3 +1993,29 @@ html.gcur :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[t
 :root.mono .st-ic{background:var(--soft)!important;color:var(--ink)!important;box-shadow:inset 0 0 0 1px var(--line)}
 .card.star-hero{background:linear-gradient(135deg,#121212,#3a2a0c)!important;color:#fff!important}
 :root.mono .card.star-hero{background:linear-gradient(135deg,#1c1c1f,#050505)!important}
+/* 👑 Owner profili — «Oq minimal»: toza oq-qora, chapga tekislangan, katta ism */
+.pm3.pm-own .phead{height:calc(150px + env(safe-area-inset-top))!important;background:var(--soft)!important;border-radius:0;border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) 8px 6px;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.pm3.pm-own .phead .ibtn{background:transparent;color:var(--ink)}
+.center .pm3.pm-own .phead{border-radius:24px;border:1px solid var(--line)}
+.po-lbl{position:absolute;right:16px;bottom:12px;font:700 10px/1 ui-monospace,"SF Mono",Menlo,Consolas,monospace;letter-spacing:.14em;color:var(--mute);z-index:2}
+.pm3.pm-own .pmain{display:flex!important;flex-direction:column;align-items:stretch;text-align:left;margin-top:-44px!important;padding:0 20px}
+.po-top{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;width:100%}
+.po-top .pav{position:relative;z-index:2}
+.pm3.pm-own .po-top .av{width:88px!important;height:88px!important;font-size:34px!important;font-weight:800;border:0;box-shadow:0 0 0 4px var(--bg)}
+.pm3.pm-own .po-top .av:not(:has(img)){background:var(--ink)!important;color:var(--bg)}
+.pm3.pm-own .po-top .cam{transform:scale(.8);transform-origin:bottom right}
+.po-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--ink);color:var(--bg);font:700 11px/1.2 ui-monospace,"SF Mono",Menlo,Consolas,monospace;letter-spacing:.1em;margin-bottom:6px;white-space:nowrap}
+.pm3.pm-own .pmain>.pname{margin-top:12px;padding:0;justify-content:flex-start;font-family:var(--brand);font-weight:800;font-size:38px;line-height:1.05;letter-spacing:-.035em}
+.po-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:420px){.pm3.pm-own .pmain>.pname{font-size:34px}}
+.pm3.pm-own .pmain>.pm-sub{margin-top:4px!important}
+.pm3.pm-own .pmain>p{color:var(--mute);opacity:1;font-size:14.5px;line-height:1.5;max-width:none!important;margin-top:8px!important}
+.pm3.pm-own .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:16px 20px 0}
+.pm3.pm-own .stat{display:flex;flex-direction:column;align-items:flex-start;gap:2px;font-weight:500}
+.pm3.pm-own .stat b{font-size:20px;letter-spacing:-.02em}
+.pm3.pm-own .stat span{font-size:12px}
+.pm3.pm-own .stats+.row{margin:16px 20px 0!important;gap:10px!important}
+.pm3.pm-own .stats+.row .btn{height:46px;border-radius:999px}
+.pm3.pm-own .stats+.row .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.pm3.pm-own .pmain>*{align-self:stretch}
+.pm3.pm-own .pmain>.link-btn,.pm3.pm-own .pmain>.tag,.pm3.pm-own .pmain>.ct-real{align-self:flex-start}

@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.78.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.79.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -2353,14 +2353,17 @@ function profile(name) {
       <div class="card"><b>Kuzatuvchilar</b>${fl.map(f => `<a href="/@${esc(user(f).u)}" data-link class="li">${avatar(user(f), 40)}<span style="flex:1"><b>${NM(user(f))}</b>${founderPill(user(f))}<span class="muted" style="display:block">@${esc(user(f).u)}</span></span></a>`).join('') || '<p class="muted">Hali kuzatuvchi yo‘q.</p>'}</div></div>${u ? dock('') : ''}</div>`;
   }
   const pinP = p.star && p.pin && DB.posts.find(x => x.id === p.pin);
-  const hasCover = !!(p.star && p.cover) || !!(me() && GOWN[p.id] && GOWN[p.id].list && GOWN[p.id].list.length);
-  return `<div class="shell pm3${hasCover ? ' pm3-cv' : ''}">
-    <div class="phead${me() && GOWN[p.id] && GOWN[p.id].list && GOWN[p.id].list.length ? ' has-g' : ''}" style="${p.star && p.cover ? coverCss(p.cover) : ''}">${giftCover(p)}<button class="ibtn" data-act="back" aria-label="Orqaga">${I.back}</button>
+  const ownr = !!p.owner; // 👑 Owner profili: «Oq minimal» dizayn (oq-qora, toza)
+  const hasCover = !ownr && (!!(p.star && p.cover) || !!(me() && GOWN[p.id] && GOWN[p.id].list && GOWN[p.id].list.length));
+  const pAv = s => ownr ? avatar({ ...p, _in: 1 }, s) : avatar(p, s);
+  return `<div class="shell pm3${hasCover ? ' pm3-cv' : ''}${ownr ? ' pm-own' : ''}">
+    <div class="phead${!ownr && me() && GOWN[p.id] && GOWN[p.id].list && GOWN[p.id].list.length ? ' has-g' : ''}" style="${!ownr && p.star && p.cover ? coverCss(p.cover) : ''}">${ownr ? '<span class="po-lbl" aria-hidden="true">LAHZAM · OWNER</span>' : giftCover(p)}<button class="ibtn" data-act="back" aria-label="Orqaga">${I.back}</button>
       ${own ? `<div class="row" style="gap:6px"><button class="ibtn" data-act="proflink" aria-label="Profil havolasi">🔗</button><button class="ibtn" data-act="qr" aria-label="QR kod"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></button><button class="ibtn" data-act="logoutask" aria-label="Akkauntdan chiqish"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l5-5-5-5M15 12H4"/></svg></button><a href="/sozlamalar" data-link class="ibtn" aria-label="Sozlamalar">${I.gear}</a></div>` : ''}</div>
-    <div class="pmain"><span class="pav">${own ? `<span class="av-edit">${p.photo ? `<button class="av-open" data-act="avview" data-src="${esc(p.photo)}" data-n="${esc(p.name)}" aria-label="Profil rasmini ochish">${avatar(p, 112)}</button>` : `<button class="av-open" data-act="editprofile" aria-label="Profil rasmini qo‘yish">${avatar(p, 112)}</button>`}<button class="cam" data-act="editprofile" aria-label="Profil rasmini almashtirish">📷</button></span>`
-      : p.photo ? `<button class="av-open" data-act="avview" data-src="${esc(p.photo)}" data-n="${esc(p.name)}" aria-label="Profil rasmini ochish">${avatar(p, 112)}</button>` : avatar(p, 112)}</span>
-      <div class="pname">${NM(p, true)}</div>${p.cn && !own ? `<button class="ct-real" data-act="contact" data-id="${p.id}">📇 Kontaktingiz · asl ismi: <b>${esc(p.rname)}</b></button>` : ''}
-      <div class="row pm-sub" style="justify-content:center;gap:8px;margin-top:2px"><span class="muted" style="font-size:14px">@${esc(p.u)}</span>${p.owner ? OWNER_PILL : (p.badge || isFounder(p)) ? badgeHtml(p) : ''}${elchiPill(p)}${p.star && !p.owner ? '<a href="/plus" data-link class="founder star-pill">✦ Lahzam+</a>' : ''}</div>
+    <div class="pmain">${ownr ? '<div class="po-top">' : ''}<span class="pav">${own ? `<span class="av-edit">${p.photo ? `<button class="av-open" data-act="avview" data-src="${esc(p.photo)}" data-n="${esc(p.name)}" aria-label="Profil rasmini ochish">${pAv(112)}</button>` : `<button class="av-open" data-act="editprofile" aria-label="Profil rasmini qo‘yish">${pAv(112)}</button>`}<button class="cam" data-act="editprofile" aria-label="Profil rasmini almashtirish">📷</button></span>`
+      : p.photo ? `<button class="av-open" data-act="avview" data-src="${esc(p.photo)}" data-n="${esc(p.name)}" aria-label="Profil rasmini ochish">${pAv(112)}</button>` : pAv(112)}</span>
+${ownr ? '<span class="po-pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>LAHZAM ASOSCHISI</span></div>' : ''}
+      <div class="pname">${ownr ? `<span class="po-name">${esc(p.name)}</span>` : NM(p, true)}</div>${p.cn && !own ? `<button class="ct-real" data-act="contact" data-id="${p.id}">📇 Kontaktingiz · asl ismi: <b>${esc(p.rname)}</b></button>` : ''}
+      <div class="row pm-sub" style="justify-content:center;gap:8px;margin-top:2px"><span class="muted" style="font-size:14px">@${esc(p.u)}</span>${p.owner ? '' : (p.badge || isFounder(p)) ? badgeHtml(p) : ''}${elchiPill(p)}${p.star && !p.owner ? '<a href="/plus" data-link class="founder star-pill">✦ Lahzam+</a>' : ''}</div>
       ${medalsOf(p.id).length ? `<a href="/oyinlar" data-link class="medals">${medalsOf(p.id).map(x => `<span>${x.m} ${esc(x.g)}</span>`).join('')}</a>` : ''}
       ${p.bd || p.sk ? `<div class="row" style="justify-content:center;gap:6px;margin-top:8px;flex-wrap:wrap">${p.sk ? `<span class="pchip" title="Kun savoliga ketma-ket javob bergan kunlar">🔥 ${p.sk} kun</span>` : ''}${p.bd ? `<span class="pchip${bdToday(p.bd) ? ' bd-on' : ''}">${bdToday(p.bd) ? '🎉 Bugun tug‘ilgan kuni!' : '🎂 ' + bdText(p.bd)}</span>` : ''}</div>` : ''}
       ${p.bio ? `<p style="margin:10px 0 0;max-width:320px">${linkify(p.bio, canLink(p))}</p>` : ''}
