@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.77.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.78.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -867,7 +867,7 @@ function render() {
   ctxClose();
   document.documentElement.dataset.theme = DB.theme; glassApply(); if (DB.script && !SCR_ON) { SCR_ON = 1; queueMicrotask(scrApply); }
   document.documentElement.dataset.fs = DB.fs || 'md';
-  { let a = '', cb = ''; try { a = localStorage.getItem('lz_acc') || ''; cb = localStorage.getItem('lz_cbg') || ''; } catch (e) {} const pl = !!(me() && me().star); document.documentElement.dataset.acc = pl ? a : ''; document.documentElement.dataset.cbg = pl ? cb : ''; }
+  { let a = '', cb = ''; try { a = localStorage.getItem('lz_acc') || ''; cb = localStorage.getItem('lz_cbg') || ''; } catch (e) {} const pl = !!(me() && me().star); document.documentElement.dataset.acc = pl ? a : ''; document.documentElement.classList.toggle('mono', !(pl && a)); document.documentElement.dataset.cbg = pl ? cb : ''; }
   const [name, arg] = route();
   if (me() && me().blocked) { DB.me = null; save(); toast('Xatolik yuz berdi', true); }
   if (!me() && !PUBLIC.includes(name)) { try { if (/^\/(g|p|@)/.test(location.pathname)) sessionStorage.setItem('lahzam_after', location.pathname); } catch (e) {} return go('/kirish', true); }
@@ -1451,7 +1451,7 @@ function statsPage() {
     <div class="card"><b>🏆 Eng ko‘p ko‘rilgan postlaringiz</b>${STATS.top.map(p => `<a href="/p/${p.id}" data-link class="li"><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.text)}</span><span class="muted" style="white-space:nowrap">👁 ${fmt(p.views)} · ❤ ${fmt(p.likes)}</span></a>`).join('') || '<p class="muted">Hali post yo‘q</p>'}</div>
     <button class="btn ghost full" data-act="restats">↻ Yangilash</button></div></div>`;
 }
-const ACCS = [['', 'Lahzam', '#FF5A1F'], ['kok', 'Ko‘k', '#2F6BFF'], ['binafsha', 'Binafsha', '#7C3AED'], ['zumrad', 'Zumrad', '#0E9F6E'], ['pushti', 'Pushti', '#E8457A'], ['tilla', 'Tilla', '#C8901E'], ['qora', 'Qora', '#1F1F24']];
+const ACCS = [['', 'Oq-qora', '#111111'], ['olov', 'Olov', '#FF5A1F'], ['kok', 'Ko‘k', '#2F6BFF'], ['binafsha', 'Binafsha', '#7C3AED'], ['zumrad', 'Zumrad', '#0E9F6E'], ['pushti', 'Pushti', '#E8457A'], ['tilla', 'Tilla', '#C8901E'], ['qora', 'Qora', '#1F1F24']];
 const CBGS = [['', 'Oddiy', 'var(--bg)'], ['tong', 'Tong', 'linear-gradient(160deg,#FFE3C7,#FFC3D8)'], ['dengiz', 'Dengiz', 'linear-gradient(160deg,#BFE6FF,#C9D4FF)'], ['bog', 'Bog‘', 'linear-gradient(160deg,#D2F5DC,#FFF3C2)'], ['shom', 'Shom', 'linear-gradient(160deg,#3A1C5C,#C2410C)'], ['tun', 'Tun', 'linear-gradient(160deg,#0B1A33,#2A1150)'], ['tilla', 'Tilla', 'linear-gradient(160deg,#3A2C0C,#C8901E)']];
 // ✦ Lahzam+: ilova rangi va chat foni (shu qurilmada saqlanadi)
 function plusLooks() {

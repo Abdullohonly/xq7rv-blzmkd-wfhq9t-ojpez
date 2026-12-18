@@ -1937,3 +1937,59 @@ html.gcur :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[t
 .hl-flash{animation:hlF 1.6s ease-out}
 @keyframes hlF{0%,40%{box-shadow:0 0 0 3px var(--acc);border-radius:14px}100%{box-shadow:0 0 0 0 transparent}}
 @media (prefers-reduced-motion:reduce){.hl-flash{animation:none;outline:3px solid var(--acc)}}
+
+/* ===================== OQ-QORA (MONO) — asosiy ko'rinish =====================
+   Standart rang endi oq-qora. Lahzam+ a'zolari «Ilova rangi»dan boshqa rang (shu jumladan eski «Olov») tanlasa, mono o'chadi. */
+:root.mono{--acc:#111111;--acc-ink:#111111;--acc-soft:#ECECEC;--on-acc:#ffffff;--bg:#F5F5F5;--soft:#EFEFEF;--line:#E3E3E3;--grad:linear-gradient(135deg,#2b2b2b,#0a0a0a)}
+:root.mono[data-theme=dark]{--acc:#EDEDED;--acc-ink:#ffffff;--acc-soft:#242427;--on-acc:#0b0b0b;--bg:#09090A;--card:#141416;--soft:#1d1d20;--line:#27272b;--grad:linear-gradient(135deg,#ffffff,#c9c9ce)}
+:root.mono[data-theme=dark] #cmp-layer .cd-go,
+:root.mono[data-theme=dark] #msgs .m-rep:hover,
+:root.mono[data-theme=dark] #msgs .m.sw-ok::before,
+:root.mono[data-theme=dark] .acc-ok,
+:root.mono[data-theme=dark] .badge-best,
+:root.mono[data-theme=dark] .btn.acc,
+:root.mono[data-theme=dark] .cmt-send,
+:root.mono[data-theme=dark] .dock .num,
+:root.mono[data-theme=dark] .dot,
+:root.mono[data-theme=dark] .evr,
+:root.mono[data-theme=dark] .g48-new,
+:root.mono[data-theme=dark] .gs-go,
+:root.mono[data-theme=dark] .home-new b,
+:root.mono[data-theme=dark] .ian-n,
+:root.mono[data-theme=dark] .inst-fab-go,
+:root.mono[data-theme=dark] .inst-n,
+:root.mono[data-theme=dark] .lb-games button.on,
+:root.mono[data-theme=dark] .lz-add i,
+:root.mono[data-theme=dark] .m.out,
+:root.mono[data-theme=dark] .m.sw-ok::before,
+:root.mono[data-theme=dark] .ph-n,
+:root.mono[data-theme=dark] .pill.acc,
+:root.mono[data-theme=dark] .q-send,
+:root.mono[data-theme=dark] .rl-cp-s,
+:root.mono[data-theme=dark] .round,
+:root.mono[data-theme=dark] .top .badge,
+:root.mono[data-theme=dark] .upd-pr-go{color:var(--on-acc)!important}
+:root.mono .lz-ring,:root.mono .lz-it:not(.seen):not(.lz-add) .lz-ring{background:conic-gradient(from 210deg,var(--ink),color-mix(in srgb,var(--ink) 35%,transparent),var(--ink))!important}
+:root.mono .home-new{background:linear-gradient(var(--card),var(--card)) padding-box,linear-gradient(120deg,color-mix(in srgb,var(--ink) 40%,transparent),color-mix(in srgb,var(--ink) 10%,transparent)) border-box!important}
+:root.mono .snav .ni.on,:root.mono .dock .tab.on .ni{filter:none}
+:root.mono .bar span{background:var(--ink)}
+:root.mono .popt .pbar{background:color-mix(in srgb,var(--ink) 14%,transparent)}
+:root.mono .sk-pop::before,:root.mono .lv-card::before{background:radial-gradient(circle,color-mix(in srgb,var(--ink) 22%,transparent),transparent 70%)}
+:root.mono .sk-bar i{background:var(--ink)}
+:root.mono #lz-splash{background:#0b0b0b}
+:root.mono #lz-tour .tr-hole{box-shadow:0 0 0 9999px rgba(8,8,12,.66),0 0 0 3px #fff}
+:root.mono #lz-tour .tr-step{color:var(--ink)}:root.mono #lz-tour .tr-dots i.on{background:var(--ink)}:root.mono #lz-tour .tr-b.acc{background:var(--acc);color:var(--on-acc)}
+:root.mono #and-gate{background:radial-gradient(120% 80% at 50% 0%,#2a2a2a 0%,#111 55%,#050505 100%)!important}
+:root.mono #and-gate .and-big{color:#111!important}
+:root.mono .rl-snd.pulse{background:color-mix(in srgb,var(--ink) 80%,transparent)}
+:root.mono .side-brand svg path,:root.mono .brand svg path{fill:var(--ink)}
+:root.mono .side-brand svg circle,:root.mono .brand svg circle{fill:var(--bg)}
+:root.mono .brand-plus{background:none;-webkit-background-clip:initial;background-clip:initial;color:var(--ink)!important}
+:root.mono .m.out{box-shadow:none}
+:root.mono .chat-in .round,:root.mono .cin-row .round{box-shadow:none}
+:root.mono body::after{opacity:.5}
+[data-acc=olov]{--acc:#FF5A1F;--acc-ink:#C2410C;--acc-soft:#FFF0EA}
+[data-theme=dark][data-acc=olov]{--acc-soft:#3A1D12;--acc-ink:#FF9A78}
+:root.mono .st-ic{background:var(--soft)!important;color:var(--ink)!important;box-shadow:inset 0 0 0 1px var(--line)}
+.card.star-hero{background:linear-gradient(135deg,#121212,#3a2a0c)!important;color:#fff!important}
+:root.mono .card.star-hero{background:linear-gradient(135deg,#1c1c1f,#050505)!important}
