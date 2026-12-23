@@ -132,7 +132,7 @@ export default async function handler(req, res) {
         rd as (select chat_id from my union select id from chats where ${admin} and kind = 'group' and access = 'open'),
         vis as (select id from chats where id in (select chat_id from chat_members where user_id = ${uid}) or (kind = 'group' and access in ('open', 'ask')))
       select (now() at time zone 'Asia/Tashkent')::date::text as day,
-      concat_ws(':', (select count(*) || '.' || coalesce(sum(hashtext(concat_ws('|', username, name, bio, links, anon_off, color, star_color, cover, star_until, is_blocked, pinned_post, hide_online, hide_read, length(photo), right(photo, 24), warns, dm_from, rr_off, bday, streak, streak_day, badge, gift_new, invites))), 0) from users),
+      concat_ws(':', (select count(*) || '.' || coalesce(sum(hashtext(concat_ws('|', username, name, bio, links, anon_off, color, star_color, cover, star_until, is_blocked, pinned_post, hide_online, length(photo), right(photo, 24), warns, dm_from, bday, streak, streak_day, badge, gift_new, invites))), 0) from users),
         (select count(*) || '.' || coalesce(sum(hashtext(follower_id || '>' || followee_id)), 0) from follows)) as u,
       concat_ws(':', (select count(*) || '.' || coalesce(max(id), 0) || '.' || coalesce(sum(length(body)), 0) || '.' || count(*) filter (where is_hidden) || '.' || count(*) filter (where created_at > now()) || '.' || coalesce(sum(hashtext(coalesce(poll::text, ''))), 0) || '.' || coalesce(sum(hashtext(coalesce(boost_until::text, '') || coalesce(right(img2, 24), ''))), 0) from posts),
         (select count(*) || '.' || coalesce(sum(hashtext(post_id || '>' || user_id)), 0) from post_likes), (select count(*) || '.' || coalesce(sum(opt), 0) from post_votes),
@@ -168,7 +168,7 @@ export default async function handler(req, res) {
     const needC = need('c') || need('m'); // chatlar ro'yxati; xabarlarning o'zi faqat need('m') da (o'qildi belgisi o'zgarsa xabarlar qayta yuklanmaydi)
     if ((req.query && req.query.fp === fp) || (cl && !KEYS.some(need))) { await seenQ.catch(() => {}); res.setHeader('Cache-Control', 'private, no-store'); const on = await onQ.catch(() => null); return send(res, 200, { same: 1, fs, g: gkey(admin, uvMe), on: on || undefined }); }
     const [users, follows, posts0, likes, replies, myReports, chats, members, notifs, stars, daily, dq, pvotes, myRel] = await Promise.all([
-      need('u') ? memo('u' + F.u, 60000, () => db`select id, username, name, bio, links, anon_off, color, badge, gift_new, invites, is_system, is_blocked, created_at, dm_from, rr_off, warns, lower(email) = any(${OWNER_EMAILS}) as is_owner, coalesce(star_until > now(), false) or lower(email) = any(${OWNER_EMAILS}) as is_star, star_color, cover, pinned_post, hide_online, hide_read, bday,
+      need('u') ? memo('u' + F.u, 60000, () => db`select id, username, name, bio, links, anon_off, color, badge, gift_new, invites, is_system, is_blocked, created_at, dm_from, warns, lower(email) = any(${OWNER_EMAILS}) as is_owner, coalesce(star_until > now(), false) or lower(email) = any(${OWNER_EMAILS}) as is_star, star_color, cover, pinned_post, hide_online, bday,
            case when streak_day >= (now() at time zone 'Asia/Tashkent')::date - 3 then streak else 0 end as sk,
            case when photo is null then null else substr(md5(photo), 1, 10) end as ph, case when photo like 'https://%' then photo end as purl,
            coalesce(last_seen > now() - interval '150 seconds', false) as online, (extract(epoch from date_trunc('minute', last_seen)) * 1000)::bigint as ls
@@ -277,7 +277,6 @@ export default async function handler(req, res) {
     }
 
     // ⭐ "o'qildi" belgisini yashirgan Yulduz a'zolari
-    const hideRead = new Set((need('u') ? users : needC ? await db`select id, true as is_star, hide_read from users where hide_read and (coalesce(star_until > now(), false) or lower(email) = any(${OWNER_EMAILS}))` : []).filter(x => x.is_star && x.hide_read).map(x => Number(x.id)));
     const likeMap = {}, repMap = {};
     likes.forEach(l => (likeMap[l.post_id] = likeMap[l.post_id] || []).push(Number(l.user_id)));
     replies.forEach(r => (repMap[r.post_id] = repMap[r.post_id] || []).push({ id: 'r' + r.id, uid: Number(r.user_id), text: r.body, t: ms(r.created_at), parent: r.parent_id ? 'r' + r.parent_id : undefined }));
@@ -324,7 +323,7 @@ export default async function handler(req, res) {
         // ⭐ Ko'rinmas rejim: onlayn holat va oxirgi ko'rilgan vaqt boshqalarga ko'rinmaydi
         on: u.online && Number(u.id) !== uid && !(u.is_star && u.hide_online) || undefined, ls: u.ls && !(u.is_star && u.hide_online && Number(u.id) !== uid) ? Number(u.ls) : undefined,
         bd: u.bday || undefined, sk: u.sk > 0 ? u.sk : undefined,
-        dmFrom: u.dm_from === 'fol' ? 'fol' : undefined, rrOff: u.rr_off || undefined, warns: admin ? u.warns : undefined
+        dmFrom: u.dm_from === 'fol' ? 'fol' : undefined, warns: admin ? u.warns : undefined
       })),
       follows: !need('u') ? undefined : follows.map(f => [Number(f.follower_id), Number(f.followee_id)]),
       posts: !need('p') ? undefined : posts.map(p => { const P = p.poll ? (typeof p.poll === 'string' ? JSON.parse(p.poll) : p.poll) : null; return {
@@ -339,7 +338,7 @@ export default async function handler(req, res) {
         const ms2 = memByChat[c.id] || [], mine = ms2.find(m => Number(m.user_id) === uid);
         const isMember = !!mine && mine.status === 'member', gA = isMember && (Number(c.admin_id) === uid || !!mine.is_admin), canRead = readable.includes(Number(c.id));
         const read = {};
-        if (isMember) ms2.filter(m => m.status === 'member' && (Number(m.user_id) === uid || !hideRead.has(Number(m.user_id)))).forEach(m => { read[m.user_id] = ms(m.last_read); });
+        if (isMember) ms2.filter(m => m.status === 'member').forEach(m => { read[m.user_id] = ms(m.last_read); });
         return {
           id: 'c' + c.id, type: c.kind, name: c.name, desc: c.description, photo: PUB(c.purl) || (c.ph ? `/api/img?gp=${c.id}&v=${c.ph}` : undefined), cat: c.category, access: c.access, color: c.color,
           admin: c.admin_id == null ? null : Number(c.admin_id), vanish: c.vanish || undefined,

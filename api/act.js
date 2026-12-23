@@ -179,6 +179,8 @@ export default async function handler(req, res) {
         if (b.img != null) { if (typeof b.img !== 'string' || b.img.length > 400000 || !IMG_RE.test(b.img)) return bad(res, 'Rasm juda katta yoki noto‘g‘ri'); img = (await r2PutDataUrl(b.img, 'p').catch(() => null)) || b.img; }
         let img2 = null; // ✦ Lahzam+: postga 2-rasm (faqat R2'ga yuklansa)
         if (b.img2 != null && img) { if (!isStar(me)) return send(res, 403, { error: 'star', message: '2 ta rasm ✦ Lahzam+ a’zolari uchun' }); if (typeof b.img2 !== 'string' || b.img2.length > 400000 || !IMG_RE.test(b.img2)) return bad(res, '2-rasm juda katta yoki noto‘g‘ri'); img2 = await r2PutDataUrl(b.img2, 'p').catch(() => null); }
+        // 📐 rasm o'lchami havola oxirida (#1080x1350): telefon rasm yuklanmasdan oldin joyini ajratadi, lenta sakramaydi
+        if (img && /^https:/.test(img) && Array.isArray(b.dim) && b.dim.length === 2 && b.dim.every(n => Number.isInteger(n) && n > 0 && n <= 8000)) img += '#' + b.dim.join('x');
         // 📊 so'rovnoma, 🔁 iqtibos (repost), ⏰ rejalashtirish (Yulduz)
         let poll = null, quote = null, at = null;
         if (b.poll) { const q = clean(str(b.poll.q, 140)).trim(), opts = (Array.isArray(b.poll.opts) ? b.poll.opts : []).map(o => clean(str(o, 60)).trim()).filter(Boolean).slice(0, 4);
@@ -229,8 +231,9 @@ export default async function handler(req, res) {
       }
       case 'like': {
         const pid = idOf(b.post, 'p'); if (!pid) return bad(res, 'post');
-        const del = await db`delete from post_likes where post_id = ${pid} and user_id = ${uid} returning post_id`;
-        if (!del.length) {
+        // on — oxirgi tanlov aniq keladi (tez-tez bosilganda teskari bo'lib qolmasin); eski ilovalar on'siz — almashtirgich
+        const del = b.on === true ? [] : await db`delete from post_likes where post_id = ${pid} and user_id = ${uid} returning post_id`;
+        if (b.on === true || (b.on !== false && !del.length)) {
           const [p] = await db`insert into post_likes (post_id, user_id) select id, ${uid} from posts where id = ${pid} on conflict do nothing returning (select user_id from posts where id = ${pid}) as owner`;
           const body = `@${me.username} postingizni yoqtirdi ❤️`, link = `/p/${pid}`;
           // bir odam layk bosib-o'chirib qayta bossa, bildirishnoma takrorlanmaydi
