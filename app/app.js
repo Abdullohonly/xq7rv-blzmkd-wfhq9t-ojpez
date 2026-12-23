@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.83.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.83.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -299,34 +299,38 @@ function micAskSheet(cid) {
     <button type="button" class="btn acc full" data-act="micgo" data-id="${esc(cid || '')}">Ruxsat berish</button>
     <button type="button" class="link-btn" style="margin-top:10px" data-act="close-sheet-btn">Hozir emas</button></div>`);
 }
-function micHelpSheet(cid, kind) {
-  const steps = MIC_IOS
-    ? ['Manzil qatoridagi <b>aA</b> (yoki ⓘ) belgisini bosing', '<b>Sayt sozlamalari</b> → <b>Mikrofon</b> → <b>Ruxsat berish</b>', 'Sahifani yangilab, mikrofonni qayta bosing']
-    : ['Manzil qatoridagi <b>🔒</b> (yoki ⓘ) belgisini bosing', '<b>Ruxsatlar</b> → <b>Mikrofon</b> → <b>Ruxsat berish</b>', 'Sahifani yangilab, mikrofonni qayta bosing'];
+const MIC_MAC = /Mac OS X|Macintosh/.test(navigator.userAgent || '') && !MIC_IOS, MIC_WIN = /Windows/.test(navigator.userAgent || ''), MIC_MOB = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') || MIC_IOS;
+function micHelpSheet(cid, kind, err) {
+  const site = MIC_IOS ? ['Manzil qatoridagi <b>aA</b> belgisini bosing', '<b>Sayt sozlamalari</b> → <b>Mikrofon</b> → <b>Ruxsat berish</b>', 'Sahifani yangilab, mikrofonni qayta bosing']
+    : MIC_MOB ? ['Manzil qatoridagi <b>🔒</b> belgisini bosing', '<b>Ruxsatlar</b> → <b>Mikrofon</b> → <b>Ruxsat berish</b>', 'Sahifani yangilab, mikrofonni qayta bosing']
+    : ['Manzil qatori boshidagi belgini (🔒 yoki ⚙) bosing', '<b>Mikrofon</b> yonida <b>Ruxsat berish</b> (Allow) ni tanlang', 'Sahifani yangilab, mikrofonni qayta bosing'];
+  const sys = MIC_MAC ? ['Mac’da  → <b>System Settings</b> (Tizim sozlamalari) ni oching', '<b>Privacy &amp; Security</b> → <b>Microphone</b>', 'Brauzeringiz (Chrome yoki Safari) yonidagi tugmani yoqing va brauzerni qayta oching']
+    : MIC_WIN ? ['Windows <b>Settings</b> → <b>Privacy &amp; security</b> → <b>Microphone</b>', '<b>Microphone access</b> va <b>Let desktop apps access</b> ni yoqing', 'Brauzerni qayta oching']
+    : ['Telefon <b>Sozlamalar</b> → <b>Ilovalar</b> → brauzeringiz → <b>Ruxsatlar</b>', '<b>Mikrofon</b> ni yoqing', 'Brauzerni qayta oching'];
   const T = {
-    inapp: ['Bu brauzer mikrofon bermaydi', 'Lahzamni Telegram yoki Instagram ichida ochgansiz. Ular mikrofonga ruxsat bermaydi. Havolani nusxalab, Chrome yoki Safari’da oching.'],
-    none: ['Mikrofon topilmadi', 'Qurilmangizda mikrofon ulanmagan ko‘rinadi. Mikrofon yoki quloqchin ulab, qayta urinib ko‘ring.'],
-    busy: ['Mikrofon band', 'Mikrofonni hozir boshqa ilova ishlatyapti (masalan, qo‘ng‘iroq). Uni yopib, qayta urinib ko‘ring.'],
-    denied: ['Mikrofon o‘chirilgan', 'Avval “Ruxsat bermaslik” bosilgan, shuning uchun brauzer endi o‘zi so‘ramaydi. Uni shunday yoqasiz:']
-  }[kind] || ['Mikrofon o‘chirilgan', ''];
-  const list = kind === 'denied' ? `<ol class="mic-steps">${steps.map(x => `<li>${x}</li>`).join('')}</ol>` : '';
+    inapp: ['Bu brauzer mikrofon bermaydi', 'Lahzamni Telegram yoki Instagram ichida ochgansiz. Ular mikrofonga ruxsat bermaydi. Havolani nusxalab, Chrome yoki Safari’da oching.', null],
+    none: ['Mikrofon topilmadi', 'Qurilmangizda mikrofon ulanmagan ko‘rinadi. Mikrofon yoki quloqchin ulab, qayta urinib ko‘ring.', null],
+    busy: ['Mikrofon band', 'Mikrofonni hozir boshqa ilova ishlatyapti (masalan, qo‘ng‘iroq). Uni yopib, qayta urinib ko‘ring.', null],
+    sys: [(MIC_MOB ? 'Telefon' : 'Kompyuter') + ' mikrofonni yopib qo‘ygan', 'Brauzer so‘rov oynasini ko‘rsata olmadi: qurilma sozlamalarida brauzerga mikrofon berilmagan. Shunday yoqasiz:', sys],
+    denied: ['Mikrofon bu saytda o‘chirilgan', 'Bu saytga mikrofon avval rad etilgan, shuning uchun brauzer qayta so‘ramaydi. Shunday yoqasiz:', site]
+  }[kind] || ['Mikrofon ishlamadi', '', site];
+  const list = T[2] ? `<ol class="mic-steps">${T[2].map(x => `<li>${x}</li>`).join('')}</ol>` : '';
   const btn = kind === 'inapp' ? `<button type="button" class="btn acc full" data-act="miclink">Havolani nusxalash</button>` : `<button type="button" class="btn acc full" data-act="micgo" data-id="${esc(cid || '')}">Qayta urinish</button>`;
-  sheet(`<div style="text-align:center"><div class="mic-hero off" aria-hidden="true">${MIC_SVG.replace('width="20" height="20"', 'width="34" height="34"')}</div><h2 style="margin:12px 0 6px">${T[0]}</h2><p class="muted" style="margin:0 0 12px">${T[1]}</p></div>${list}${btn}`);
+  const why = err ? `<p class="muted" style="font-size:12px;margin:10px 0 0;text-align:center">Brauzer javobi: ${esc(String(err).slice(0, 120))}</p>` : '';
+  sheet(`<div style="text-align:center"><div class="mic-hero off" aria-hidden="true">${MIC_SVG.replace('width="20" height="20"', 'width="34" height="34"')}</div><h2 style="margin:12px 0 6px">${T[0]}</h2><p class="muted" style="margin:0 0 12px">${T[1]}</p></div>${list}${btn}${why}`);
 }
-async function vrTap(cid) {
-  if (VR.on) return; if (vrType() === null || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return MIC_INAPP ? micHelpSheet(cid, 'inapp') : toast('Bu brauzerda ovoz yozib bo‘lmaydi', true);
-  const s = await micState();
-  if (s === 'granted') return vrStart(cid);
-  if (s === 'denied') return micHelpSheet(cid, MIC_INAPP ? 'inapp' : 'denied');
-  micAskSheet(cid); // "prompt" yoki noma'lum: avval o'zimizning oyna, keyin brauzer so'rovi
-}
+// 🎤 Bosilganda darhol brauzerning o'z so'rovi (getUserMedia). Yo'l-yo'riq faqat brauzer xato qaytarsa chiqadi.
+function vrTap(cid) { return vrStart(cid); }
 async function vrStart(cid) {
   if (VR.on) return; const type = vrType(); if (type === null || !navigator.mediaDevices) return toast('Bu brauzerda ovoz yozib bo‘lmaydi', true);
   let st; try { st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch (e) {
-    const n = e && e.name; console.warn('mic', n, e && e.message);
-    if (n === 'NotFoundError' || n === 'OverconstrainedError') return micHelpSheet(cid, 'none');
-    if (n === 'NotReadableError' || n === 'AbortError') return micHelpSheet(cid, 'busy');
-    return micHelpSheet(cid, MIC_INAPP ? 'inapp' : 'denied');
+    const n = e && e.name, msg = (e && e.message) || '', det = (n || 'Error') + (msg ? ': ' + msg : ''); console.warn('mic', det);
+    if (n === 'NotFoundError' || n === 'OverconstrainedError') return micHelpSheet(cid, 'none', det);
+    if (n === 'NotReadableError' || n === 'AbortError') return micHelpSheet(cid, 'busy', det);
+    if (MIC_INAPP) return micHelpSheet(cid, 'inapp', det);
+    if (/system/i.test(msg)) return micHelpSheet(cid, 'sys', det); // Chrome: "Permission denied by system" — Mac/Windows sozlamasi
+    const st = await micState(); // xatodan keyin: sayt bloklanganmi yoki qurilma?
+    return micHelpSheet(cid, st === 'denied' ? 'denied' : 'sys', det);
   }
   closeSheet();
   const rec = new MediaRecorder(st, type ? { mimeType: type, audioBitsPerSecond: 32000 } : undefined), parts = [], lv = [];
