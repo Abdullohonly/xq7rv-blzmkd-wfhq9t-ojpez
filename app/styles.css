@@ -2815,3 +2815,34 @@ article.card[data-post] .txt,article[data-post] .txt{font-weight:600;letter-spac
 @media (prefers-reduced-motion:reduce){.m.m-new-in,.m.m-new-out,.li.cl-new{animation:none}}
 .pprev .pv-mute{position:absolute;top:8px;left:8px;right:auto;bottom:auto;width:auto;height:30px;min-width:0;padding:0 12px;border-radius:999px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font:700 13px var(--font,inherit);color:#fff;background:rgba(10,10,12,.62)}
 .pprev .pv-mute.on{background:var(--acc,#FF5A1F)}
+/* 📸 Ilova ichidagi kamera (Juft lahza) */
+#cam{position:fixed;inset:0;z-index:9000;background:#000;display:flex;align-items:center;justify-content:center;animation:camIn .2s ease-out both}
+#cam.out{animation:camOut .18s ease-in both}
+@keyframes camIn{from{opacity:0;transform:scale(1.03)}to{opacity:1;transform:none}}
+@keyframes camOut{to{opacity:0}}
+#cam video{width:100%;height:100%;object-fit:cover;background:#000}
+#cam video.mir{transform:scaleX(-1)}
+#cam.flash::after{content:"";position:absolute;inset:0;background:#fff;animation:camFl .25s ease-out both;pointer-events:none}
+@keyframes camFl{from{opacity:.9}to{opacity:0}}
+#cam.ld::before{content:"";position:absolute;width:40px;height:40px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;animation:pvSpin .8s linear infinite}
+.cam-top{position:absolute;top:calc(14px + env(safe-area-inset-top));left:14px;right:14px;display:flex;justify-content:flex-start}
+.cam-bot{position:absolute;left:0;right:0;bottom:calc(28px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-evenly}
+.cam-b{width:52px;height:52px;border-radius:50%;border:0;background:rgba(255,255,255,.16);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .15s}
+.cam-b:active{transform:scale(.9)}
+.cam-shot{width:78px;height:78px;border-radius:50%;border:4px solid #fff;background:transparent;padding:5px;cursor:pointer}
+.cam-shot i{display:block;width:100%;height:100%;border-radius:50%;background:#fff;transition:transform .12s}
+.cam-shot:active i{transform:scale(.86)}
+.cam-msg{position:absolute;left:20px;right:20px;top:50%;transform:translateY(-50%);max-width:420px;margin:0 auto;padding:20px;border-radius:22px;background:rgba(20,20,24,.92);color:#fff;text-align:center;z-index:2}
+.cam-msg p{margin:8px 0 14px;color:#d4d4d8;font-size:15px;line-height:1.45}
+.cam-msg small{display:block;margin-top:10px;color:#9a9aa2;font-size:12px}
+.cam-mb{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+@media (prefers-reduced-motion:reduce){#cam,#cam.out,#cam.flash::after{animation:none}}
+/* ⛶ video butun ekranda */
+#vfs{position:fixed;inset:0;z-index:9000;background:#000;display:flex;align-items:center;justify-content:center;animation:camIn .2s ease-out both;transition:transform .2s,background .2s;touch-action:pan-x}
+#vfs.out{animation:camOut .18s ease-in both}
+#vfs video{width:100%;height:100%;object-fit:contain;background:#000}
+.vfs-x{position:absolute;top:calc(14px + env(safe-area-inset-top));left:14px;width:46px;height:46px;border-radius:50%;border:0;background:rgba(255,255,255,.16);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:2}
+.vfs-ns{top:calc(22px + env(safe-area-inset-top));bottom:auto;left:70px}
+.pv-fsb{position:absolute;top:10px;left:10px;z-index:2;width:36px;height:36px;border-radius:50%;border:0;padding:0;color:#fff;background:rgba(10,10,12,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;transition:opacity .2s}
+.pvid:hover .pv-fsb,.pv-fsb:focus-visible{opacity:1}
+@media (hover:none){.pv-fsb{display:none}}

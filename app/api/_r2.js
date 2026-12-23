@@ -106,11 +106,24 @@ export async function r2Head(key) {
   return { size: Number(r.headers.get('content-length') || 0), type: r.headers.get('content-type') || '' };
 }
 export async function r2DeleteKey(key) {
-  if (!r2Ready() || !/^r[pv]?\/\d+\/\d{4}-\d{2}\/[0-9a-f]{32}\.(mp4|webm|jpg)$/.test(key || '')) return;
+  if (!r2Ready() || !/^(r[pv]?|v|a)\/\d+\/\d{4}-\d{2}\/[0-9a-f]{32}\.(mp4|webm|jpg|m4a|ogg|mp3)$/.test(key || '')) return; // r: reel, v: post videosi, a: ovozli xabar
   const host = host0(), path = `/${E().R2_BUCKET.trim()}/${key}`;
   const { headers } = sigV4({ method: 'DELETE', host, path, payloadHash: sha256(''), amzDate: amz(), region: 'auto', service: 's3', headers: {}, accessKey: E().R2_ACCESS_KEY_ID.trim(), secret: E().R2_SECRET_ACCESS_KEY.trim() });
   delete headers.host;
   await fetch(`https://${host}${path}`, { method: 'DELETE', headers, redirect: 'error', signal: AbortSignal.timeout(8000) }).catch(() => {});
+}
+// 🧹 Berilgan prefiksdagi fayllar ro'yxati (ListObjectsV2, bitta sahifa: 1000 tagacha)
+export async function r2List(prefix, max = 1000) {
+  if (!r2Ready()) return null;
+  const host = host0(), path = `/${E().R2_BUCKET.trim()}`;
+  const q = { 'list-type': '2', 'max-keys': String(max), prefix };
+  const query = Object.keys(q).sort().map(k => `${enc(k)}=${enc(q[k])}`).join('&');
+  const { headers } = sigV4({ method: 'GET', host, path, query, headers: {}, payloadHash: sha256(''), amzDate: amz(), region: 'auto', service: 's3', accessKey: E().R2_ACCESS_KEY_ID.trim(), secret: E().R2_SECRET_ACCESS_KEY.trim() });
+  delete headers.host;
+  const r = await fetch(`https://${host}${path}?${query}`, { headers, signal: AbortSignal.timeout(8000) });
+  const xml = await r.text(); if (!r.ok) throw new Error('r2 list ' + r.status);
+  const out = []; for (const m of xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) { const k = (/<Key>([^<]+)<\/Key>/.exec(m[1]) || [])[1], z = Number((/<Size>(\d+)<\/Size>/.exec(m[1]) || [])[1] || 0); if (k) out.push({ key: k, size: z }); }
+  return { list: out, more: /<IsTruncated>true<\/IsTruncated>/.test(xml) };
 }
 // Bucket CORS: ilova domenidan PUT (yuklash) va GET (qurilmaga saqlash) ruxsat. Kalitda ruxsat bo'lmasa xato qaytaradi
 export async function r2EnsureCors() {
