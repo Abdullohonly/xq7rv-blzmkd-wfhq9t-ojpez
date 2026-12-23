@@ -6,7 +6,7 @@ import { r2Ready, r2PresignPut, r2PublicUrl, r2Head, r2DeleteKey, r2EnsureCors, 
 import { cget, cset, cdel } from './_cache.js';
 import { clean } from './_clean.js';
 
-export const REEL_ACTS = ['rclike', 'rleft', 'rup', 'rpost', 'rfeed', 'rget', 'rlike', 'rview', 'rcmts', 'rcmt', 'rcdel', 'rreport', 'rhide', 'rdel', 'rmod', 'ruser'];
+export const REEL_ACTS = ['rclike', 'rleft', 'rup', 'rpost', 'rfeed', 'rget', 'rlike', 'rview', 'rcmts', 'rcmt', 'rcdel', 'rreport', 'rhide', 'rdel', 'rmod', 'ruser', 'rwipe'];
 const LIMIT_FREE = 2, LIMIT_PLUS = 10, MAX_BYTES = 40 * 1024 * 1024, MAX_DUR = 61;
 const TYPES = { 'video/mp4': 'mp4', 'video/webm': 'webm' };
 const PUB = u => u ? String(u).replace(/^https:\/\/pub-[a-z0-9]+\.r2\.dev\//, 'https://img.lahzam.uz/') : u;
@@ -170,6 +170,14 @@ export async function reelAct(t, { db, me, uid, b, res, admin, notify }) {
           (select string_agg(distinct x.reason, ', ') from reel_reports x where x.reel_id = r.id) as why
         from reels r join users u on u.id = r.user_id where r.is_hidden or exists(select 1 from reel_reports x where x.reel_id = r.id) order by r.created_at desc limit 50`;
       return send(res, 200, { ok: true, list: rows.map(r => ({ ...row(r, uid), why: r.why || undefined })) });
+    }
+    case 'rwipe': { // 🧹 admin: barcha reellarni o'chirish (izoh, layk, ko'rishlar ham birga o'chadi), videolar R2'dan ham
+      if (!admin) return send(res, 403, { error: 'forbidden' });
+      if (b.sure !== 'HAMMASI') return bad(res, 'Tasdiqlash kerak');
+      const rows = await db`delete from reels returning id, url, poster`;
+      await fbump(); await cset('rgone', rows.map(r => Number(r.id)).slice(-500), 30 * 86400);
+      let files = 0; for (let i = 0; i < rows.length; i += 8) await Promise.all(rows.slice(i, i + 8).map(async r => { try { const k = keyOf(r.url); if (k) { await r2DeleteKey(k); files++; } if (r.poster) await r2DeleteUrl(r.poster).catch(() => {}); } catch (e) {} }));
+      return send(res, 200, { ok: true, n: rows.length, files });
     }
     case 'ruser': { // profildagi reellar soni
       const u = Number(b.user); if (!Number.isSafeInteger(u)) return bad(res, 'user');

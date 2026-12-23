@@ -2759,3 +2759,59 @@ article.card[data-post] .txt,article[data-post] .txt{font-weight:600;letter-spac
 @media (prefers-reduced-motion:reduce){.mic-hero{animation:none}}
 .mic-steps{margin:0 0 16px;padding:12px 14px 12px 34px;border-radius:16px;background:var(--card);line-height:1.5;font-size:15px;text-align:left}
 .mic-steps li+li{margin-top:6px}
+/* v1.84: post rasmini saqlash tugmasi */
+.pm-w{position:relative;min-width:0}
+.card[data-post]>.pm-w{margin:2px -14px 0;width:calc(100% + 28px)}
+.card[data-post]>.pm-w>.pimg{margin:0;width:100%;border-radius:0}
+.card[data-post]>.pm-w>.pimg img{max-height:80vh;aspect-ratio:auto;object-fit:cover;width:100%}
+.pimg2 .pm-w,.pimg2 .pm-w .pimg{height:100%}
+.msave{position:absolute;right:10px;bottom:10px;z-index:3;width:38px;height:38px;border:0;border-radius:50%;padding:0;background:rgba(10,10,12,.55);color:#fff;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;transition:opacity .2s,background .2s,transform .15s}
+.msave svg{width:18px;height:18px}.msave .rg{width:30px;height:30px}
+.pm-w:hover .msave,.pvid:hover .msave,.msave:focus-visible,.msave.busy,.msave.rdy,.msave.ok{opacity:1}
+@media (hover:none){.msave{opacity:.9}}
+.msave:active{transform:scale(.92)}
+.msave.rdy{background:var(--acc,#FF5A1F)}.msave.ok{background:#22A06B}
+/* v1.84: lentadagi video — to'liq kenglik, tik videolar yon tomoni xira fon bilan */
+.pvid{position:relative;display:block;width:100%;max-height:none;aspect-ratio:var(--ar,16/9);border-radius:18px;overflow:hidden;background:#000;isolation:isolate}
+.pvid.tall{aspect-ratio:auto;height:min(76vh,640px)}
+.pvid::before{content:"";position:absolute;inset:-30px;background:var(--pv,none) center/cover no-repeat;filter:blur(26px) brightness(.5);transform:scale(1.1);z-index:-1}
+.pvid video,.pvid.tall video{position:relative;width:100%;height:100%;max-height:none;object-fit:contain;display:block;background:transparent}
+.pvid.up video{filter:brightness(.6)}
+.pv-tap{position:absolute;inset:0;border:0;background:none;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:1}
+.pv-pl{width:64px;height:64px;border-radius:50%;background:rgba(10,10,12,.5);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;display:flex;align-items:center;justify-content:center;transition:opacity .2s,transform .2s}
+.pv-pl svg{margin-left:4px}
+.pvid.on .pv-pl{opacity:0;transform:scale(.8)}
+.pvid.ld .pv-pl{opacity:1;background:rgba(10,10,12,.35)}
+.pvid.ld .pv-pl svg{display:none}.pvid.ld .pv-pl::after{content:"";width:26px;height:26px;border-radius:50%;border:3px solid rgba(255,255,255,.3);border-top-color:#fff;animation:pvSpin .8s linear infinite}
+@keyframes pvSpin{to{transform:rotate(360deg)}}
+.pv-bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.18);z-index:2;pointer-events:none}
+.pv-bar i{display:block;height:100%;width:100%;background:var(--acc,#FF5A1F);transform-origin:left;transform:scaleX(var(--p,0))}
+.pv-snd,.pv-ns,.pv-dur{position:absolute;z-index:2;color:#fff;background:rgba(10,10,12,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:0}
+.pv-snd{left:10px;bottom:10px;width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.pv-ns{left:10px;bottom:12px;font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px}
+.pv-ns::before{content:"🔇 "}
+.pv-dur{top:10px;right:10px;font-size:12px;font-weight:700;padding:4px 9px;border-radius:999px;transition:opacity .2s}
+.pvid.on .pv-dur{opacity:0}
+.pv-sv{right:10px;bottom:10px}
+.pprev-v{position:relative}
+.pv-mute{position:absolute;left:8px;bottom:8px;border:0;border-radius:999px;padding:6px 12px;font:700 13px var(--font,inherit);color:#fff;background:rgba(10,10,12,.62);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);cursor:pointer}
+.pv-mute.on{background:var(--acc,#FF5A1F)}
+@media (prefers-reduced-motion:reduce){.pvid.ld .pv-pl::after{animation:none}}
+/* v1.84: Chat sahifasi tablari */
+.ch-tabs{display:flex;gap:8px;margin:14px 0 2px;overflow-x:auto;scrollbar-width:none}
+.ch-tabs::-webkit-scrollbar{display:none}
+.ch-tab{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 16px;border-radius:999px;background:var(--card);color:var(--ink);font-weight:700;font-size:14.5px;text-decoration:none;box-shadow:inset 0 0 0 1px var(--line)}
+.ch-tab.on{background:var(--acc,#FF5A1F);color:#fff;box-shadow:none}
+.ch-tab .dot{position:static;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#fff;color:var(--acc,#FF5A1F);font-size:12px;display:inline-flex;align-items:center;justify-content:center}
+.ch-tab:not(.on) .dot{background:var(--acc,#FF5A1F);color:#fff}
+.btn.ch-new{height:40px;border-radius:999px;background:#fff;color:#111;padding:0 16px}
+/* v1.84: yangi xabar animatsiyasi (Telegramdek) */
+@keyframes mIn184{0%{opacity:0;transform:translate(-16px,12px) scale(.9)}65%{opacity:1;transform:translate(0,-2px) scale(1.012)}100%{opacity:1;transform:none}}
+@keyframes mOut184{0%{opacity:0;transform:translate(16px,14px) scale(.9)}65%{opacity:1;transform:translate(0,-2px) scale(1.012)}100%{opacity:1;transform:none}}
+.m.m-new-in{animation:mIn184 .38s cubic-bezier(.2,.8,.25,1) both;transform-origin:0 100%;will-change:transform,opacity}
+.m.m-new-out{animation:mOut184 .36s cubic-bezier(.2,.8,.25,1) both;transform-origin:100% 100%;will-change:transform,opacity}
+@keyframes clNew{0%{opacity:0;transform:translateY(-10px);background:rgba(255,90,31,.16)}55%{opacity:1;transform:none}100%{background:transparent}}
+.li.cl-new{animation:clNew .7s cubic-bezier(.2,.8,.25,1) both;border-radius:14px}
+@media (prefers-reduced-motion:reduce){.m.m-new-in,.m.m-new-out,.li.cl-new{animation:none}}
+.pprev .pv-mute{position:absolute;top:8px;left:8px;right:auto;bottom:auto;width:auto;height:30px;min-width:0;padding:0 12px;border-radius:999px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font:700 13px var(--font,inherit);color:#fff;background:rgba(10,10,12,.62)}
+.pprev .pv-mute.on{background:var(--acc,#FF5A1F)}
