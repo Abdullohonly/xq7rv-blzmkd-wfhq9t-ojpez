@@ -330,7 +330,7 @@ export default async function handler(req, res) {
       follows: !need('u') ? undefined : follows.map(f => [Number(f.follower_id), Number(f.followee_id)]),
       posts: !need('p') ? undefined : posts.map(p => { const P = p.poll ? (typeof p.poll === 'string' ? JSON.parse(p.poll) : p.poll) : null; return {
         id: 'p' + p.id, uid: Number(p.user_id), co: p.co_id ? Number(p.co_id) : undefined, text: p.body, t: ms(p.created_at), edited: p.edited || undefined, lahza: p.is_lahza || undefined, hidden: p.is_hidden || undefined,
-        img: p.img_url == null ? undefined : PUB(p.img_url) || `/api/img?p=${p.id}`, img2: p.img2_url ? PUB(p.img2_url) : undefined, video: p.video ? (V => ({ u: PUB(V.u), p: PUB(V.p) || undefined, d: V.d, w: V.w, h: V.h }))(typeof p.video === 'string' ? JSON.parse(p.video) : p.video) : undefined, boost: p.boost_until && new Date(p.boost_until) > new Date() ? ms(p.boost_until) : undefined,
+        img: p.img_url == null ? undefined : PUB(p.img_url) || `/api/img?p=${p.id}`, img2: p.img2_url ? PUB(p.img2_url) : undefined, video: p.video ? (V => ({ u: PUB(V.u), p: PUB(V.p) || undefined, d: V.d, w: V.w, h: V.h, m: V.m || undefined }))(typeof p.video === 'string' ? JSON.parse(p.video) : p.video) : undefined, boost: p.boost_until && new Date(p.boost_until) > new Date() ? ms(p.boost_until) : undefined,
         likes: likeMap[p.id] || [], views: p.views, seen: seenSet.has(Number(p.id)), replies: repMap[p.id] || [],
         reports: admin ? p.reports : undefined, reported: reported.has(Number(p.id)) || undefined,
         poll: P ? { q: P.q, opts: P.opts.map((t, i) => ({ t, v: pvotes.filter(v => v.post_id == p.id && v.opt === i).map(v => Number(v.user_id)) })) } : undefined,

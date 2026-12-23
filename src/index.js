@@ -107,7 +107,10 @@ async function runNode(handler, request, url, env, ctx) {
 }
 
 // SPA: ilovaning index.html sahifasi (manzil o'zgarmaydi)
-const spa = (request, url, env) => env.ASSETS.fetch(new Request(new URL('/', url), { headers: request.headers }));
+// 🎤📷 Kamera va mikrofon ruxsati: _headers'ga tayanmasdan, sahifa javobiga o'zimiz yozamiz (aks holda brauzer so'rov oynasini ko'rsatmaydi)
+const PP = 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()';
+const pp = r => { const ct = r.headers.get('content-type') || ''; if (!/text\/html/.test(ct)) return r; const h = new Headers(r.headers); h.set('Permissions-Policy', PP); return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h }); };
+const spa = async (request, url, env) => pp(await env.ASSETS.fetch(new Request(new URL('/', url), { headers: request.headers })));
 
 export default {
   async fetch(request, env, ctx) {
@@ -126,6 +129,6 @@ export default {
     const h = ROUTES[p];
     if (h) return runNode(h, request, url, env, ctx);
     if (p.startsWith('/api/')) return Response.json({ error: 'not_found' }, { status: 404, headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
-    return env.ASSETS.fetch(request); // boshqa hammasi — statik fayllar / SPA
+    return pp(await env.ASSETS.fetch(request)); // boshqa hammasi — statik fayllar / SPA
   }
 };

@@ -200,7 +200,7 @@ export default async function handler(req, res) {
           const V = b.video, key = String(V.key || ''); if (!mediaKeyOk(key, 'v', uid)) return bad(res, 'Video topilmadi');
           const h = await r2Head(key); if (!h || h.size > MEDIA.v.max) { if (h) await r2DeleteKey(key).catch(() => {}); return bad(res, 'Video yuklanmadi, qayta urinib ko‘ring'); }
           const poster = typeof V.poster === 'string' && V.poster.length < 300000 && IMG_RE.test(V.poster) ? await r2PutDataUrl(V.poster, 'vp').catch(() => null) : null;
-          video = { u: r2PublicUrl(key), p: poster || undefined, d: Math.min(MEDIA.v.dur, Math.max(0, Number(V.d) || 0)), w: Math.min(4000, Math.max(0, Math.round(Number(V.w) || 0))) || undefined, h: Math.min(4000, Math.max(0, Math.round(Number(V.h) || 0))) || undefined };
+          video = { u: r2PublicUrl(key), p: poster || undefined, d: Math.min(MEDIA.v.dur, Math.max(0, Number(V.d) || 0)), w: Math.min(4000, Math.max(0, Math.round(Number(V.w) || 0))) || undefined, h: Math.min(4000, Math.max(0, Math.round(Number(V.h) || 0))) || undefined, m: V.m ? 1 : undefined };
         }
         if (!body && !img && !poll && !quote && !video) return bad(res, 'Avval biror narsa yozing');
         // 📣 @everyone Ochiq maydonda: hamma foydalanuvchiga push — faqat ⭐ Yulduz a'zolari (va ega), har kimga soatiga bir marta
