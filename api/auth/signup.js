@@ -15,13 +15,14 @@ export default async function handler(req, res) {
   const bad = checkUsername(un, t.email);
   if (bad) return send(res, 400, { error: 'username', message: bad });
   if (!nm) return send(res, 400, { error: 'name', message: 'Ismingizni yozing' });
-  if (!owner && (typeof password !== 'string' || password.length < 6 || password.length > 200)) return send(res, 400, { error: 'password', message: 'Parol kamida 6 belgi' });
+  const pw = owner || password == null || password === '' ? null : password; // parol ixtiyoriy: kirish Google orqali, keyin Sozlamalarda qo'yish mumkin
+  if (pw !== null && (typeof pw !== 'string' || pw.length < 6 || pw.length > 200)) return send(res, 400, { error: 'password', message: 'Parol kamida 6 belgi' });
   try {
     if (!(await rateLimit('signup:' + clientIp(req), 10, 3600))) return tooMany(res);
     const db = sql();
     const [ban] = await db`select 1 from banned_emails where email = ${t.email}`;
     if (ban) return send(res, 403, { error: 'banned', message: 'Xatolik yuz berdi' });
-    const ph = owner ? null : await hashPassword(password);
+    const ph = pw === null ? null : await hashPassword(pw);
     const [{ n, real }] = await db`select count(*)::int as n, count(*) filter (where not is_system)::int as real from users`;
     const promo = real < 200; // 🎁 Birinchi 200 kishiga 1 oy ✦ Lahzam+ bepul
     const [u] = await db`insert into users (username, name, email, google_sub, password_hash, photo, color, terms_ver, terms_at, star_until)
@@ -33,6 +34,7 @@ export default async function handler(req, res) {
       try { const [r] = await db`update users set invites = coalesce(invites, 0) + 1 where username = ${rf} and not is_blocked and id <> ${u.id} returning id, invites, elchi_bonus`;
         if (r) {
           await db`update users set invited_by = ${r.id} where id = ${u.id}`;
+          await db`insert into follows (follower_id, followee_id) values (${u.id}, ${r.id}) on conflict do nothing`; // yangi odam uni chaqirgan do'stini kuzatadi (teskarisi emas)
           const n = Number(r.invites) || 0;
           // 🎖 3 do'st = Elchi nishoni + 1 hafta ✦ Lahzam+ bepul (bir marta)
           if (n >= 3 && !r.elchi_bonus) {

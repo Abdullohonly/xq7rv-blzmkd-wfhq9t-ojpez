@@ -109,9 +109,70 @@ export default async function handler(req, res) {
     if (Number(me.terms_ver || 0) < TERMS_VER && !['agree', 'deleteme', 'read', 'views', 'rfeed', 'rget', 'rview'].includes(t)) return send(res, 403, { error: 'terms', message: 'Avval 13 yoshdan kattaligingizni va shartlarga rozilikni tasdiqlang' });
     if (REEL_ACTS.includes(t)) { const out = await reelAct(t, { db, me, uid, b, res, admin, notify }); if (out !== null) return out; }
     // 🐘 faqat o'qiydigan yoki faqat o'zingizga tegishli amallar umumiy versiyani yangilamaydi (boshqalarning telefoni behuda to'liq sync qilmasin)
-    if (['xoget', 'msearch', 'lboard', 'gifts', 'mctx', 'typing', 'pushsub', 'pushoff', 'views', 'xobot', 'xobotsync', 'gscore', 'giftpos', 'giftorder', 'lvarch', 'stats'].includes(t)) res._noBump = true;
+    if (['xoget', 'msearch', 'lboard', 'gifts', 'mctx', 'typing', 'pushsub', 'pushoff', 'views', 'xobot', 'xobotsync', 'gscore', 'giftpos', 'giftorder', 'lvarch', 'stats', 'anqa', 'anrep', 'anmute'].includes(t)) res._noBump = true;
     if (t === 'notifread') res._ubump = [uid]; // faqat o'zimning bildirishnomalarim
     switch (t) {
+      /* ---------- 🎭 Anonim xabar va savollar ----------
+         Oluvchiga yuboruvchi HECH QACHON aytilmaydi (javoblarda from yo'q). Baza yuboruvchini faqat moderatsiya uchun saqlaydi. */
+      case 'ansend': {
+        const to = idOf(b.to), body = clean(str(b.text, 300)).replace(/\n{3,}/g, '\n\n'); if (!to || to === uid) return bad(res, 'O‘zingizga yozib bo‘lmaydi');
+        if (body.length < 2) return bad(res, 'Xabar juda qisqa');
+        if (/https?:|www\.|t\.me\/|(^|[^\w@])[a-z0-9-]+\.(uz|com|ru|net|org|io|me|app|link|xyz|site|online|info|shop)\b/i.test(body) || /(\d[\s().-]*){9,}/.test(body)) return bad(res, 'Anonim xabarda havola va telefon raqam mumkin emas');
+        const [tu] = await db`select id, is_system, is_blocked, anon_off from users where id = ${to}`; if (!tu || tu.is_system || tu.is_blocked) return bad(res, 'Foydalanuvchi topilmadi');
+        if (tu.anon_off) return bad(res, 'Bu odam anonim xabarlarni o‘chirib qo‘ygan', 403);
+        const [no] = await db`select (select count(distinct to_id)::int from anon_msgs where from_id = ${uid} and reported and created_at > now() - interval '30 days') as rep, exists(select 1 from anon_mutes where owner_id = ${to} and muted_id = ${uid}) as mut`;
+        if (no.rep >= 3) return bad(res, 'Shikoyatlar sababli anonim yozish sizga vaqtincha yopilgan', 403);
+        if (await blockedPair(db, uid, to)) return bad(res, 'Bu foydalanuvchiga yozib bo‘lmaydi', 403);
+        if (!(await rateLimit('an:m:' + uid, 4, 60))) return send(res, 429, { error: 'rate', message: 'Biroz sekinroq: bir daqiqadan keyin yozing' });
+        if (!(await rateLimit('an:p:' + uid + ':' + to, 5, 86400))) return send(res, 429, { error: 'rate', message: 'Bugun bu odamga yetarlicha yozdingiz' });
+        if (!(await rateLimit('an:d:' + uid, 25, 86400))) return send(res, 429, { error: 'rate', message: 'Bugungi anonim xabarlar tugadi' });
+        await db`insert into anon_msgs (to_id, from_id, body, gone) values (${to}, ${uid}, ${body}, ${no.mut})`;
+        res._ubump = [uid, to];
+        if (!no.mut) await notify(db, to, '🎭 Sizga anonim xabar keldi. O‘qish uchun bosing', '/anonim', uid);
+        return send(res, 200, { ok: true });
+      }
+      case 'anlist': {
+        const inn = await db`select id, body, answer, created_at, answered_at, is_read from anon_msgs where to_id = ${uid} and not gone order by id desc limit 100`;
+        const out = await db`select m.id, m.body, m.answer, m.created_at, m.answered_at, m.to_id from anon_msgs m where m.from_id = ${uid} and not m.sender_gone order by m.id desc limit 50`;
+        await db`update notifications set is_read = true where user_id = ${uid} and link = '/anonim' and not is_read`; res._ubump = [uid];
+        if (inn.some(x => !x.is_read)) await db`update anon_msgs set is_read = true where to_id = ${uid} and not is_read`;
+        const f = x => ({ id: Number(x.id), q: x.body, a: x.answer || undefined, t: new Date(x.created_at).getTime(), at: x.answered_at ? new Date(x.answered_at).getTime() : undefined });
+        return send(res, 200, { ok: true, inn: inn.map(x => ({ ...f(x), nw: x.is_read ? undefined : 1 })), out: out.map(x => ({ ...f(x), to: Number(x.to_id) })) });
+      }
+      case 'anans': { // javob berilsa, savol ham javob ham profilda ko'rinadi (so'ragan odamning ismisiz)
+        const id = idOf(b.id), a = clean(str(b.text, 500)); if (!id || a.length < 1) return bad(res, 'Javob yozing');
+        const [m] = await db`update anon_msgs set answer = ${a}, answered_at = coalesce(answered_at, now()) where id = ${id} and to_id = ${uid} and not gone and not reported returning from_id, (answered_at >= now()) as fst`;
+        if (!m) return bad(res, 'Xabar topilmadi');
+        res._ubump = [uid, Number(m.from_id)];
+        if (m.fst) await notify(db, Number(m.from_id), `🎭 @${me.username} anonim savolingizga javob berdi`, '/@' + me.username + '?savol', uid);
+        return send(res, 200, { ok: true });
+      }
+      case 'anqa': {
+        const who = idOf(b.user); if (!who) return bad(res, 'user');
+        const L = await db`select m.id, m.body, m.answer, m.answered_at from anon_msgs m join users u on u.id = m.to_id where m.to_id = ${who} and m.answer is not null and not m.gone and not u.is_blocked order by m.answered_at desc limit 50`;
+        return send(res, 200, { ok: true, rows: L.map(x => ({ id: Number(x.id), q: x.body, a: x.answer, t: new Date(x.answered_at).getTime() })) });
+      }
+      case 'andel': {
+        const id = idOf(b.id); if (!id) return bad(res, 'id');
+        if (b.out) await db`update anon_msgs set sender_gone = true where id = ${id} and from_id = ${uid}`; // faqat o'z ro'yxatidan
+        else await db`update anon_msgs set gone = true, answer = null where id = ${id} and to_id = ${uid}`;
+        res._ubump = [uid]; return send(res, 200, { ok: true });
+      }
+      case 'anmute': { // kimligi aytilmasdan: shu odamdan boshqa anonim xabar kelmaydi (yuboruvchi buni bilmaydi)
+        const id = idOf(b.id); if (!id) return bad(res, 'id');
+        await db`insert into anon_mutes (owner_id, muted_id) select to_id, from_id from anon_msgs where id = ${id} and to_id = ${uid} on conflict do nothing`;
+        await db`update anon_msgs set gone = true, answer = null where id = ${id} and to_id = ${uid}`;
+        return send(res, 200, { ok: true });
+      }
+      case 'anrep': {
+        const id = idOf(b.id); if (!id) return bad(res, 'id');
+        const [m] = await db`update anon_msgs set reported = true, gone = true, answer = null where id = ${id} and to_id = ${uid} and not reported returning from_id, body`;
+        if (m) { await db`insert into anon_mutes (owner_id, muted_id) values (${uid}, ${Number(m.from_id)}) on conflict do nothing`;
+          const [own] = await db`select id from users where lower(email) = ${OWNER_EMAIL} limit 1`, [fu] = await db`select username from users where id = ${Number(m.from_id)}`;
+          // faqat Owner ko'radi; Owner o'zi shikoyat qilsa, kim yozgani unga ham aytilmaydi
+          if (own && fu) await notify(db, Number(own.id), `🚩 Anonim xabarga shikoyat: @${me.username} oldi, @${fu.username} yozgan: “${String(m.body).slice(0, 120)}”`, '/@' + fu.username, uid); }
+        return send(res, 200, { ok: true });
+      }
       /* ---------- Ochiq maydon ---------- */
       case 'post': {
         const body = clean(str(b.body, isStar(me) ? 1500 : 500)); let img = null;

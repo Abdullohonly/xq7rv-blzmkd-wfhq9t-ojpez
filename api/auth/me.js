@@ -14,6 +14,20 @@ function bioProblem(v, max = 100, plus = false) {
 // GET /api/auth/me — kim kirgan; PATCH — profil (ism, bio, rang, rasm); DELETE — chiqish
 const PHOTO_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 const mini = u => u && { id: Number(u.id), username: u.username, name: u.name, color: u.color, photo: u.photo || null, star: isStar(u) || undefined };
+// Faqat http(s) manzil; nomi boshqa saytga o'xshab aldamasin (masalan nomi "google.com", manzili boshqa)
+export function cleanLinks(v, max) {
+  const A = (Array.isArray(v) ? v : []).filter(x => x && (String(x.u || '').trim())).slice(0, 10), ok = [];
+  if (A.length > max) return { error: max === 1 ? 'Bepul akkauntda 1 ta havola. ✦ Lahzam+ bilan 5 tagacha' : `Ko‘pi bilan ${max} ta havola` };
+  for (const x of A) {
+    let s = String(x.u).trim(); if (!/^[a-z][a-z0-9+.-]*:/i.test(s) || /^[a-z0-9.-]+\.[a-z]{2,}:\d/i.test(s)) s = 'https://' + s;
+    let q; try { q = new URL(s); } catch (e) { return { error: 'Havola noto‘g‘ri. Masalan: saytim.uz' }; }
+    if (!/^https?:$/.test(q.protocol) || q.username || q.password || !/^[^.\s]+(\.[^.\s]+)*\.[a-z][a-z0-9-]+$/i.test(q.hostname) || q.href.length > 300) return { error: 'Havola noto‘g‘ri. Masalan: saytim.uz' };
+    const host = q.hostname.replace(/^www\./, ''), t = clean(String(x.t || '').replace(/\s+/g, ' ').trim().slice(0, 30)) || host.slice(0, 30);
+    const m = t.toLowerCase().match(/[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}/); if (m && !(host === m[0].replace(/^www\./, '') || host.endsWith('.' + m[0]))) return { error: `Havola nomi «${t}» boshqa saytga o‘xshaydi. Boshqa nom yozing` };
+    ok.push({ t, u: q.href });
+  }
+  return { ok };
+}
 export default async function handler(req, res) {
   if (res && !res.req) res.req = req; // send() yozishni aniqlashi uchun (kesh versiyasi)
   // 👥 Akkauntlar: { op: 'stash' } — joriy akkauntni chetga qo'yib, ikkinchisiga kirish (faqat ⭐ Yulduz, ko'pi bilan 2 ta); { op: 'switch' } — almashtirish
@@ -91,6 +105,9 @@ export default async function handler(req, res) {
         const [tk] = await sql()`select 1 from users where username = ${nu}`; if (tk) return send(res, 409, { error: 'taken', message: `@${nu} band` });
         username = nu; unAt = new Date();
       }
+      // 🔗 Profil havolalari: [{t: ko'rinadigan nom, u: manzil}]. Oddiy — 1 ta, Lahzam+ — 5 ta
+      let links = u.links || null;
+      if (b.links !== undefined) { const L = cleanLinks(b.links, star ? 5 : 1); if (L.error) return send(res, 400, { error: 'links', message: L.error }); links = L.ok.length ? JSON.stringify(L.ok) : null; }
       const color = /^#[0-9A-Fa-f]{6}$/.test(b.color || '') ? b.color : u.color;
       let photo = u.photo;
       if (b.photo === null) photo = null;
@@ -100,9 +117,9 @@ export default async function handler(req, res) {
       }
       const dmFrom = b.dmFrom === 'fol' || b.dmFrom === 'all' ? b.dmFrom : (u.dm_from || 'all');
       const bday = b.bday === null || b.bday === '' ? null : b.bday !== undefined ? (/^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/.test(String(b.bday)) ? String(b.bday) : u.bday) : u.bday;
-      const notifOff = typeof b.notifOff === 'boolean' ? b.notifOff : !!u.notif_off, rrOff = typeof b.rrOff === 'boolean' ? b.rrOff : !!u.rr_off;
+      const notifOff = typeof b.notifOff === 'boolean' ? b.notifOff : !!u.notif_off, rrOff = typeof b.rrOff === 'boolean' ? b.rrOff : !!u.rr_off, anonOff = typeof b.anonOff === 'boolean' ? b.anonOff : !!u.anon_off;
       const [r] = await sql()`update users set name = ${name}, bio = ${bio}, color = ${color}, photo = ${photo}, dm_from = ${dmFrom}, notif_off = ${notifOff}, rr_off = ${rrOff},
-        star_color = ${starColor}, cover = ${cover}, hide_online = ${hideOnline}, hide_read = ${hideRead}, pinned_post = ${pinned}, app_icon = ${appIcon}, username = ${username}, un_changed_at = ${unAt}, bday = ${bday} where id = ${u.id} returning *`;
+        star_color = ${starColor}, cover = ${cover}, hide_online = ${hideOnline}, hide_read = ${hideRead}, pinned_post = ${pinned}, app_icon = ${appIcon}, username = ${username}, un_changed_at = ${unAt}, bday = ${bday}, links = ${links}, anon_off = ${anonOff} where id = ${u.id} returning *`;
       return send(res, 200, { user: publicUser(r) });
     } catch { return send(res, 500, { error: 'server' }); }
   }
