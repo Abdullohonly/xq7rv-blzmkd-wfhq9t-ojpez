@@ -9,7 +9,7 @@ const JOBS_DONE = new Set();
 const MEMO = new Map();
 // 📝 Postlar ro'yxati (oxirgi 200 ta). admin=true — yashirinlari ham
 const postsQ = (db, adm) => db`select p.id, p.user_id, p.body, p.is_lahza, p.is_hidden, p.created_at, p.edited, p.poll, p.quote_id, p.co_id,
-           case when p.img like 'https://%' then p.img when p.img is not null then '' end as img_url, case when p.img2 like 'https://%' then p.img2 end as img2_url, p.boost_until,
+           case when p.img like 'https://%' then p.img when p.img is not null then '' end as img_url, case when p.img2 like 'https://%' then p.img2 end as img2_url, p.boost_until, p.video,
            (select count(*)::int from post_views v where v.post_id = p.id) as views,
            (select count(*)::int from reports r where r.post_id = p.id) as reports
          from posts p
@@ -141,7 +141,7 @@ export default async function handler(req, res) {
         (select count(*) || '.' || coalesce(sum(hashtext(concat_ws('|', chat_id, user_id, status, is_admin))), 0) from chat_members where chat_id in (select id from vis)),
         (select coalesce(sum(hashtext(concat_ws('|', chat_id, user_id, last_read, muted, cleared_at))), 0) from chat_members where chat_id in (select chat_id from my)),
         (select count(*) || '.' || coalesce(sum(score), 0) from tourney_scores), (select count(*) || '.' || count(*) filter (where done) from tournaments)) as c,
-      concat_ws(':', (select count(*) || '.' || coalesce(max(id), 0) || '.' || count(*) filter (where edited) || '.' || coalesce(sum(length(coalesce(xo::text, '')) + length(coalesce(jl::text, ''))), 0) || '.' || count(*) filter (where created_at > now()) || '.' || coalesce(sum(length(coalesce(body, ''))), 0) from messages where chat_id in (select chat_id from rd)), (select count(*) || '.' || coalesce(sum(hashtext(r.emoji || r.user_id)), 0) from reactions r join messages m on m.id = r.message_id where m.chat_id in (select chat_id from rd)), (select count(*) || '.' || coalesce(sum(v.opt), 0) from poll_votes v join messages m on m.id = v.message_id where m.chat_id in (select chat_id from rd)), (select coalesce(max(cleared_at)::text, '') from chat_members where user_id = ${uid})) as m,
+      concat_ws(':', (select count(*) || '.' || coalesce(max(id), 0) || '.' || count(*) filter (where edited) || '.' || coalesce(sum(length(coalesce(xo::text, '')) + length(coalesce(jl::text, ''))), 0) || '.' || count(*) filter (where read_at is not null) || '.' || count(*) filter (where created_at > now()) || '.' || coalesce(sum(length(coalesce(body, ''))), 0) from messages where chat_id in (select chat_id from rd)), (select count(*) || '.' || coalesce(sum(hashtext(r.emoji || r.user_id)), 0) from reactions r join messages m on m.id = r.message_id where m.chat_id in (select chat_id from rd)), (select count(*) || '.' || coalesce(sum(v.opt), 0) from poll_votes v join messages m on m.id = v.message_id where m.chat_id in (select chat_id from rd)), (select coalesce(max(cleared_at)::text, '') from chat_members where user_id = ${uid})) as m,
       (select count(*) || '.' || count(*) filter (where is_read) from notifications where user_id = ${uid}) as n,
       concat_ws(':', (select count(*) from daily_answers), (select count(*) from daily_likes), (select coalesce(max(body), '') from daily_q where day = (now() at time zone 'Asia/Tashkent')::date)) as d,
       (select count(*) || '.' || coalesce(max(id), 0) || '.' || (select count(*) from lv_likes k join lv_posts q on q.id = k.post_id where q.day = ${lvDay()}::date) from lv_posts where day = ${lvDay()}::date) as l,
@@ -214,7 +214,7 @@ export default async function handler(req, res) {
       const ids = posts0.map(p => Number(p.id));
       const [fut, sv] = await Promise.all([
         db`select p.id, p.user_id, p.body, p.is_lahza, p.is_hidden, p.created_at, p.edited, p.poll, p.quote_id, p.co_id,
-             case when p.img like 'https://%' then p.img when p.img is not null then '' end as img_url, case when p.img2 like 'https://%' then p.img2 end as img2_url, p.boost_until, 0 as views, 0 as reports
+             case when p.img like 'https://%' then p.img when p.img is not null then '' end as img_url, case when p.img2 like 'https://%' then p.img2 end as img2_url, p.boost_until, p.video, 0 as views, 0 as reports
            from posts p where p.user_id = ${uid} and p.created_at > now() order by p.created_at desc limit 50`,
         ids.length ? db`select post_id from post_views where user_id = ${uid} and post_id = any(${ids}::bigint[])` : []]);
       posts = fut.length ? [...fut, ...posts0] : posts0; seenSet = new Set(sv.map(r => Number(r.post_id)));
@@ -243,7 +243,7 @@ export default async function handler(req, res) {
     if (need('m') && readable.length) {
       const cmIn = new Map(String(q.cm || '').split(',').map(x => x.split(':')).filter(x => x.length === 2).map(([a, b]) => [Number(a), b]));
       const cf = await db`select c.id as chat_id, concat_ws(':',
-          (select count(*) || '.' || coalesce(max(id), 0) || '.' || count(*) filter (where edited) || '.' || coalesce(sum(length(coalesce(xo::text, '')) + length(coalesce(jl::text, ''))), 0) || '.' || count(*) filter (where created_at > now()) || '.' || coalesce(sum(length(coalesce(body, ''))), 0) from messages where chat_id = c.id),
+          (select count(*) || '.' || coalesce(max(id), 0) || '.' || count(*) filter (where edited) || '.' || coalesce(sum(length(coalesce(xo::text, '')) + length(coalesce(jl::text, ''))), 0) || '.' || count(*) filter (where read_at is not null) || '.' || count(*) filter (where created_at > now()) || '.' || coalesce(sum(length(coalesce(body, ''))), 0) from messages where chat_id = c.id),
           (select count(*) || '.' || coalesce(sum(hashtext(r.emoji || r.user_id)), 0) from reactions r join messages m on m.id = r.message_id where m.chat_id = c.id),
           (select count(*) || '.' || coalesce(sum(v.opt), 0) from poll_votes v join messages m on m.id = v.message_id where m.chat_id = c.id),
           (select coalesce(cleared_at::text, '') from chat_members where chat_id = c.id and user_id = ${uid}),
@@ -263,7 +263,7 @@ export default async function handler(req, res) {
       }
     }
     if (need('m') && sendM.size) {
-      msgs = await db`select * from (select id, chat_id, user_id, body, is_game, is_sys, reply_to, edited, case when img like 'https://%' then img when img is not null then '' end as img_url, poll, fwd_user, xo, jl, created_at,
+      msgs = await db`select * from (select id, chat_id, user_id, body, is_game, is_sys, reply_to, edited, case when img like 'https://%' then img when img is not null then '' end as img_url, poll, fwd_user, xo, jl, audio, read_at, created_at,
           row_number() over (partition by chat_id order by created_at desc) rn from messages where chat_id = any(${[...sendM]}::bigint[]) and (created_at <= now() or user_id = ${uid})
           and created_at > coalesce((select cm.cleared_at from chat_members cm where cm.chat_id = messages.chat_id and cm.user_id = ${uid}), '-infinity'::timestamptz)
           and (created_at > now() - interval '24 hours' or not exists (select 1 from chats vc where vc.id = messages.chat_id and vc.vanish))) x where rn <= case when chat_id = any(${[...partM, 0]}::bigint[]) then 30 else 300 end order by created_at`;
@@ -298,6 +298,8 @@ export default async function handler(req, res) {
         out.jl = { a: Number(J.a), b: done ? Number(J.b) : undefined, ia: done || Number(J.a) === uid ? PUB(J.ia) : undefined, ib: done ? PUB(J.ib) : undefined, pr: J.pr ? Number(J.pr) : undefined, pid: J.pid > 0 ? 'p' + J.pid : undefined }; }
       if (m.img_url != null) out.img = PUB(m.img_url) || `/api/img?m=${m.id}`;
       if (m.fwd_user) out.fwd = Number(m.fwd_user);
+      if (m.audio) { const A = typeof m.audio === 'string' ? JSON.parse(m.audio) : m.audio; out.audio = { u: PUB(A.u), d: A.d, w: A.w }; }
+      if (m.read_at && Number(m.user_id) === uid) out.ra = ms(m.read_at); // 👁 faqat yuboruvchi ko'radi: suhbatdosh qachon o'qigani
       if (P) out.poll = { q: P.q, opts: P.opts.map((t, i) => ({ t, v: (voteMap[m.id] || []).filter(v => v.o === i).map(v => v.u) })) };
       (byChat[m.chat_id] = byChat[m.chat_id] || []).push(out);
     });
@@ -328,7 +330,7 @@ export default async function handler(req, res) {
       follows: !need('u') ? undefined : follows.map(f => [Number(f.follower_id), Number(f.followee_id)]),
       posts: !need('p') ? undefined : posts.map(p => { const P = p.poll ? (typeof p.poll === 'string' ? JSON.parse(p.poll) : p.poll) : null; return {
         id: 'p' + p.id, uid: Number(p.user_id), co: p.co_id ? Number(p.co_id) : undefined, text: p.body, t: ms(p.created_at), edited: p.edited || undefined, lahza: p.is_lahza || undefined, hidden: p.is_hidden || undefined,
-        img: p.img_url == null ? undefined : PUB(p.img_url) || `/api/img?p=${p.id}`, img2: p.img2_url ? PUB(p.img2_url) : undefined, boost: p.boost_until && new Date(p.boost_until) > new Date() ? ms(p.boost_until) : undefined,
+        img: p.img_url == null ? undefined : PUB(p.img_url) || `/api/img?p=${p.id}`, img2: p.img2_url ? PUB(p.img2_url) : undefined, video: p.video ? (V => ({ u: PUB(V.u), p: PUB(V.p) || undefined, d: V.d, w: V.w, h: V.h }))(typeof p.video === 'string' ? JSON.parse(p.video) : p.video) : undefined, boost: p.boost_until && new Date(p.boost_until) > new Date() ? ms(p.boost_until) : undefined,
         likes: likeMap[p.id] || [], views: p.views, seen: seenSet.has(Number(p.id)), replies: repMap[p.id] || [],
         reports: admin ? p.reports : undefined, reported: reported.has(Number(p.id)) || undefined,
         poll: P ? { q: P.q, opts: P.opts.map((t, i) => ({ t, v: pvotes.filter(v => v.post_id == p.id && v.opt === i).map(v => Number(v.user_id)) })) } : undefined,

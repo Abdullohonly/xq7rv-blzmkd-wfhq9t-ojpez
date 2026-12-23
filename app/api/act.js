@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { ADMIN_EMAILS, TERMS_VER, OWNER_EMAIL, isStar, clearSession, sql, currentUser, isOwnerEmail, isAdminEmail, hasAdminPass, rateLimit, tooMany, send, sameOrigin, vpnBlocked, vpnRes, lvDay, lvAt, LV_WIN, GIFTS, GIFT_SENDS, giftPrice, logDeleted } from './_lib.js';
-import { r2PutDataUrl, r2DeleteUrl } from './_r2.js';
+import { r2PutDataUrl, r2DeleteUrl, r2Ready, r2PresignPut, r2PublicUrl, r2Head, r2DeleteKey, r2EnsureCors } from './_r2.js';
+import { randomBytes } from 'node:crypto';
 import { cget, cset } from './_cache.js';
 import { pushTo, pushHostOk } from './_push.js';
 import { clean } from './_clean.js';
@@ -8,6 +9,10 @@ import { REEL_ACTS, reelAct } from './_reels.js';
 // POST /api/act — ilovadagi har bir amal: post, javob, layk, kuzatish, guruh, xabar, reaksiya, so'rovnoma...
 // Har bir amalda: kim qilayotgani (sessiya), ruxsati (a'zo/admin/egasi) va chegaralar serverda tekshiriladi.
 const REACTS = ['❤️', '👎', '⭐', '🫶', '😂', '😮', '😢', '🤲'].concat(['👍', '🔥', '🥰', '👏', '😁', '🤔', '🤯', '😱', '🤩', '🥳', '😍', '😎', '🙏', '💯', '⚡', '🎉', '💔', '😡', '🤝', '✅', '👀', '🙈', '😴', '🤗', '😇', '😅', '🫡', '💪', '🌙', '🕌', '📿', '🌹']); // app.js REACTS + REACTS_MORE bilan bir xil
+// 🎬🎤 v1.83: post/Lahza videosi va ovozli xabar — fayl telefondan to'g'ridan-to'g'ri R2'ga yuklanadi (Worker CPU sarflanmaydi)
+const MEDIA = { v: { types: { 'video/mp4': 'mp4', 'video/webm': 'webm' }, max: 40 * 1048576, dur: 61 }, a: { types: { 'audio/webm': 'webm', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3' }, max: 3 * 1048576, dur: 181 } };
+const mediaKeyOk = (k, kind, uid) => new RegExp(`^${kind}/${uid}/\\d{4}-\\d{2}/[0-9a-f]{32}\\.(mp4|webm|m4a|ogg|mp3)$`).test(String(k || ''));
+const keyOfUrl = url => { const m = /^https:\/\/[^/]+\/(.+)$/.exec(url || ''); return m ? m[1] : null; };
 const CATS = ['Ta‘lim', 'Sport', 'Kitoblar', 'Biznes', 'IT', 'Oila', 'Boshqa'];
 const COLORS = ['#FFD9C7', '#C9E4FF', '#FFE3A3', '#BDEBD6', '#D9D0FF', '#FFC9DA', '#E8E2D8', '#CDEBF2'];
 const IMG_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
@@ -34,6 +39,8 @@ async function chatOf(db, id, uid) {
 }
 const isMember = c => c && c.my_status === 'member';
 // 👑 Guruhni boshqarish huquqi: egasi (yaratgan odam) yoki u tayinlagan admin
+// 👁 Shaxsiy chat: suhbatdosh xabarni qachon o'qigani ("O'qildi 18:59") — har xabarga bir marta yoziladi
+const dmReadMark = (db, cid, uid) => db`update messages set read_at = now() where chat_id = ${cid} and user_id <> ${uid} and read_at is null and created_at <= now()`.catch(() => {});
 const jlOf = v => v ? (typeof v === 'string' ? JSON.parse(v) : v) : null;
 const gAdm = (c, uid) => !!c && c.kind === 'group' && (Number(c.admin_id) === uid || !!c.my_admin);
 // 🐘 Chat ichidagi o'zgarish (xabar, reaksiya, o'qildi...) faqat shu chat a'zolari va adminlarning versiyasini yangilaydi.
@@ -188,7 +195,14 @@ export default async function handler(req, res) {
         if (b.quote) { quote = idOf(b.quote, 'p'); const [qp] = quote ? await db`select id from posts where id = ${quote} and not is_hidden and not is_lahza` : []; if (!qp) return bad(res, 'Iqtibos qilinadigan post topilmadi'); }
         if (b.at) { if (!isStar(me)) return send(res, 403, { error: 'star', message: 'Postni rejalashtirish faqat ✦ Lahzam+ a’zolari uchun' });
           const t = Number(b.at); if (!(t > Date.now() + 60e3 && t < Date.now() + 30 * 864e5)) return bad(res, 'Vaqt 1 daqiqadan 30 kungacha bo‘lishi kerak'); at = new Date(t).toISOString(); }
-        if (!body && !img && !poll && !quote) return bad(res, 'Avval biror narsa yozing');
+        let video = null;
+        if (b.video && !img && !poll) { // 🎬 postga yoki Lahzaga video
+          const V = b.video, key = String(V.key || ''); if (!mediaKeyOk(key, 'v', uid)) return bad(res, 'Video topilmadi');
+          const h = await r2Head(key); if (!h || h.size > MEDIA.v.max) { if (h) await r2DeleteKey(key).catch(() => {}); return bad(res, 'Video yuklanmadi, qayta urinib ko‘ring'); }
+          const poster = typeof V.poster === 'string' && V.poster.length < 300000 && IMG_RE.test(V.poster) ? await r2PutDataUrl(V.poster, 'vp').catch(() => null) : null;
+          video = { u: r2PublicUrl(key), p: poster || undefined, d: Math.min(MEDIA.v.dur, Math.max(0, Number(V.d) || 0)), w: Math.min(4000, Math.max(0, Math.round(Number(V.w) || 0))) || undefined, h: Math.min(4000, Math.max(0, Math.round(Number(V.h) || 0))) || undefined };
+        }
+        if (!body && !img && !poll && !quote && !video) return bad(res, 'Avval biror narsa yozing');
         // 📣 @everyone Ochiq maydonda: hamma foydalanuvchiga push — faqat ⭐ Yulduz a'zolari (va ega), har kimga soatiga bir marta
         const pubEvr = /(^|[^\w])@everyone(?![\w])/i.test(body) && !at;
         if (pubEvr) {
@@ -208,14 +222,31 @@ export default async function handler(req, res) {
         const [dup] = body ? await db`select 1 from posts where user_id = ${uid} and body_hash = ${hash} and created_at > now() - interval '1 day'` : [];
         if (dup) return bad(res, 'Bu matnni 24 soat ichida allaqachon joylagansiz');
         const [p] = at
-          ? await db`insert into posts (user_id, body, body_hash, is_lahza, img, img2, poll, quote_id, created_at) values (${uid}, ${body}, ${hash}, ${!!b.lahza}, ${img}, ${img2}, ${poll ? JSON.stringify(poll) : null}::jsonb, ${quote}, ${at}) returning id`
-          : await db`insert into posts (user_id, body, body_hash, is_lahza, img, img2, poll, quote_id) values (${uid}, ${body}, ${hash}, ${!!b.lahza}, ${img}, ${img2}, ${poll ? JSON.stringify(poll) : null}::jsonb, ${quote}) returning id`;
+          ? await db`insert into posts (user_id, body, body_hash, is_lahza, img, img2, poll, quote_id, created_at, video) values (${uid}, ${body}, ${hash}, ${!!b.lahza}, ${img}, ${img2}, ${poll ? JSON.stringify(poll) : null}::jsonb, ${quote}, ${at}, (${video ? JSON.stringify(video) : null}::text)::jsonb) returning id`
+          : await db`insert into posts (user_id, body, body_hash, is_lahza, img, img2, poll, quote_id, video) values (${uid}, ${body}, ${hash}, ${!!b.lahza}, ${img}, ${img2}, ${poll ? JSON.stringify(poll) : null}::jsonb, ${quote}, (${video ? JSON.stringify(video) : null}::text)::jsonb) returning id`;
         if (quote) { const [qo] = await db`select user_id from posts where id = ${quote}`; if (qo) await notify(db, Number(qo.user_id), `🔁 @${me.username} postingizni iqtibos qildi`, `/p/${p.id}`, uid).catch(() => {}); }
         await db`insert into post_views (post_id, user_id) values (${p.id}, ${uid}) on conflict do nothing`;
         await notifyMentions(db, body, uid, me.username, 'postda', `/p/${p.id}`);
         if (pubEvr) { const all = await db`select id from users where not is_system and not is_blocked and id <> ${uid}`;
           await pushTo(db, all.map(r => Number(r.id)), { title: '📣 Lahzam', body: body.replace(/@everyone/ig, '').trim().slice(0, 160) || 'Yangi e’lon', url: `/p/${p.id}`, tag: 'evr' + p.id, always: true }).catch(() => {}); }
         return send(res, 200, { ok: true, id: 'p' + p.id });
+      }
+      case 'mup': { // 🎬🎤 yuklashga ruxsat: imzolangan havola (15 daqiqa)
+        const kind = b.kind === 'a' ? 'a' : 'v', M = MEDIA[kind]; if (!r2Ready()) return bad(res, 'Fayl saqlash hali sozlanmagan');
+        if (!(await rateLimit('mup:' + kind + ':' + uid, kind === 'a' ? 120 : (isStar(me) ? 30 : 8), 86400))) return send(res, 429, { error: 'rate', message: kind === 'a' ? 'Bugun juda ko‘p ovozli xabar yubordingiz' : isStar(me) ? 'Bugungi video limiti tugadi' : 'Bugun 8 ta video joyladingiz. ✦ Lahzam+ bilan kuniga 30 ta' });
+        const type = String(b.type || '').split(';')[0], size = Number(b.size), dur = Number(b.dur);
+        if (!M.types[type]) return bad(res, kind === 'a' ? 'Ovoz formati qo‘llab-quvvatlanmaydi' : 'Video MP4 yoki WebM bo‘lsin');
+        if (!(size > 200 && size <= M.max)) return bad(res, kind === 'a' ? 'Ovozli xabar juda katta' : 'Video juda katta (40 MB gacha)');
+        if (!(dur > 0.3 && dur <= M.dur)) return bad(res, kind === 'a' ? 'Ovozli xabar 3 daqiqagacha bo‘lsin' : 'Video 1 daqiqagacha bo‘lsin');
+        let cors = await cget('r2cors'); if (cors == null) { const err = await r2EnsureCors(); cors = err ? 'err' : 'ok'; await cset('r2cors', cors, err ? 600 : 86400 * 30); }
+        const key = `${kind}/${uid}/${new Date().toISOString().slice(0, 7)}/${randomBytes(16).toString('hex')}.${M.types[type]}`;
+        res._noBump = true; return send(res, 200, { ok: true, key, type, put: r2PresignPut(key, type, size) });
+      }
+      case 'lzviews': { // 👁 Lahzamni kimlar ko'rdi (faqat egasi ko'radi)
+        const pid = idOf(b.post, 'p'); if (!pid) return bad(res, 'post');
+        const [p] = await db`select user_id, co_id from posts where id = ${pid}`; if (!p || (Number(p.user_id) !== uid && Number(p.co_id || 0) !== uid)) return send(res, 403, { error: 'forbidden' });
+        const rows = await db`select v.user_id, v.created_at from post_views v join users u on u.id = v.user_id where v.post_id = ${pid} and v.user_id <> ${uid} and not u.is_blocked order by v.created_at desc limit 300`;
+        res._noBump = true; return send(res, 200, { ok: true, list: rows.map(r => ({ u: Number(r.user_id), t: r.created_at ? new Date(r.created_at).getTime() : 0 })) });
       }
       case 'reply': {
         const pid = idOf(b.post, 'p'), body = clean(str(b.body, 300)); if (!pid || !body) return bad(res, 'Javob bo‘sh');
@@ -254,11 +285,12 @@ export default async function handler(req, res) {
       }
       case 'delpost': {
         const pid = idOf(b.post, 'p'); if (!pid) return bad(res, 'post');
-        const [dp] = await db`delete from posts where id = ${pid} and (user_id = ${uid} or co_id = ${uid} or ${admin}) returning co_id, img, img2`; // 🤝 hamkorlikdagi postni ikkalasidan biri o'chira oladi
+        const [dp] = await db`delete from posts where id = ${pid} and (user_id = ${uid} or co_id = ${uid} or ${admin}) returning co_id, img, img2, video`; // 🤝 hamkorlikdagi postni ikkalasidan biri o'chira oladi
         if (dp && dp.co_id) {
           const up = await db`update messages set jl = jl - 'pid' - 'pr' where jl->>'pid' = ${String(pid)} returning chat_id`;
           if (!up.length) for (const x of [dp.img, dp.img2]) if (x) await r2DeleteUrl(x).catch(() => {}); // chatdagi asl nusxasi ham yo'q — fayl kerak emas
         }
+        if (dp && dp.video) { const V = typeof dp.video === 'string' ? JSON.parse(dp.video) : dp.video; const k = keyOfUrl(V.u); if (k) await r2DeleteKey(k).catch(() => {}); if (V.p) await r2DeleteUrl(V.p).catch(() => {}); }
         return send(res, 200, { ok: true });
       }
       case 'delreply': {
@@ -531,7 +563,7 @@ export default async function handler(req, res) {
         if (!(await rateLimit('msg:' + uid, 40, 60))) return send(res, 429, { error: 'rate', message: 'Shoshmang 🙂 Biroz dam olib yozing' });
         if (c.kind === 'dm') { const [o] = await db`select user_id from chat_members where chat_id = ${cid} and user_id <> ${uid} limit 1`;
           if (o && await blockedPair(db, uid, Number(o.user_id))) return send(res, 403, { error: 'blocked', message: 'Bu foydalanuvchi bilan yozishib bo‘lmaydi' }); }
-        let body = t === 'fwd' ? '' : clean(str(b.body, 2000)), img = null, poll = null, fwd = null, replyTo = null, game = false, xo = null, jl = null;
+        let body = t === 'fwd' ? '' : clean(str(b.body, 2000)), img = null, poll = null, fwd = null, replyTo = null, game = false, xo = null, jl = null, audio = null;
         if (/^\[s:plus[a-z]*\]$/.test(body) && !isStar(me)) return send(res, 403, { error: 'star', message: 'Bu stiker ✦ Lahzam+ a’zolari uchun' });
         if (c.vanish) await db`delete from messages where chat_id = ${cid} and created_at < now() - interval '24 hours'`.catch(() => {}); // ⏳ muddati o'tganlar
         if (t === 'fwd') {
@@ -548,11 +580,16 @@ export default async function handler(req, res) {
             if (!(await rateLimit('jl:' + uid, 20, 3600))) { await r2DeleteUrl(img).catch(() => {}); return tooMany(res); }
             jl = { a: uid, ia: img }; img = null; body = body.slice(0, 120);
           }
+          if (b.audio && !img && !jl) { // 🎤 ovozli xabar
+            const A = b.audio, key = String(A.key || ''); if (!mediaKeyOk(key, 'a', uid)) return bad(res, 'Ovozli xabar topilmadi');
+            const h = await r2Head(key); if (!h || h.size > MEDIA.a.max) { if (h) await r2DeleteKey(key).catch(() => {}); return bad(res, 'Ovozli xabar yuklanmadi, qayta urinib ko‘ring'); }
+            audio = { u: r2PublicUrl(key), d: Math.min(MEDIA.a.dur, Math.max(0, Math.round((Number(A.d) || 0) * 10) / 10)), w: typeof A.w === 'string' && /^[0-9a-v]{0,64}$/.test(A.w) ? A.w : undefined };
+          }
           if (b.poll && !jl) {
             const q = clean(str(b.poll.q, 200)), opts = (Array.isArray(b.poll.opts) ? b.poll.opts : []).map(o => clean(str(o, 80))).filter(Boolean).slice(0, 4);
             if (!q || opts.length < 2) return bad(res, 'Savol va kamida 2 ta variant yozing'); poll = { q, opts }; body = '';
           }
-          if (!body && !img && !poll && !jl) return bad(res, 'Avval biror narsa yozing');
+          if (!body && !img && !poll && !jl && !audio) return bad(res, 'Avval biror narsa yozing');
           game = !poll && !img && !jl && /@(flappy|tetris|2048|mines)(?![\w])/i.test(body);
           if (!poll && !img && !jl && /@xo(?![\w])/i.test(body)) { game = false; xo = { x: uid, o: null, b: '.........', t: 'x', w: null }; }
           const rt = idOf(b.replyTo, 'm');
@@ -560,7 +597,7 @@ export default async function handler(req, res) {
         }
         // ⭐ Keyinroq yuborish: xabar belgilangan vaqtgacha faqat yuboruvchiga ko'rinadi
         let at = null;
-        if (b.at != null && t === 'msg' && !jl) {
+        if (b.at != null && t === 'msg' && !jl && !audio) {
           if (!isStar(me)) return send(res, 403, { error: 'star', message: 'Keyinroq yuborish faqat ✦ Lahzam+ a’zolari uchun' });
           const ts = Number(b.at); if (!Number.isFinite(ts) || ts < Date.now() + 50e3 || ts > Date.now() + 30 * 864e5) return bad(res, 'Vaqt 1 daqiqadan 30 kungacha bo‘lsin');
           at = new Date(ts);
@@ -573,14 +610,15 @@ export default async function handler(req, res) {
         }
         const [m] = at ? await db`insert into messages (chat_id, user_id, body, is_game, reply_to, img, poll, fwd_user, created_at, scheduled)
           values (${cid}, ${uid}, ${body}, ${game}, ${replyTo}, ${img}, ${poll ? JSON.stringify(poll) : null}::jsonb, ${fwd}, ${at}, true) returning id`
-          : await db`insert into messages (chat_id, user_id, body, is_game, reply_to, img, poll, fwd_user, xo, jl)
-          values (${cid}, ${uid}, ${body}, ${game}, ${replyTo}, ${img}, ${poll ? JSON.stringify(poll) : null}::jsonb, ${fwd}, ${xo ? JSON.stringify(xo) : null}::jsonb, (${jl ? JSON.stringify(jl) : null}::text)::jsonb) returning id`;
+          : await db`insert into messages (chat_id, user_id, body, is_game, reply_to, img, poll, fwd_user, xo, jl, audio)
+          values (${cid}, ${uid}, ${body}, ${game}, ${replyTo}, ${img}, ${poll ? JSON.stringify(poll) : null}::jsonb, ${fwd}, ${xo ? JSON.stringify(xo) : null}::jsonb, (${jl ? JSON.stringify(jl) : null}::text)::jsonb, (${audio ? JSON.stringify(audio) : null}::text)::jsonb) returning id`;
         if (at) { res._ubump = [uid]; return send(res, 200, { ok: true, id: 'm' + m.id, scheduled: true }); }
         await db`update chat_members set last_read = now() where chat_id = ${cid} and user_id = ${uid}`;
+        if (c.kind === 'dm') await dmReadMark(db, cid, uid); // javob yozgan odam oldingi xabarlarni o'qigan
         // chat xabarlari bildirishnomalar ro'yxatiga tushmaydi, lekin telefonga push keladi
         const others = await db`select user_id, muted from chat_members where chat_id = ${cid} and status = 'member' and user_id <> ${uid}`;
         if (others.length) {
-          const st = /^\[s:[a-z0-9]+\]$/.test(body), pp = /^\[post:\d+\]\n?/.exec(body), rl = /^\[reel:\d+\]/.test(body), prev = jl ? '📸 Juft lahza! Ochish uchun siz ham rasmga oling' : rl ? '🎬 Reel' : pp ? '📝 Post: ' + body.slice(pp[0].length) : poll ? '📊 ' + poll.q : img ? '📷 Rasm' + (body ? ': ' + body : '') : xo ? '❌⭕ X/O o‘yini' : game ? '🎮 O‘yin' : st ? '🎨 Stiker' : body;
+          const st = /^\[s:[a-z0-9]+\]$/.test(body), pp = /^\[post:\d+\]\n?/.exec(body), rl = /^\[reel:\d+\]/.test(body), prev = jl ? '📸 Juft lahza! Ochish uchun siz ham rasmga oling' : audio ? '🎤 Ovozli xabar' : rl ? '🎬 Reel' : pp ? '📝 Post: ' + body.slice(pp[0].length) : poll ? '📊 ' + poll.q : img ? '📷 Rasm' + (body ? ': ' + body : '') : xo ? '❌⭕ X/O o‘yini' : game ? '🎮 O‘yin' : st ? '🎨 Stiker' : body;
           const grp = c.kind === 'group', who = me.name || '@' + me.username;
           // shaxsiy chat: hammaga push; guruh: faqat @belgilangan odamlarga
           let to = others.filter(o => !o.muted).map(o => Number(o.user_id));
@@ -604,7 +642,8 @@ export default async function handler(req, res) {
         const own = Number(m.user_id) === uid, gAdmin = admin && m.kind === 'group' || gAdm(m, uid);
         if (!own && !gAdmin) return send(res, 403, { error: 'forbidden' });
         await db`update chats set pin_id = null where id = ${m.chat_id} and pin_id = ${mid}`;
-        const [gone] = await db`delete from messages where id = ${mid} returning img, jl`;
+        const [gone] = await db`delete from messages where id = ${mid} returning img, jl, audio`;
+        if (gone && gone.audio) { const A = typeof gone.audio === 'string' ? JSON.parse(gone.audio) : gone.audio, k = keyOfUrl(A.u); if (k) await r2DeleteKey(k).catch(() => {}); }
         // xabar o'chsa, rasmi ham R2'dan o'chadi (havola tarqalgan bo'lsa ham endi ochilmaydi)
         if (gone && gone.img) await r2DeleteUrl(gone.img);
         { const J = gone && jlOf(gone.jl); if (J && !(J.pid && (await db`select 1 from posts where id = ${Number(J.pid)}`).length)) for (const x of [J.ia, J.ib]) if (x) await r2DeleteUrl(x).catch(() => {}); }
@@ -671,7 +710,8 @@ export default async function handler(req, res) {
       }
       case 'read': {
         const cid = idOf(b.chat, 'c'); if (!cid) return bad(res, 'chat');
-        await db`update chat_members set last_read = now() where chat_id = ${cid} and user_id = ${uid} and status = 'member'`;
+        const rd = await db`update chat_members set last_read = now() where chat_id = ${cid} and user_id = ${uid} and status = 'member' returning (select kind from chats where id = ${cid}) as kind`;
+        if (rd.length && rd[0].kind === 'dm') await dmReadMark(db, cid, uid);
         await chatBump(db, res, cid);
         return send(res, 200, { ok: true });
       }

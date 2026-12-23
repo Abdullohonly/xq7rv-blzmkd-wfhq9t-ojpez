@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.82.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.83.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -201,11 +201,172 @@ function presenceApply(on, quiet) {
     if (u.ls !== ts && Math.floor(ts / 60e3) !== Math.floor((u.ls || 0) / 60e3)) { u.ls = ts; ch = true; }
   });
   if (!ch || quiet) return;
-  if (route()[0] === 'chat') { const c = DB.chats.find(x => x.id === CH.cid), sb = $('#chat-sub'), u0 = me(); if (c && sb && u0 && c.type !== 'group' && !isSaved(c) && !typingText(c)) sb.innerHTML = seenText(peer(c, u0)); document.querySelectorAll('.avw').forEach(a => { const o = c && peer(c, u0); if (o) a.classList.toggle('online', !!o.on); }); return; }
+  if (route()[0] === 'chat') { const c = DB.chats.find(x => x.id === CH.cid), sb = $('#chat-sub'), u0 = me(); if (c && sb && u0 && c.type !== 'group' && !isSaved(c) && !typingText(c)) sb.innerHTML = seenHtml(peer(c, u0)); document.querySelectorAll('.avw').forEach(a => { const o = c && peer(c, u0); if (o) a.classList.toggle('online', !!o.on); }); return; }
   if (!busy()) softRender();
 }
 // 🌐 VPN: server soat mintaqasi va IP davlatini solishtiradi; mos kelmasa "VPN ni o'chiring" ekrani
 const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } })();
+
+/* ============================================================================
+   🆕 v1.83: ovozli xabar, post/Lahza videosi, Lahzani kim ko'rdi, chat rasmlari halqasi
+   Fayllar telefondan to'g'ridan-to'g'ri R2'ga yuklanadi (Worker CPU va bepul limit tejaladi)
+   ============================================================================ */
+const RING_C = 131.95;
+const ringSvg = (k, cls = '') => `<svg class="rg ${cls}" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" class="rg-bg"/><circle cx="24" cy="24" r="21" class="rg-fg" style="stroke-dasharray:${RING_C};stroke-dashoffset:${(RING_C * (1 - Math.max(0, Math.min(1, k)))).toFixed(1)}"/></svg>`;
+const ringSet = (el, k) => { const f = el && el.querySelector('.rg-fg'); if (f) f.style.strokeDashoffset = (RING_C * (1 - Math.max(0, Math.min(1, k)))).toFixed(1); };
+const mmss = s => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+// 📤 JSON so'rov (yuklanish foizi bilan) va R2'ga to'g'ridan-to'g'ri PUT
+function actX(body, onUp, X) {
+  return new Promise(res => {
+    const x = new XMLHttpRequest(); if (X) X.x = x;
+    x.open('POST', '/api/act'); x.setRequestHeader('Content-Type', 'application/json'); x.setRequestHeader('X-Lz-Tz', TZ);
+    if (onUp) x.upload.onprogress = e => { if (e.lengthComputable) onUp(e.loaded / e.total); };
+    x.onload = () => { let d = {}; try { d = JSON.parse(x.responseText); } catch (e) {} res({ ok: x.status >= 200 && x.status < 300, status: x.status, ...d }); };
+    x.onerror = () => res({ ok: false, status: 0, message: 'Internetga ulanib bo‘lmadi' }); x.onabort = () => res({ ok: false, status: -1, aborted: true });
+    x.send(JSON.stringify(body));
+  });
+}
+function putX(url, blob, type, onUp, X) {
+  return new Promise((ok, no) => {
+    const x = new XMLHttpRequest(); if (X) X.x = x;
+    x.open('PUT', url); x.setRequestHeader('Content-Type', type);
+    if (onUp) x.upload.onprogress = e => { if (e.lengthComputable) onUp(e.loaded / e.total); };
+    x.onload = () => x.status >= 200 && x.status < 300 ? ok() : no(new Error('Yuklab bo‘lmadi (' + x.status + ')'));
+    x.onerror = () => no(new Error('Internetga ulanib bo‘lmadi')); x.onabort = () => no(Object.assign(new Error('abort'), { abort: true }));
+    x.send(blob);
+  });
+}
+async function r2Up(kind, blob, dur, onP, X) {
+  const type = String(blob.type || '').split(';')[0] || (kind === 'a' ? 'audio/webm' : 'video/mp4');
+  const r = await api('act', { method: 'POST', body: { t: 'mup', kind, type, size: blob.size, dur: Math.round(dur * 10) / 10 } });
+  if (!r.ok) throw new Error(r.message || 'Yuklab bo‘lmadi');
+  await putX(r.put, blob, r.type || type, onP, X);
+  return r.key;
+}
+
+/* 🖼 Chat rasmlari: yuborilayotgan rasm darhol ko'rinadi (xira, o'rtada ✕ va halqa), kelgan rasm — ↓ bosib yuklanadi */
+const IMGUP = new Map(); // tmp id -> { X, body, c }
+const IMG_T0 = (() => { try { let v = +localStorage.getItem('lz_img_t0'); if (!v) { v = Date.now(); localStorage.setItem('lz_img_t0', String(v)); } return v; } catch (e) { return 0; } })();
+const IMGHAVE = (() => { try { return new Set(JSON.parse(localStorage.getItem('lz_img_have') || '[]')); } catch (e) { return new Set(); } })();
+const imgHave = m => !m.img || m.t < IMG_T0 || IMGHAVE.has(m.id) || /^(data|blob):/.test(m.img);
+const imgHaveAdd = id => { IMGHAVE.add(id); try { localStorage.setItem('lz_img_have', JSON.stringify([...IMGHAVE].slice(-600))); } catch (e) {} };
+const IC_DL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m0 0l-5-5m5 5l5-5"/><path d="M5 20h14"/></svg>';
+const IC_OK = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+function chatImgBody(c, m, mine) {
+  if (m.tmp && m.img) { const U = IMGUP.get(m.id) || {}, fail = !!U.fail;
+    return `<div class="mimg mimg-up${fail ? ' fail' : ''}"><img src="${esc(m.img)}" alt="Yuborilayotgan rasm" decoding="async"><span class="mup-c">${fail ? `<button type="button" class="mup-b" data-act="mupre" data-m="${m.id}" aria-label="Qayta yuborish">↻</button>` : `${ringSvg(U.k || 0.02, 'spin0')}<button type="button" class="mup-b" data-act="mupx" data-m="${m.id}" aria-label="Bekor qilish">✕</button>`}</span></div>`; }
+  if (!mine && !imgHave(m)) return `<div class="mimg mimg-dl" data-m="${m.id}" style="--h:${(m.id.length * 37) % 360}"><span class="mdl-bg" aria-hidden="true"></span><button type="button" class="mup-c mdl-b" data-act="imgdl" data-c="${c.id}" data-m="${m.id}" aria-label="Rasmni yuklab olish">${ringSvg(0)}<span class="mup-i">${IC_DL}</span></button></div>`;
+  return `<div class="mimg-w"><button class="mimg" data-act="viewimg" data-c="${c.id}" data-m="${m.id}"><img src="${esc(m.img)}" alt="Rasm" decoding="async"></button><button type="button" class="mimg-sv" data-act="imgsv" data-c="${c.id}" data-m="${m.id}" aria-label="Galereyaga saqlash">${IC_DL}</button></div>`;
+}
+function imgDownload(el) {
+  const c = DB.chats.find(x => x.id === el.dataset.c), m = c && c.msgs.find(x => x.id === el.dataset.m); if (!m || el.dataset.busy) return; el.dataset.busy = '1';
+  const box = el.closest('.mimg-dl'); box && box.classList.add('dl'); ringSet(el, .04);
+  const done = () => { imgHaveAdd(m.id); const b = el.closest('.m'); if (b) { const im = new Image(); im.onload = im.onerror = () => softRender(); im.src = m.img; } else softRender(); };
+  const x = new XMLHttpRequest(); x.open('GET', m.img); x.responseType = 'blob';
+  x.onprogress = e => { if (e.lengthComputable) ringSet(el, .04 + .96 * e.loaded / e.total); };
+  x.onload = () => { ringSet(el, 1); setTimeout(done, 180); }; x.onerror = () => done(); // CORS bo'lmasa — oddiy yuklash
+  x.send();
+}
+async function imgSave(el) {
+  const c = DB.chats.find(x => x.id === el.dataset.c), m = c && c.msgs.find(x => x.id === el.dataset.m); if (!m || el.classList.contains('ok')) return;
+  el.classList.add('busy');
+  try { const b = await imgBlob(m.img); await saveBlob(b, imgName(b)); el.classList.remove('busy'); el.classList.add('ok'); el.innerHTML = IC_OK; setTimeout(() => { el.classList.remove('ok'); el.innerHTML = IC_DL; }, 1100); }
+  catch (e) { el.classList.remove('busy'); if (!e || e.name !== 'AbortError') toast('Rasmni saqlab bo‘lmadi', true); }
+}
+async function imgUpStart(c, tmp, body) {
+  const U = { k: .02, c, body }; IMGUP.set(tmp.id, U);
+  const prog = k => { U.k = .02 + .9 * k; ringSet(document.querySelector('#m-' + tmp.id + ' .mup-c'), U.k); };
+  const r = await actX(body, prog, U);
+  if (r.aborted) return;
+  if (!r.ok) { U.fail = true; if (r.status !== 0) { toast(r.message || 'Rasm yuborilmadi', true); c.msgs = c.msgs.filter(x => x !== tmp); IMGUP.delete(tmp.id); } softRender(); return; }
+  prog(1); IMGUP.delete(tmp.id); tmp.id2 = r.id;
+  syncNow(() => !c.msgs.some(x => x === tmp));
+}
+
+/* 🎤 Ovozli xabar: mikrofon tugmasi (maydon bo'sh bo'lsa), yozish paneli, to'lqin, ijro */
+const VR = { on: false };
+const MIC_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+function vrType() { if (!window.MediaRecorder) return null; for (const t of ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm']) try { if (MediaRecorder.isTypeSupported(t)) return t; } catch (e) {} return ''; }
+async function vrStart(cid) {
+  if (VR.on) return; const type = vrType(); if (type === null || !navigator.mediaDevices) return toast('Bu brauzerda ovoz yozib bo‘lmaydi', true);
+  let st; try { st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch (e) { return toast('🎤 Mikrofonga ruxsat bering (brauzer sozlamalarida)', true); }
+  const rec = new MediaRecorder(st, type ? { mimeType: type, audioBitsPerSecond: 32000 } : undefined), parts = [], lv = [];
+  let ac = null, an = null, buf = null; try { ac = new (window.AudioContext || window.webkitAudioContext)(); const src = ac.createMediaStreamSource(st); an = ac.createAnalyser(); an.fftSize = 512; buf = new Uint8Array(an.fftSize); src.connect(an); } catch (e) {}
+  Object.assign(VR, { on: true, cid, st, rec, parts, lv, ac, an, buf, t0: Date.now(), send: false });
+  rec.ondataavailable = e => e.data && e.data.size && parts.push(e.data);
+  rec.onstop = vrStopped; rec.start(250); navigator.vibrate && navigator.vibrate(15);
+  const form = document.querySelector('.chat-in'); if (form) { const p = document.createElement('div'); p.id = 'vrec'; p.innerHTML = `<button type="button" class="vr-x" data-act="vrx" aria-label="Bekor qilish">✕</button><span class="vr-dot" aria-hidden="true"></span><b id="vr-t">0:00</b><span class="vr-w" id="vr-w" aria-hidden="true"></span><button type="button" class="round vr-go" data-act="vrgo" aria-label="Yuborish">${I.send.replace('<svg', '<svg width="18" height="18"')}</button>`; form.appendChild(p); }
+  const tick = () => { if (!VR.on) return; const s = (Date.now() - VR.t0) / 1000, t = $('#vr-t'); if (t) t.textContent = mmss(s);
+    if (VR.an) { VR.an.getByteTimeDomainData(VR.buf); let m = 0; for (let i = 0; i < VR.buf.length; i += 4) m = Math.max(m, Math.abs(VR.buf[i] - 128)); VR.lv.push(Math.min(1, m / 70)); const w = $('#vr-w'); if (w) w.innerHTML = VR.lv.slice(-40).map(v => `<i style="height:${Math.round(12 + v * 88)}%"></i>`).join(''); }
+    if (s >= 180) return vrStop(true); VR.raf = setTimeout(tick, 100); };
+  tick();
+}
+function vrStop(send) { if (!VR.on) return; VR.send = !!send; VR.dur = (Date.now() - VR.t0) / 1000; VR.on = false; clearTimeout(VR.raf); try { VR.rec.stop(); } catch (e) { vrStopped(); } try { VR.st.getTracks().forEach(t => t.stop()); } catch (e) {} try { VR.ac && VR.ac.close(); } catch (e) {} const p = $('#vrec'); if (p) p.remove(); }
+function vrWave(lv) { const n = 32, out = []; if (!lv.length) return ''; for (let i = 0; i < n; i++) { const a = Math.floor(i * lv.length / n), b = Math.max(a + 1, Math.floor((i + 1) * lv.length / n)); let m = 0; for (let j = a; j < b; j++) m = Math.max(m, lv[j] || 0); out.push(Math.min(31, Math.round(m * 31)).toString(32)); } return out.join(''); }
+async function vrStopped() {
+  if (!VR.send) return; VR.send = false; const dur = VR.dur || 0, c = DB.chats.find(x => x.id === VR.cid), u = me();
+  if (dur < 0.6) return toast('Juda qisqa. Ovoz yozish uchun mikrofonni bosing va gapiring');
+  if (!c || !u) return; const blob = new Blob(VR.parts, { type: (VR.rec.mimeType || 'audio/webm').split(';')[0] }), w = vrWave(VR.lv);
+  const tmp = { id: 'tmp' + uid(), tmp: true, uid: u.id, text: '', t: now(), reacts: {}, audio: { u: URL.createObjectURL(blob), d: Math.round(dur * 10) / 10, w } };
+  c.msgs.push(tmp); render();
+  try { const key = await r2Up('a', blob, dur); const r = await server({ t: 'msg', chat: c.id, audio: { key, d: tmp.audio.d, w } }); if (!r.ok) c.msgs = c.msgs.filter(x => x !== tmp); }
+  catch (e) { c.msgs = c.msgs.filter(x => x !== tmp); toast(e.message || 'Ovozli xabar yuborilmadi', true); render(); }
+}
+const VP = { a: null, id: null };
+function voiceBody(c, m) {
+  const A = m.audio, w = (A.w || '').split('').map(ch => parseInt(ch, 32) / 31); const bars = (w.length ? w : Array(32).fill(.3)).map(v => `<i style="height:${Math.round(18 + v * 82)}%"></i>`).join('');
+  const on = VP.id === m.id && VP.a && !VP.a.paused;
+  return `<div class="vmsg${on ? ' on' : ''}" data-vm="${m.id}" style="--p:${VP.id === m.id && VP.a && VP.a.duration ? (VP.a.currentTime / VP.a.duration).toFixed(3) : 0}"><button type="button" class="vplay" data-act="vplay" data-c="${c.id}" data-m="${m.id}" aria-label="${on ? 'To‘xtatish' : 'Eshitish'}">${on ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>' : '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>'}</button><span class="vw" role="slider" aria-label="Ovozli xabar" aria-valuemin="0" aria-valuemax="${Math.round(A.d || 0)}" data-act="vseek" data-c="${c.id}" data-m="${m.id}">${bars}</span><span class="vd">${mmss(A.d)}</span></div>`;
+}
+function vPlay(el) {
+  const c = DB.chats.find(x => x.id === el.dataset.c), m = c && c.msgs.find(x => x.id === el.dataset.m); if (!m || !m.audio) return;
+  if (VP.id === m.id && VP.a) { if (VP.a.paused) VP.a.play().catch(() => {}); else VP.a.pause(); return; }
+  if (VP.a) { VP.a.pause(); VP.a.src = ''; }
+  const a = new Audio(m.audio.u); a.preload = 'auto'; VP.a = a; VP.id = m.id;
+  const box = () => document.querySelector(`[data-vm="${m.id}"]`), paint = () => { const b = box(); if (!b) return; const d = a.duration && isFinite(a.duration) ? a.duration : m.audio.d || 1; b.style.setProperty('--p', Math.min(1, a.currentTime / d).toFixed(3)); const t = b.querySelector('.vd'); if (t) t.textContent = mmss(a.paused && !a.currentTime ? m.audio.d : a.currentTime); };
+  const st = on => { const b = box(); if (b) { b.classList.toggle('on', on); const p = b.querySelector('.vplay'); if (p) p.innerHTML = on ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>' : '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>'; } };
+  a.ontimeupdate = paint; a.onplay = () => st(true); a.onpause = () => { st(false); paint(); }; a.onended = () => { a.currentTime = 0; st(false); paint(); const b = box(); if (b) b.style.setProperty('--p', 0); };
+  a.onerror = () => { st(false); toast('Ovozli xabarni ochib bo‘lmadi', true); };
+  a.play().catch(() => {});
+}
+function vSeek(el, e) { const m = el.dataset.m; if (VP.id !== m || !VP.a) { const b = el.closest('.vmsg'); b && vPlay(b.querySelector('.vplay')); return; } const r = el.getBoundingClientRect(), k = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); if (VP.a.duration && isFinite(VP.a.duration)) VP.a.currentTime = k * VP.a.duration; }
+
+/* 🎬 Post va Lahzaga video */
+let POSTVID = null; // { file, meta }
+const pvidHtml = () => POSTVID ? `<div class="pprev-row"><div class="pprev pprev-v"><video src="${POSTVID.meta.url}" muted playsinline loop autoplay></video><span class="pv-d">${mmss(POSTVID.meta.dur)}</span><button type="button" data-act="postvid-x" aria-label="Videoni olib tashlash">✕</button></div></div>` : '';
+async function postVidPick(f) {
+  try { const meta = await rlProbe(f); if (meta.dur > 61) return toast('Video 1 daqiqagacha bo‘lsin ⏱', true); POSTVID = { file: f, meta }; POSTIMG = null; POSTIMG2 = null; const pv = $('#post-prev'); if (pv) pv.innerHTML = pvidHtml(); }
+  catch (e) { toast('Bu videoni o‘qib bo‘lmadi 😕 Boshqa video tanlang', true); }
+}
+async function postVidPrepare(V, onP) {
+  const f = V.file, meta = V.meta; let blob = f, w = meta.w, h = meta.h;
+  const okType = /^video\/(mp4|webm|quicktime)$/.test(f.type) || /\.(mp4|mov|m4v|webm)$/i.test(f.name || ''), big = f.size > 15 * 1048576 || Math.max(meta.w, meta.h) > 1930;
+  if (big || !okType) { try { const c = await rlCompress(f, meta, k => onP(k * .45, 'Video siqilmoqda…')); blob = c.blob; w = c.w; h = c.h; } catch (e) { if (!okType || f.size > 40 * 1048576) throw new Error('Videoni siqib bo‘lmadi. 40 MB gacha video tanlang'); } }
+  const type = /webm/.test(blob.type) ? 'video/webm' : 'video/mp4'; if (blob.type !== type) blob = new Blob([blob], { type });
+  if (blob.size > 40 * 1048576) throw new Error('Video juda katta (40 MB gacha)');
+  const poster = await rlPoster(meta.url);
+  const key = await r2Up('v', blob, meta.dur, k => onP(.45 + .53 * k, 'Video yuklanmoqda…'));
+  return { key, poster: poster || undefined, d: Math.round(meta.dur * 10) / 10, w, h };
+}
+function postVideoHtml(p) {
+  const V = p.video; if (!V) return ''; const tall = V.h && V.w && V.h > V.w;
+  if (V.local) return `<div class="pvid up" style="${V.w && V.h ? `aspect-ratio:${V.w}/${V.h}` : ''}"><video src="${esc(V.u)}" muted playsinline loop autoplay></video><span class="pv-up">${ringSvg(V.k || .02)}<b>${Math.round((V.k || 0) * 100)}%</b></span></div>`;
+  return `<div class="pvid${tall ? ' tall' : ''}" style="${V.w && V.h ? `aspect-ratio:${V.w}/${V.h}` : ''}"><video src="${esc(V.u)}"${V.p ? ` poster="${esc(V.p)}"` : ''} preload="none" playsinline controls controlslist="nodownload" disablepictureinpicture></video></div>`;
+}
+
+/* 👁 Lahzamni kimlar ko'rdi */
+async function lzViews(pid) {
+  const o = $('#lz-view'); if (!o) return; clearTimeout(LZ.t); LZ.held = true; o.classList.add('held'); const em = o.querySelector('.lz-bars em[style*="animation"]'); if (em) em.style.animationPlayState = 'paused'; const v = o.querySelector('.lz-body video'); if (v) v.pause();
+  let pn = o.querySelector('.lz-vw'); if (!pn) { pn = document.createElement('div'); pn.className = 'lz-vw'; o.appendChild(pn); }
+  pn.innerHTML = `<div class="lz-vw-h"><b>👁 Ko‘rganlar</b><button type="button" data-act="lzvwx" aria-label="Yopish">✕</button></div><div class="lz-vw-l"><p class="muted">Yuklanmoqda…</p></div>`;
+  viewFlush();
+  const r = await api('act', { method: 'POST', body: { t: 'lzviews', post: pid } }), L = pn.querySelector('.lz-vw-l'); if (!L) return;
+  if (!r.ok) { L.innerHTML = `<p class="muted">${esc(r.message || 'Ochib bo‘lmadi')}</p>`; return; }
+  const rows = (r.list || []).map(x => ({ w: user(x.u), t: x.t })).filter(x => x.w && !x.w.ghost);
+  pn.querySelector('.lz-vw-h b').textContent = `👁 Ko‘rganlar · ${rows.length}`;
+  L.innerHTML = rows.length ? rows.map(x => `<button type="button" class="lz-vw-i" data-act="lzgo" data-href="/@${esc(x.w.u)}">${avatar(x.w, 40)}<span><b>${esc(x.w.name)}</b><small>${x.t ? (ago(x.t) === 'hozir' ? 'hozirgina' : ago(x.t) + ' oldin') : ''}</small></span></button>`).join('') : '<p class="muted">Hali hech kim ko‘rmadi</p>';
+}
+
 function vpnScreen(on) {
   let ov = document.getElementById('vpnblock');
   if (!on) { if (ov) ov.remove(); return; }
@@ -306,7 +467,7 @@ function softRender() {
   if (busy()) { SYNC.pending = true; return; }
   const y = ancGet(); render(true); if (name !== 'chat') ancSet(y);
 }
-const busy = () => { const a = document.activeElement; return !!(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && (a.value || a.id === 'reply-text')) || /* 💬 javob maydoni bosilgan bo'lsa (bo'sh bo'lsa ham) sahifa qayta chizilmaydi — klaviatura yopilmasin */ !!$('#modal-root').innerHTML || !!document.querySelector('.rx-bar, #cmp-layer, #mctx, #lb'); };
+const busy = () => { const a = document.activeElement; return !!(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && (a.value || a.id === 'reply-text')) || /* 💬 javob maydoni bosilgan bo'lsa (bo'sh bo'lsa ham) sahifa qayta chizilmaydi — klaviatura yopilmasin */ !!$('#modal-root').innerHTML || !!document.querySelector('.rx-bar, #cmp-layer, #mctx, #lb, #vrec'); };
 document.addEventListener('focusout', () => setTimeout(() => { if (SYNC.pending && !busy()) { SYNC.pending = false; softRender(); } }, 300));
 // Amal serverga yuboriladi; xato bo'lsa aytiladi va haqiqiy holat qayta olinadi
 async function server(body, okMsg) {
@@ -900,6 +1061,7 @@ function slideNav() {
     PG.ind[k] = to;
     if (!from || (from.x === to.x && from.y === to.y && from.w === to.w)) return put(to);
     put(from); void ind.offsetWidth; ind.classList.add('go'); put(to);
+    if (k === 'dock' && !RMQ.matches) { on.classList.add('pop'); setTimeout(() => on.classList.remove('pop'), 460); } // 🫧 yangi bo'lim belgisi yumshoq sakraydi
   });
   dockGL();
 }
@@ -917,7 +1079,7 @@ const TOUR_KEY0 = 'lahzam_tour1';
 const tourKey = () => TOUR_KEY0 + ':' + ((me() && me().id) || '');
 const TOUR = [
   { t: '👋 Lahzamga xush kelibsiz!', d: 'Qisqa tanishuv: asosiy tugmalar qayerdaligini ko‘rsatamiz. Istalgan payt “Tugatish”ni bosishingiz mumkin.' },
-  { m: '.home-new', k: '.side [data-act="compose"]', t: '➕ Yangi post', d: 'Fikr, rasm yoki 24 soatlik Lahza joylash shu yerdan.' },
+  { m: '.home-new', k: '.home-new', t: '➕ Yangi post', d: 'Fikr, rasm yoki 24 soatlik Lahza joylash shu yerdan.' },
   { m: '.dock a[href="/"]', k: '.side a.snav[href="/"]', t: '🏠 Ochiq maydon', d: 'Hammaning postlari, Kun savoli va Lahzalar shu yerda.' },
   { m: '.dock a[href="/guruhlar"]', k: '.side a.snav[href="/guruhlar"]', t: '👥 Guruhlar', d: 'Qiziqishlaringiz bo‘yicha guruhlarga qo‘shiling yoki o‘zingiz oching.' },
   { m: '.dock a[href="/shaxsiy"]', k: '.side a.snav[href="/shaxsiy"]', t: '💬 Shaxsiy chat', d: 'Do‘stlaringiz bilan yakkama-yakka yozishing.' },
@@ -927,7 +1089,7 @@ const TOUR = [
   { m: '', k: '.side a.snav[href="/sovgalar"]', t: '🎁 Sovg‘alar', d: 'Kolleksion sovg‘alar: soni cheklangan, profilingiz muqovasida yonib turadi, do‘stga ham jo‘natsa bo‘ladi. Telefonda: Boshqa → Sovg‘alar do‘koni.' },
   { m: '.dock [data-act="topmenu"]', k: '.side a.snav[href="/oyinlar"]', t: '☰ Boshqa', d: 'Lahzam+, Sovg‘alar, o‘yinlar, reyting va sozlamalar shu yerda.' },
   { m: '', k: '.side a.snav[href="/yangiliklar"]', t: '✨ Lahzam Updates', d: 'Ilovaga nima yangi qo‘shilganini “Boshqa” ichidagi Updates’dan bilib turasiz.' },
-  { m: '.dock .dk-me', k: '.side-me', t: '🙂 Profilingiz', d: 'Rasm, bio va postlaringiz. Bosib tursangiz — akkauntlar: ✦ Lahzam+ bilan ikkinchi akkaunt qo‘shasiz.' },
+  { m: '.dock .dk-me', k: '.top-av', t: '🙂 Profilingiz', d: 'Rasm, bio va postlaringiz. Bosib tursangiz — akkauntlar: ✦ Lahzam+ bilan ikkinchi akkaunt qo‘shasiz.' },
 ];
 const TR = { i: 0, el: null, raf: 0 };
 function tourVisible(sel) { if (!sel) return null; for (const e of document.querySelectorAll(sel)) { const r = e.getBoundingClientRect(); if (r.width && r.height && getComputedStyle(e).visibility !== 'hidden') return e; } return null; }
@@ -994,7 +1156,7 @@ function render() {
   ctxClose();
   document.documentElement.dataset.theme = DB.theme; glassApply(); if (DB.script && !SCR_ON) { SCR_ON = 1; queueMicrotask(scrApply); }
   document.documentElement.dataset.fs = DB.fs || 'md';
-  { let a = '', cb = ''; try { a = localStorage.getItem('lz_acc') || ''; cb = localStorage.getItem('lz_cbg') || ''; } catch (e) {} const pl = !!(me() && me().star); document.documentElement.dataset.acc = pl ? a : ''; document.documentElement.classList.toggle('mono', !(pl && a)); document.documentElement.dataset.cbg = pl ? cb : ''; }
+  { let a = '', cb = ''; try { a = localStorage.getItem('lz_acc') || ''; cb = localStorage.getItem('lz_cbg') || ''; } catch (e) {} const pl = !!(me() && me().star); if (a === 'olov') a = ''; document.documentElement.dataset.acc = pl && a !== 'mono' ? a : ''; document.documentElement.classList.toggle('mono', pl && a === 'mono') /* 🎨 v1.83: standart — «Asl Lahzam» (olov rang), Oq-qora — tanlov */; document.documentElement.dataset.cbg = pl ? cb : ''; }
   const [name, arg] = route();
   if (me() && me().blocked) { DB.me = null; save(); toast('Xatolik yuz berdi', true); }
   // 👋 Mehmon profil yoki post havolasini ochsa: ma'lumot faqat kirganlarga, shuning uchun 404 emas, kirish sahifasi (profil egasi rasmi bilan)
@@ -1056,12 +1218,8 @@ function deskShell(name, html) {
         ${L('/oyinlar', NI('games', name === 'games'), 'O‘yinlar', name === 'games')}
         ${L('/reyting', NI('trophy', name === 'leaders'), 'Reyting', name === 'leaders')}
         ${L('/yangiliklar', NI('updates', name === 'updates'), 'Lahzam Updates', name === 'updates', nu)}
-        ${L('/sozlamalar', NI('gear', name === 'settings'), 'Sozlamalar', name === 'settings')}
-        <button class="snav" style="width:100%;border:0;background:none;cursor:pointer" data-act="themes">${THEME_ICO().replace('width="20" height="20"', 'width="22" height="22"')}<span>${DB.theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}</span></button>
+        <div class="side-end">${L('/sozlamalar', NI('gear', name === 'settings'), 'Sozlamalar', name === 'settings')}</div>
       </nav>
-      <button class="btn acc full" style="border-radius:999px;margin-top:14px" data-act="compose">+ Yangi post</button>
-      <a href="/@${esc(u.u)}" data-link class="side-me" title="O‘ng tugma: akkauntlar">${avatar(u, 42)}<span style="min-width:0"><b>${NM(u)}</b><span class="muted" style="display:block">@${esc(u.u)}</span></span></a>
-      <p class="muted side-ver">Lahzam v${VERSION}</p>
     </aside>
     ${name === 'chat' ? deskChatList() + `<main class="center">${html}</main></div>` : `<main class="center">${html}</main>
     <aside class="rail">
@@ -1075,10 +1233,15 @@ function deskShell(name, html) {
     </aside></div>`}`;
 }
 /* 💬 Kompyuterda chat ochilganda chap tomonda hamma suhbatlar ro'yxati (Telegram Desktop'dek) */
+let CLQ = ''; // 🔎 kompyuterdagi chatlar ro'yxatida qidiruv (faqat telefondagi ma'lumot ichida, serverga so'rov yo'q)
+document.addEventListener('input', e => { if (e.target.id !== 'cl-q') return; CLQ = e.target.value; clFilter(); });
+function clFilter() { const q = CLQ.trim().toLowerCase(); document.querySelectorAll('.chat-list .cl-l > .li').forEach(a => { a.hidden = !!q && !a.textContent.toLowerCase().includes(q); }); }
 function deskChatList() {
   const u = me(), cur = (location.pathname.match(/^\/c\/([^/?#]+)/) || [])[1];
   const list = DB.chats.filter(c => c.members.includes(u.id) && (c.type === 'group' || isSaved(c) || c.msgs.length)).sort((a, b) => (b.msgs.at(-1)?.t || 0) - (a.msgs.at(-1)?.t || 0));
-  return `<aside class="chat-list" aria-label="Suhbatlar"><h2>Chatlar</h2>${list.map(c => chatRow(c).replace('class="li"', `class="li${c.id === cur ? ' on' : ''}"`)).join('')}</aside>`;
+  return `<aside class="chat-list" aria-label="Suhbatlar"><div class="cl-h"><h2>Chatlar<i class="dt-dot">.</i></h2><a href="/qidiruv" data-link class="cl-new" aria-label="Yangi suhbat: odam qidirish"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6" opacity=".0"/></svg></a></div>
+    <label class="cl-q"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span class="sr">Chatlardan qidirish</span><input id="cl-q" type="search" placeholder="Qidirish" autocomplete="off" value="${esc(CLQ)}"></label>
+    <div class="cl-l">${list.map(c => chatRow(c).replace('class="li"', `class="li${c.id === cur ? ' on' : ''}"${CLQ.trim() && !chatRow(c).replace(/<[^>]+>/g, ' ').toLowerCase().includes(CLQ.trim().toLowerCase()) ? ' hidden' : ''}`)).join('')}</div></aside>`;
 }
 const TITLES = { reels: 'Reels', stats: 'Statistika', star: 'Lahzam+', shop: 'Sovg‘alar', arch: 'Lahza arxivi', anon: 'Anonim savollar', games: 'O‘yinlar', doc: 'Hujjatlar', auth: 'Kirish', groups: 'Guruhlar', dms: 'Shaxsiy', search: 'Qidiruv', notifs: 'Bildirishnomalar', settings: 'Sozlamalar', admin: 'Admin', updates: 'Lahzam Updates', leaders: 'Reyting', profile: 'Profil', post: 'Post', chat: 'Suhbat', group: 'Guruh', tag: 'Heshteg' };
 const after = {};
@@ -1584,7 +1747,7 @@ function statsPage() {
     <div class="card"><b>🏆 Eng ko‘p ko‘rilgan postlaringiz</b>${STATS.top.map(p => `<a href="/p/${p.id}" data-link class="li"><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.text)}</span><span class="muted" style="white-space:nowrap">👁 ${fmt(p.views)} · ❤ ${fmt(p.likes)}</span></a>`).join('') || '<p class="muted">Hali post yo‘q</p>'}</div>
     <button class="btn ghost full" data-act="restats">↻ Yangilash</button></div></div>`;
 }
-const ACCS = [['', 'Oq-qora', '#111111'], ['olov', 'Olov', '#FF5A1F'], ['kok', 'Ko‘k', '#2F6BFF'], ['binafsha', 'Binafsha', '#7C3AED'], ['zumrad', 'Zumrad', '#0E9F6E'], ['pushti', 'Pushti', '#E8457A'], ['tilla', 'Tilla', '#C8901E'], ['qora', 'Qora', '#1F1F24']];
+const ACCS = [['', 'Asl Lahzam', '#FF5A1F'], ['mono', 'Oq-qora', '#111111'], ['kok', 'Ko‘k', '#2F6BFF'], ['binafsha', 'Binafsha', '#7C3AED'], ['zumrad', 'Zumrad', '#0E9F6E'], ['pushti', 'Pushti', '#E8457A'], ['tilla', 'Tilla', '#C8901E'], ['qora', 'Qora', '#1F1F24']];
 const CBGS = [['', 'Oddiy', 'var(--bg)'], ['tong', 'Tong', 'linear-gradient(160deg,#FFE3C7,#FFC3D8)'], ['dengiz', 'Dengiz', 'linear-gradient(160deg,#BFE6FF,#C9D4FF)'], ['bog', 'Bog‘', 'linear-gradient(160deg,#D2F5DC,#FFF3C2)'], ['shom', 'Shom', 'linear-gradient(160deg,#3A1C5C,#C2410C)'], ['tun', 'Tun', 'linear-gradient(160deg,#0B1A33,#2A1150)'], ['tilla', 'Tilla', 'linear-gradient(160deg,#3A2C0C,#C8901E)']];
 // ✦ Lahzam+: ilova rangi va chat foni (shu qurilmada saqlanadi)
 function plusLooks() {
@@ -1673,6 +1836,7 @@ function postCard(p, full) {
       <button class="ibtn dark" style="width:38px;height:38px" data-act="postmenu" data-id="${p.id}" aria-label="Ko‘proq">${I.dots}</button>
     </div>
     ${p.text ? `<p class="txt ${long ? 'clamp' : ''}" style="${full ? 'font-size:19px' : ''}">${linkify(p.text, canLink(a))}</p>` : ''}
+    ${p.video ? postVideoHtml(p) : ''}
     ${C && p.img2 ? `<div class="jl-p co-p"><button class="jl-s" data-act="viewpimg" data-id="${p.id}" aria-label="1-rasmni kattalashtirish"><img src="${esc(p.img)}" alt="Juft lahza, 1-rasm" loading="lazy"></button><button class="jl-s" data-act="viewpimg" data-id="${p.id}" data-n="2" aria-label="2-rasmni kattalashtirish"><img src="${esc(p.img2)}" alt="Juft lahza, 2-rasm" loading="lazy"></button></div>${u ? `<button class="btn ghost full co-b" data-act="jlpick">Men ham do‘stim bilan qilaman</button>` : ''}` : p.img && p.img2 ? `<div class="pimg2"><button class="pimg" data-act="viewpimg" data-id="${p.id}" aria-label="1-rasmni kattalashtirish"><img src="${esc(p.img)}" alt="Post rasmi 1" loading="lazy"></button><button class="pimg" data-act="viewpimg" data-id="${p.id}" data-n="2" aria-label="2-rasmni kattalashtirish"><img src="${esc(p.img2)}" alt="Post rasmi 2" loading="lazy"></button></div>` : p.img ? `<button class="pimg" data-act="viewpimg" data-id="${p.id}" aria-label="Rasmni kattalashtirish"><img src="${esc(p.img)}" alt="Post rasmi" loading="lazy"${imgAr(p.img)}></button>` : ''}
     ${long ? `<a href="/p/${p.id}" data-link class="more">Ko‘proq o‘qish</a>` : ''}
     ${p.poll ? postPoll(p) : ''}${p.quote ? quoteCard(p.quote) : ''}${p.sched ? `<div class="sched-b">⏰ ${new Date(p.t).toLocaleString('uz-UZ', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} da chiqadi · faqat siz ko‘ryapsiz</div>` : ''}
@@ -1712,26 +1876,30 @@ function lzShow() {
   clearTimeout(LZ.t); const g = LZ.q[LZ.ui]; if (!g) return lzClose();
   const p = g.ps[LZ.pi], w = user(g.uid), u = me(); if (!p) { LZ.ui++; LZ.pi = 0; return lzShow(); }
   LZ.seen.add(p.id); lzSave();
-  const liked = p.likes.includes(u.id), dur = p.img ? 6000 : Math.min(9000, 4000 + p.text.length * 40);
+  if (g.uid !== u.id && !p.seen && !String(p.id).startsWith('tmp')) { seen(p); clearTimeout(viewT); viewT = setTimeout(viewFlush, 4000); } // 👁 egasi "kim ko'rdi"ni tez ko'rsin
+  const V = p.video && !p.video.local ? p.video : null;
+  const liked = p.likes.includes(u.id), dur = V ? Math.max(3000, Math.min(61000, (V.d || 15) * 1000)) : p.img ? 6000 : Math.min(9000, 4000 + p.text.length * 40), mineLz = g.uid === u.id, nv = Math.max(0, (p.views || 1) - 1);
   let o = $('#lz-view'); if (!o) { o = document.createElement('div'); o.id = 'lz-view'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'Lahza'); document.body.appendChild(o); document.body.style.overflow = 'hidden'; }
   o.style.setProperty('--lzc', w.color || '#FF5A1F');
   o.innerHTML = `<div class="lz-bars">${g.ps.map((x, i) => `<i><em style="${i < LZ.pi ? 'width:100%' : i === LZ.pi ? `animation:lzBar ${dur}ms linear forwards` : ''}"></em></i>`).join('')}</div>
     <div class="lz-head"><button class="lz-av" data-act="lzgo" data-href="/@${esc(w.u)}" aria-label="@${esc(w.u)} profili">${avatar(w, 36)}</button><div style="flex:1;min-width:0"><b>${NM(w)}</b><span>${ago(p.t)} · ⏳ ${Math.max(1, Math.ceil((DAY - (now() - p.t)) / 3600e3))} soat qoldi</span></div><button class="lz-x" data-act="lzclose" aria-label="Yopish">✕</button></div>
-    <div class="lz-body${p.img ? ' has-img' : ''}">${p.img ? `<img src="${esc(p.img)}" alt="">` : ''}${p.text ? `<p class="${p.img ? 'cap' : 'big'}">${linkify(p.text, canLink(w))}</p>` : ''}</div>
+    <div class="lz-body${p.img || V ? ' has-img' : ''}">${V ? `<video src="${esc(V.u)}"${V.p ? ` poster="${esc(V.p)}"` : ''} playsinline webkit-playsinline preload="auto"></video>` : p.img ? `<img src="${esc(p.img)}" alt="">` : ''}${p.text ? `<p class="${p.img || V ? 'cap' : 'big'}">${linkify(p.text, canLink(w))}</p>` : ''}</div>
     <button class="lz-nav l" data-act="lzprev" aria-label="Oldingi"></button><button class="lz-nav r" data-act="lznext" aria-label="Keyingi"></button>
-    <div class="lz-foot"><button class="lz-reply" data-act="lzgo" data-href="/p/${p.id}">💬 Javob yozish</button><button class="lz-like${liked ? ' on' : ''}" data-act="lzlike" data-id="${p.id}" aria-label="Yoqtirish">${liked ? '❤️' : '🤍'} ${p.likes.length || ''}</button></div>`;
+    <div class="lz-foot">${mineLz ? `<button class="lz-reply lz-seen" data-act="lzviews" data-id="${p.id}">👁 ${nv ? nv + ' kishi ko‘rdi' : 'Ko‘rganlar'}</button>` : `<button class="lz-reply" data-act="lzgo" data-href="/p/${p.id}">💬 Javob yozish</button>`}<button class="lz-like${liked ? ' on' : ''}" data-act="lzlike" data-id="${p.id}" aria-label="Yoqtirish">${liked ? '❤️' : '🤍'} ${p.likes.length || ''}</button></div>`;
   LZ.held = false; const em = o.querySelector('.lz-bars i:nth-child(' + (LZ.pi + 1) + ') em'), im = o.querySelector('.lz-body > img'), run = () => { if (em && !em.isConnected) return; LZ.wait = false; if (LZ.held) { LZ.left = dur; return; } if (em) em.style.animationPlayState = 'running'; clearTimeout(LZ.t); LZ.t = setTimeout(() => lzNext(), dur); LZ.end = Date.now() + dur; };
-  if (im && !im.complete) { LZ.wait = true; if (em) em.style.animationPlayState = 'paused'; im.addEventListener('load', run, { once: true }); im.addEventListener('error', run, { once: true }); } else run();
+  const vd = o.querySelector('.lz-body > video');
+  if (vd) { LZ.wait = true; if (em) em.style.animationPlayState = 'paused'; let st = false; const go_ = () => { if (st) return; st = true; run(); }; vd.addEventListener('playing', go_, { once: true }); vd.addEventListener('error', go_, { once: true }); vd.muted = false; vd.play().catch(() => { vd.muted = true; vd.play().catch(go_); }); setTimeout(go_, 6000); }
+  else if (im && !im.complete) { LZ.wait = true; if (em) em.style.animationPlayState = 'paused'; im.addEventListener('load', run, { once: true }); im.addEventListener('error', run, { once: true }); } else run();
 }
 function lzNext() { const g = LZ.q[LZ.ui]; if (!g) return lzClose(); if (LZ.pi < g.ps.length - 1) LZ.pi++; else { LZ.ui++; LZ.pi = 0; } lzShow(); }
 function lzPrev() { if (LZ.pi > 0) LZ.pi--; else if (LZ.ui > 0) { LZ.ui--; LZ.pi = LZ.q[LZ.ui].ps.length - 1; } lzShow(); }
-function lzClose() { clearTimeout(LZ.t); const o = $('#lz-view'); if (o) { o.classList.add('out'); setTimeout(() => o.remove(), 200); } document.body.style.overflow = ''; if (route()[0] === 'home') softRender(); }
+function lzClose() { clearTimeout(LZ.t); const o = $('#lz-view'); if (o) { o.querySelectorAll('video').forEach(v => { try { v.pause(); } catch (e) {} }); o.classList.add('out'); setTimeout(() => o.remove(), 200); } document.body.style.overflow = ''; if (route()[0] === 'home') softRender(); }
 /* ✋ Instagramdek: lahzani bosib tursangiz to'xtaydi, qo'yib yuborsangiz davom etadi */
 { let ht = 0;
   const em = () => $('#lz-view .lz-bars i:nth-child(' + (LZ.pi + 1) + ') em');
-  const pause = () => { if (LZ.held || !$('#lz-view')) return; LZ.held = true; clearTimeout(LZ.t); if (!LZ.wait) LZ.left = Math.max(300, (LZ.end || 0) - Date.now()); const e = em(); if (e) e.style.animationPlayState = 'paused'; $('#lz-view').classList.add('held'); };
-  const resume = () => { if (!LZ.held) return; LZ.held = false; LZ.swallow = Date.now(); const o = $('#lz-view'); if (!o) return; o.classList.remove('held'); if (LZ.wait) return; const e = em(); if (e) e.style.animationPlayState = 'running'; LZ.end = Date.now() + LZ.left; clearTimeout(LZ.t); LZ.t = setTimeout(() => lzNext(), LZ.left); };
-  document.addEventListener('pointerdown', e => { if (!e.target.closest('#lz-view') || e.target.closest('.lz-head, .lz-foot')) return; clearTimeout(ht); ht = setTimeout(pause, 200); });
+  const pause = () => { if (LZ.held || !$('#lz-view')) return; LZ.held = true; clearTimeout(LZ.t); if (!LZ.wait) LZ.left = Math.max(300, (LZ.end || 0) - Date.now()); const e = em(); if (e) e.style.animationPlayState = 'paused'; $('#lz-view').classList.add('held'); const v = $('#lz-view .lz-body video'); if (v) v.pause(); };
+  const resume = () => { if (!LZ.held || $('#lz-view .lz-vw')) return; LZ.held = false; LZ.swallow = Date.now(); const o = $('#lz-view'); if (!o) return; o.classList.remove('held'); { const v = o.querySelector('.lz-body video'); if (v) v.play().catch(() => {}); } if (LZ.wait) return; const e = em(); if (e) e.style.animationPlayState = 'running'; LZ.end = Date.now() + LZ.left; clearTimeout(LZ.t); LZ.t = setTimeout(() => lzNext(), LZ.left); };
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('#lz-view') || e.target.closest('.lz-head, .lz-foot, .lz-vw')) return; clearTimeout(ht); ht = setTimeout(pause, 200); });
   ['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, () => { clearTimeout(ht); resume(); }));
   document.addEventListener('click', e => { if (LZ.swallow && Date.now() - LZ.swallow < 400 && e.target.closest('#lz-view')) { e.stopPropagation(); e.preventDefault(); LZ.swallow = 0; } }, true);
   document.addEventListener('contextmenu', e => { if (e.target.closest('#lz-view')) e.preventDefault(); });
@@ -1747,14 +1915,14 @@ function qCard() {
   const A = DB.daily || [], u = me(), mineA = A.find(a => a.uid === u.id);
   // 🔒 O'zingiz javob bermaguningizcha boshqalarning javoblari yopiq turadi (ismlar ko'rinadi, matn — yo'q)
   const locked = !mineA && A.length > 0, dots = t => '•'.repeat(Math.min(28, Math.max(6, String(t).length)));
-  const top = A.slice(0, 2).map(a => { const w = user(a.uid); return locked ? `<div class="q-ans q-lock"><b>${esc(w.name.split(' ')[0])}</b> <span class="q-blur" aria-hidden="true">${dots(a.text)}</span></div>` : `<a class="q-ans" href="/@${esc(w.u)}" data-link><b>${esc(w.name.split(' ')[0])}</b> ${esc(a.text)}${a.likes ? `<span class="q-lk">❤️ ${a.likes}</span>` : ''}</a>`; }).join('') + (locked ? `<p class="q-lockmsg">🔒 Avval o‘zingiz javob bering — keyin ${A.length} kishining javobini ko‘rasiz</p>` : '');
-  return `<section class="card q-card" aria-label="Kun savoli">
+  const top = A.slice(0, 2).map(a => { const w = user(a.uid); return locked ? `<div class="q-ans q-lock"><b>${esc(w.name.split(' ')[0])}</b> <span class="q-blur" aria-hidden="true">${dots(a.text)}</span></div>` : `<a class="q-ans" href="/@${esc(w.u)}" data-link>${avatar({ ...w, _in: 1 }, 30)}<b>${esc(w.name.split(' ')[0])}</b> <span class="q-at">${esc(a.text)}</span>${a.likes ? `<span class="q-lk">❤️ ${a.likes}</span>` : ''}</a>`; }).join('') + (locked ? `<p class="q-lockmsg">🔒 Avval o‘zingiz javob bering — keyin ${A.length} kishining javobini ko‘rasiz</p>` : '');
+  return `<section class="card q-card" aria-label="Kun savoli"><div class="q-hero">
     <div class="q-top"><span class="q-tag">✦ KUN SAVOLI</span><span class="q-n">${A.length ? A.length + ' ta javob' : 'Birinchi bo‘lib javob bering'}${isAdminSession() ? ` <button class="q-edit" data-act="qedit" aria-label="Savolni o‘zgartirish">✏️</button>` : ''}</span></div>
-    ${e3('savol', 104, 'q-3d')}<h3 class="q-q">${esc(qText())}</h3>
+    ${e3('savol', 104, 'q-3d')}<h3 class="q-q">${esc(qText())}</h3></div><div class="q-body">
     ${mineA ? `<div class="q-mine"><span class="muted">Sizning javobingiz:</span> ${esc(mineA.text)}</div>` : `<form class="q-form" data-form="qans"><label class="sr" for="q-in">Javobingiz</label><input id="q-in" maxlength="200" placeholder="Javobingizni yozing…" autocomplete="off"><button class="q-send" aria-label="Yuborish">➤</button></form>`}
     ${top}
     <div class="q-foot">${A.length ? `<button class="q-all" data-act="qall">Barcha javoblar (${A.length}) →</button>` : '<span></span>'}<button class="q-all q-fire" data-act="qtop">🔥 Faol obunachilar</button></div>
-  </section>`;
+  </div></section>`;
 }
 // 🔥 Faol obunachilar: Kun savoliga eng uzoq ketma-ket javob berayotgan top 10 (ma'lumot sync'da bor, bazaga qo'shimcha so'rov yo'q)
 // 🔥 Har kuni seriya oshganda: katta "+1" oynasi
@@ -1829,11 +1997,11 @@ const lvLeft = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.
 function lvCard() {
   const L = DB.lv; if (!L) return '';
   const left = L.at + L.win - now(), open = left > 0, hm = new Date(L.at + 5 * 36e5).toISOString().slice(11, 16);
-  if (!L.mine) return `<section class="lv-card${open ? ' lv-live' : ''}" aria-label="Lahza vaqti">
-    <div class="lv-head">${open ? '<span class="lv-dot" aria-hidden="true"></span>' : ''}<b>📸 Lahza vaqti</b><span class="lv-time">${open ? `<span id="lv-left">${lvLeft(left)}</span> qoldi` : hm + ' da edi'}</span></div>
+  if (!L.mine) return `<section class="lv-card${open ? ' lv-live' : ''}" aria-label="Lahza vaqti"><span class="lv-ill" aria-hidden="true">${e3('📸', 96)}</span><div class="lv-tx">
+    <div class="lv-head">${open ? '<span class="lv-dot" aria-hidden="true"></span>' : ''}<b><span class="lv-em">📸 </span>Lahza vaqti</b><span class="lv-time">${open ? `<span id="lv-left">${lvLeft(left)}</span> qoldi` : hm + ' da edi'}</span></div>
     <p>${open ? 'Hozir! Atrofingizda nima bo‘layotgan bo‘lsa, shuni suratga oling. Hamma bir vaqtda 🔥' : L.n ? `Bugun ${L.n} kishi lahzasini joyladi. Ko‘rish uchun o‘zingiznikini joylang (“kechikkan” deb belgilanadi).` : 'Bugun hali hech kim joylamadi. Birinchi bo‘ling!'}</p>
-    ${!open && L.n ? `<div class="lv-blur" aria-hidden="true">${Array.from({ length: Math.min(L.n, 4) }, (_, i) => `<i style="--h:${i * 47}"></i>`).join('')}</div>` : ''}
-    <label class="btn ${open ? 'acc' : 'dark'} full" for="lv-file" role="button" data-lvcam="${open ? 1 : ''}">📷 ${open ? 'Suratga olish' : 'Kechikib bo‘lsa ham joylash'}</label></section>`;
+    ${!open && L.n ? `<div class="lv-blur" aria-hidden="true">${Array.from({ length: Math.min(L.n, 4) }, (_, i) => `<i style="--h:${i * 47}"></i>`).join('')}</div>` : ''}</div>
+    <label class="btn ${open ? 'acc' : 'dark'} full lv-go" for="lv-file" role="button" data-lvcam="${open ? 1 : ''}"><span class="lv-em">📷 </span>${open ? 'Suratga olish' : 'Lahza joylash'}</label></section>`;
   const P = L.posts || [];
   const retake = open && me() && me().star && !LV_RETAKEN ? `<label class="btn ghost full" style="margin-bottom:10px" for="lv-file" role="button" data-lvcam="1" data-retake="1">🔁 Qayta olish <span class="tag" style="margin-left:6px">✦ Lahzam+ · 1 marta</span></label>` : '';
   return `<section class="lv-card" aria-label="Bugungi lahzalar"><div class="lv-head"><b>📸 Bugungi lahzalar</b><span class="lv-time">${hm} · ${P.length} kishi · <a href="/arxiv" data-link style="color:inherit">🗓 Arxiv</a></span></div>${retake}
@@ -1872,6 +2040,7 @@ function composeForm() {
     ${CMP.quote ? `<div class="cmp-quote"><button type="button" class="cmp-x" data-act="cmpunquote" aria-label="Iqtibosni olib tashlash">✕</button>${quoteCard(CMP.quote)}</div>` : ''}
     <div class="cd-chips">
       <label class="cd-chip cd-img" aria-label="Rasm qo‘shish"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>Rasm<input type="file" accept="image/*" id="post-img" class="sr"${(me() || {}).star ? ' multiple' : ''}></label>
+      <label class="cd-chip cd-img" aria-label="Video qo‘shish (1 daqiqagacha)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="3"/><path d="M16 10.5l5-3v9l-5-3z"/></svg>Video<input type="file" accept="video/*" id="post-vid" class="sr"></label>
       <label class="cd-chip" title="24 soatdan keyin yo‘qoladi"><input type="checkbox" id="post-lahza" class="sr"><span>⏳ Lahza</span></label>
       <button type="button" class="cd-chip${CMP.poll ? ' on' : ''}" data-act="cmppoll">📊 So‘rovnoma</button>
       ${u.star ? `<button type="button" class="cd-chip${CMP.at ? ' on' : ''}" data-act="cmpsched">⏰ ${CMP.at ? new Date(CMP.at).toLocaleString('uz-UZ', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Keyinroq'}</button>` : ''}
@@ -1890,7 +2059,7 @@ function renderCompose() {
   const t2 = $('#post-text');
   if (keep != null) { t2.value = keep; } else draftRestore();
   if (lzOn) $('#post-lahza').checked = true;
-  if (POSTIMG) { const pv = $('#post-prev'); if (pv) pv.innerHTML = pprevHtml(); }
+  if (POSTIMG) { const pv = $('#post-prev'); if (pv) pv.innerHTML = pprevHtml(); } else if (POSTVID) { const pv = $('#post-prev'); if (pv) pv.innerHTML = pvidHtml(); }
   bindCounter('#post-text', '#post-count', LIMIT.post); t2.dispatchEvent(new Event('input', { bubbles: true }));
 }
 function openCompose(then) {
@@ -1932,7 +2101,7 @@ function home() {
   if (!tagRe && HOMETAB === 'tags') HOMETAB = 'all';
   const posts = DB.posts.filter(alive).filter(p => !FEED.hold.has(p.id)).filter(p => HOMETAB !== 'tags' || tagRe.test(p.text)).sort((a, b) => ((b.boost > now()) - (a.boost > now())) || b.t - a.t);
   const fnw = feedNew();
-  return `<div class="shell">${header('', 'Ochiq maydon 🌍')}${fnw ? `<button type="button" id="fnew" data-act="fnew">↑ ${fnw} ta yangi post</button>` : ''}
+  return `<div class="shell">${header('', 'Ochiq maydon<i class="dt-dot">.</i>')}${fnw ? `<button type="button" id="fnew" data-act="fnew">↑ ${fnw} ta yangi post</button>` : ''}
   <div class="pad stack">
     <p class="slogan">Lahza hammamizni birlashtiradi</p>
     ${bdBanner(u)}
@@ -2163,6 +2332,7 @@ function ianHide() { const el = document.getElementById('ian'); if (!el) return;
 const gAvIn = (c, st) => `<span class="gav${c.photo ? ' gph' : ''}" style="${st}">${c.photo ? `<img src="${esc(c.photo)}" alt="" loading="lazy">` : esc(c.name[0])}</span>`;
 const chatAv = (c, u, s) => c.type === 'group' ? `${gAvIn(c, `background:${c.color};width:${s}px;height:${s}px;border-radius:${Math.round(s * .3)}px`)}` : isSaved(c) ? savedAv(s) : avatar(peer(c, u), s);
 const typingText = c => { const t = (c.typing || []).map(user).filter(Boolean); return !t.length ? '' : c.type === 'group' ? esc(t[0].name.split(' ')[0]) + (t.length > 1 ? ` va yana ${t.length - 1}` : '') + ' yozmoqda…' : 'yozmoqda…'; };
+const seenHtml = o => o && o.on ? '<span class="on-t">onlayn</span>' : seenText(o);
 function seenText(o) { if (!o) return ''; if (o.on) return 'onlayn'; if (!o.ls) return '@' + esc(o.u); const a = ago(o.ls); return a === 'hozir' ? 'hozirgina shu yerda edi' : `${a} oldin shu yerda edi`; }
 function chatRow(c) {
   const u = me(), last = c.msgs[c.msgs.length - 1];
@@ -2215,7 +2385,7 @@ function chatPostCard(m) {
     ${p && p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy">` : ''}<span class="pc-t">${esc(p ? p.text : snip)}</span>
     <span class="pc-f">${p ? `❤ ${p.likes.length} · 💬 ${p.replies.length} · ` : ''}Postni ochish ›</span></a>`;
 }
-const msgPreview = m => !m ? 'O‘chirilgan xabar' : m.jl ? '📸 Juft lahza' + (m.jl.b ? '' : ' · javob kutilmoqda') : /^\[reel:\d+\]/.test(m.text || '') && !m.img ? '🎬 Reel' : postOf(m) ? '📝 Post' + (postOf(m)[2] ? ': ' + postOf(m)[2].split('\n')[0] : '') : m.img ? '📷 Rasm' + (m.text ? ': ' + m.text : '') : m.poll ? '📊 ' + m.poll.q : m.xo ? '❌⭕ X/O o‘yini' : m.game ? ({ tetris: '🧱 Tetris o‘yini', '2048': '🔢 2048 o‘yini', mines: '💣 Mina o‘yini', flappy: '🐤 Flappy o‘yini' })[gameKind(m.text)] : stickerOf(m) ? (Stickers.emoji && Stickers.emoji(stickerOf(m)) || '🎨') + ' Stiker' : m.text;
+const msgPreview = m => !m ? 'O‘chirilgan xabar' : m.audio ? '🎤 Ovozli xabar' + (m.audio.d ? ' · ' + mmss(m.audio.d) : '') : m.jl ? '📸 Juft lahza' + (m.jl.b ? '' : ' · javob kutilmoqda') : /^\[reel:\d+\]/.test(m.text || '') && !m.img ? '🎬 Reel' : postOf(m) ? '📝 Post' + (postOf(m)[2] ? ': ' + postOf(m)[2].split('\n')[0] : '') : m.img ? '📷 Rasm' + (m.text ? ': ' + m.text : '') : m.poll ? '📊 ' + m.poll.q : m.xo ? '❌⭕ X/O o‘yini' : m.game ? ({ tetris: '🧱 Tetris o‘yini', '2048': '🔢 2048 o‘yini', mines: '💣 Mina o‘yini', flappy: '🐤 Flappy o‘yini' })[gameKind(m.text)] : stickerOf(m) ? (Stickers.emoji && Stickers.emoji(stickerOf(m)) || '🎨') + ' Stiker' : m.text;
 const isGA = c => !!c && !!me() && (c.admin === me().id || (c.admins || []).includes(me().id)); // guruh egasi yoki admini
 const canPin = c => c.type === 'dm' || isGA(c) || isAdmin();
 const canDelMsg = (c, m) => m.uid === me().id || (c.type === 'group' && (isAdmin() || isGA(c)));
@@ -2276,7 +2446,7 @@ function msgHtml(c, m, pos = { av: true, nm: true }) {
   else if (window.__rl && reelOf(m)) body = chatReelCard(m);
   else if (stk) body = `<div class="stk" role="img" aria-label="Stiker: ${esc(Stickers.label(stk))}">${Stickers.svg(stk)}</div>`;
   else if (m.poll) body = pollHtml(c, m);
-  else body = (m.img ? `<button class="mimg" data-act="viewimg" data-c="${c.id}" data-m="${m.id}"><img src="${esc(m.img)}" alt="Rasm" decoding="async"></button>` : '') + (m.text ? `<span class="mtx">${linkify(m.text, canLink(a))}</span>` : '');
+  else body = (m.img ? chatImgBody(c, m, mine) : '') + (m.audio ? voiceBody(c, m) : '') + (m.text ? `<span class="mtx">${linkify(m.text, canLink(a))}</span>` : '');
   const rd = mine && !isSaved(c) ? readersOf(c, m).length : 0;
   const meta = m.sched ? `<span class="mt sched">⏰ ${dayLabel(m.t) === 'Bugun' ? '' : uzDate(m.t) + ' '}${clock(m.t)} da yuboriladi</span>` : `<span class="mt">${m.edited ? 'tahrirlandi · ' : ''}${clock(m.t)}${mine && !isSaved(c) ? (m.tmp ? '<i class="tick">🕓</i>' : `<i class="tick${rd ? ' read' : ''}" aria-label="${rd ? 'O‘qildi' : 'Yetkazildi'}">${rd ? '✓✓' : '✓'}</i>`) : ''}</span>`;
   const hit = CH.q && m.text && m.text.toLowerCase().includes(CH.q) ? ' hit' : '';
@@ -2292,6 +2462,14 @@ ${meta}</div></div>`;
 
 /* 💬 Xabar menyusi: kompyuterda o'ng tugma, telefonda bosib turish. Tepada reaksiyalar, pastda amallar */
 const CTXI = { dl: '<path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5"/><path d="M5 19.5h14"/>', eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', rep: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', fwd: '<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0-6 6v3"/>', save: '<path d="M6 4h12v17l-6-4-6 4z"/>', pin: '<path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/>', del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>' };
+function readInfo(c, m) {
+  const o = c.members.find(x => x !== m.uid), at = m.ra || null, rd = at || (o != null && (c.read[o] || 0) >= m.t);
+  const ic = rd ? '<svg width="20" height="18" viewBox="0 0 26 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 9.5l4.5 4.5L15 4.5"/><path d="M10.5 14l1 1L22.5 4.5"/></svg>' : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+  if (!rd) return `${ic}<span>Hali o‘qilmadi</span>`;
+  if (!at) return `${ic}<span>O‘qildi</span>`;
+  const d = dayLabel(at);
+  return `${ic}<span>O‘qildi ${d === 'Bugun' ? 'bugun' : d === 'Kecha' ? 'kecha' : d} ${clock(at)} da</span>`;
+}
 function ctxClose() { ['mctx', 'mctx-dim'].forEach(i => { const e = document.getElementById(i); if (e) e.remove(); }); document.querySelectorAll('.m.ctx-on').forEach(x => x.classList.remove('ctx-on')); }
 function msgCtx(mEl, px, py) {
   const u = me(); if (!u || !CH.cid) return; const c = DB.chats.find(x => x.id === CH.cid), m = c && c.msgs.find(x => x.id === mEl.dataset.msg); if (!m || m.sys) return;
@@ -2299,9 +2477,11 @@ function msgCtx(mEl, px, py) {
   const mine = m.uid === u.id, plain = !m.game && !m.poll && !m.jl, my = Object.keys(m.reacts || {}).find(k => (m.reacts[k] || []).includes(u.id));
   const B = (act2, ic, label, red) => `<button role="menuitem" class="mc-i${red ? ' red' : ''}" data-act="${act2}" data-c="${c.id}" data-m="${m.id}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CTXI[ic]}</svg>${label}</button>`;
   const nSeen = mine && !m.tmp && !m.sched && !isSaved(c) ? readersOf(c, m).length + Object.values(m.reacts || {}).flat().filter(x => x !== u.id).length : 0; // 👁 har qanday o'z xabarim — kim ko'rdi
-  const items = (mine && !m.tmp && !m.sched && !isSaved(c) ? B('readers', 'eye', nSeen ? `Kim ko‘rdi (${readersOf(c, m).length})` : 'Hali hech kim ko‘rmadi') : '') + (m.tmp || m.sched ? '' : B('m-reply', 'rep', 'Javob berish')) + (m.img ? B('m-saveimg', 'dl', 'Galereyaga saqlash') + B('m-copyimg', 'copy', 'Rasmni nusxalash') : '') + (m.text ? B('m-copy', 'copy', m.img ? 'Matnni nusxalash' : 'Nusxa olish') : '') + (mine && plain && m.text && !m.tmp ? B('m-edit', 'edit', 'Tahrirlash') : '')
-    + (!m.game && !m.tmp && !m.jl ? B('m-fwd', 'fwd', 'Uzatish') : '') + (!m.game && !m.tmp && !m.jl && !isSaved(c) ? B('m-save', 'save', 'Saqlash') : '') + (canPin(c) && !m.tmp ? B('m-pin', 'pin', c.pin === m.id ? 'Qadashni olib tashlash' : 'Qadash') : '')
-    + (canDelMsg(c, m) ? B('delmsg', 'del', 'O‘chirish', true) : '');
+  const dm1 = c.type === 'dm' && !isSaved(c) && mine && !m.tmp && !m.sched; // 👁 shaxsiy chatda: kim ko'rdi emas — "O'qildi bugun 18:59" (Telegram'dek)
+  const items = (mine && !m.tmp && !m.sched && !isSaved(c) && !dm1 ? B('readers', 'eye', nSeen ? `Kim ko‘rdi (${readersOf(c, m).length})` : 'Hali hech kim ko‘rmadi') : '') + (m.tmp || m.sched ? '' : B('m-reply', 'rep', 'Javob berish')) + (m.img ? B('m-saveimg', 'dl', 'Galereyaga saqlash') + B('m-copyimg', 'copy', 'Rasmni nusxalash') : '') + (m.text ? B('m-copy', 'copy', m.img ? 'Matnni nusxalash' : 'Nusxa olish') : '') + (mine && plain && m.text && !m.tmp ? B('m-edit', 'edit', 'Tahrirlash') : '')
+    + (!m.game && !m.tmp && !m.jl && !m.audio ? B('m-fwd', 'fwd', 'Uzatish') : '') + (!m.game && !m.tmp && !m.jl && !m.audio && !isSaved(c) ? B('m-save', 'save', 'Saqlash') : '') + (canPin(c) && !m.tmp ? B('m-pin', 'pin', c.pin === m.id ? 'Qadashni olib tashlash' : 'Qadash') : '')
+    + (dm1 ? `<div class="mc-sep" role="separator"></div><div class="mc-i mc-info" role="menuitem" aria-disabled="true">${readInfo(c, m)}</div>` : '')
+    + (canDelMsg(c, m) ? (dm1 ? '<div class="mc-sep" role="separator"></div>' : '') + B('delmsg', 'del', 'O‘chirish', true) : '');
   const dim = document.createElement('div'); dim.id = 'mctx-dim'; document.body.appendChild(dim);
   const box = document.createElement('div'); box.id = 'mctx';
   box.innerHTML = `${m.tmp || m.sched ? '' : `<div class="mc-rx" role="group" aria-label="Reaksiya">${REACTS.map(r => `<button data-act="react" data-c="${c.id}" data-m="${m.id}" data-e="${r}" class="${(m.reacts && (m.reacts[r] || []).includes(u.id)) ? 'on' : ''}" aria-label="${r} reaksiya">${r}</button>`).join('')}${rxMoreBtn(c.id, m.id)}</div>`}<div class="mc-list" role="menu" aria-label="Xabar amallari">${items}</div>`;
@@ -2408,7 +2588,7 @@ function chat(id) {
   const dmPeer = c.type === 'dm' && !isSaved(c) ? peer(c, u) : null, dmBlk = dmPeer ? (iBlocked(dmPeer.id) ? 'me' : blockedMe(dmPeer.id) ? 'them' : '') : '';
   if (c.type === 'group') { title = esc(c.name); sub = `${c.members.length} a‘zo`; link = `/g/${c.id}`; }
   else if (isSaved(c)) { title = 'Saqlangan xabarlar'; sub = 'Faqat siz ko‘rasiz'; link = '/shaxsiy'; }
-  else { const o = peer(c, u); title = NM(o); sub = seenText(o); link = `/@${o.u}`; }
+  else { const o = peer(c, u); title = NM(o); sub = seenHtml(o); link = `/@${o.u}`; }
   if (typingText(c)) sub = `<span class="typing">${typingText(c).replace(/[….]+$/, '')}<i></i><i></i><i></i></span>`;
   const pin = c.pin && c.msgs.find(m => m.id === c.pin);
   const editing = CH.edit && c.msgs.find(m => m.id === CH.edit), replying = CH.reply && c.msgs.find(m => m.id === CH.reply);
@@ -2429,7 +2609,7 @@ function chat(id) {
       <button type="button" class="attach cin-ic" data-act="attach" data-id="${c.id}" aria-label="Biriktirish: rasm, so‘rovnoma, o‘yin">${CIN_I.clip}</button>
       <div class="cin-field"><label class="cin-lbl"><span class="sr">Xabar</span><textarea id="msg-in" rows="1" maxlength="2000" autocomplete="off" enterkeyhint="send" placeholder="${editing ? 'Yangi matn' : 'Xabar yozing…'}">${editing ? esc(editing.text) : ''}</textarea></label>
       <button type="button" class="cin-ic in" data-act="stickers" data-id="${c.id}" aria-label="Stikerlar">${CIN_I.stk}</button><button type="button" class="cin-ic in emo-btn${EMO_OPEN ? ' on' : ''}" data-act="emojis" aria-label="Emoji">${CIN_I.emo}</button></div>
-      <button class="round" aria-label="${editing ? 'Saqlash' : 'Yuborish'}">${editing ? '✓' : I.send.replace('<svg', '<svg width="18" height="18"')}</button></div>
+      <button class="round" aria-label="${editing ? 'Saqlash' : 'Yuborish'}">${editing ? '✓' : I.send.replace('<svg', '<svg width="18" height="18"')}</button>${editing ? '' : `<button type="button" class="round mic" data-act="vrec" data-id="${c.id}" aria-label="Ovozli xabar yozish">${MIC_SVG}</button>`}</div>
       <input type="file" id="img-file" accept="image/*" class="sr" tabindex="-1"></form>`}</div>`;
 }
 // Chatga kirganda eng oxirgi xabar ko'rinadi (rasmlar yuklangach ham pastda qoladi)
@@ -3537,6 +3717,18 @@ document.addEventListener('click', async e => {
     case 'gplink': { const url = location.origin + '/g/' + id; if (await copyText(url)) toast('🔗 Havola nusxalandi'); else toast('Nusxalab bo‘lmadi. «Ulashish»ni bosing', true); break; }
     case 'gpqr': { const c = DB.chats.find(x => x.id === id); if (!c) break; const url = location.origin + '/g/' + id; sheet(`<h2>${esc(c.name)}</h2><p class="muted" style="margin-top:-6px">Do‘stingiz kamerasi bilan skanerlasa, guruh ochiladi.</p><div class="card" style="display:flex;justify-content:center" id="qr-box"><span class="ld-sf" aria-hidden="true"></span>Yuklanmoqda…</div><button class="btn acc full" data-act="gplink" data-id="${id}">Havolani nusxalash</button>`); loadQR(url); break; }
     case 'gpadm': { const c = DB.chats.find(x => x.id === id), t2 = +el.dataset.u, on = el.dataset.on === '1', w = user(t2); if (!c || !w) break; el.disabled = true; const r = await server({ t: 'gadmin', chat: id, user: t2, on }, on ? `👑 ${w.name} endi admin` : `${w.name} endi admin emas`); el.disabled = false; if (r.ok) { c.admins = (c.admins || []).filter(x => x !== t2); if (on) c.admins.push(t2); closeSheet(); render(); } break; }
+    case 'imgdl': imgDownload(el); return;
+    case 'imgsv': imgSave(el); return;
+    case 'mupx': { const U = IMGUP.get(el.dataset.m); if (U && U.x) try { U.x.abort(); } catch (er) {} IMGUP.delete(el.dataset.m); const c = U && U.c; if (c) { c.msgs = c.msgs.filter(x => x.id !== el.dataset.m); render(); } toast('Bekor qilindi'); break; }
+    case 'mupre': { const U = IMGUP.get(el.dataset.m), c = U && U.c, tmp = c && c.msgs.find(x => x.id === el.dataset.m); if (!tmp) break; U.fail = false; U.k = .02; softRender(); imgUpStart(c, tmp, U.body); break; }
+    case 'vrec': vrStart(el.dataset.id); break;
+    case 'vrx': vrStop(false); break;
+    case 'vrgo': vrStop(true); break;
+    case 'vplay': vPlay(el); return;
+    case 'vseek': vSeek(el, e); return;
+    case 'postvid-x': POSTVID = null; { const pv = $('#post-prev'); if (pv) pv.innerHTML = ''; } break;
+    case 'lzviews': lzViews(el.dataset.id); return;
+    case 'lzvwx': { const pn = document.querySelector('#lz-view .lz-vw'); if (pn) pn.remove(); lzShow(); return; }
     case 'jlnew': closeSheet(); jlShoot({ chat: id }); break;
     case 'jlpick': jlPick(); break;
     case 'jlto': jlShoot({ user: +el.dataset.u }); break;
@@ -4010,7 +4202,7 @@ document.addEventListener('click', async e => {
       const T = { gifts: ['/sovgalar', '.g-banner.plus'], acc: ['/plus', '#set-acc'], cbg: ['/plus', '#set-cbg'], nametag: ['/plus', '#set-nametag'], cover: ['/plus', '#set-cover'], gonly: ['/sozlamalar/akkaunt', '#set-gonly'], hide: ['/plus', '#set-hide'], chun: ['/plus', '#set-chun'], stats: ['/plus', '#set-stats'],
         post: ['/', '.home-new', '✍️ Post yozing: 1500 belgi va 2 ta rasm'], lahza: ['/', '.lz-ring, .lv-card', '⏳ Kuniga 8 tagacha Lahza'], lv: ['/', '.lv-card', '🔁 Lahza vaqtida “Qayta olish” tugmasi chiqadi'], boost: ['/', '.card[data-post] [data-act="postmenu"]', '🚀 Postingizning ⋯ menyusida “Boost”'],
         stk: ['/shaxsiy', '.dock [href="/shaxsiy"], .side [href="/shaxsiy"]', '😎 Chatda 🎨 tugmasini bosing: pastda Lahzam+ stikerlari'], vanish: ['/shaxsiy', '.dock [href="/shaxsiy"], .side [href="/shaxsiy"]', '⏳ Shaxsiy chatni oching: tepadagi ⏳ tugmasi'],
-        bio: ['/@' + me1.u, '[data-act="editprofile"], .pmain p', '🔗 Profilni tahrirlab bio’ga havola yozing'], acc2: ['/', '.dock .dk-me, .side-me', '👥 Profil tugmasini bosib turing (kompyuterda o‘ng tugma)'] }[to];
+        bio: ['/@' + me1.u, '[data-act="editprofile"], .pmain p', '🔗 Profilni tahrirlab bio’ga havola yozing'], acc2: ['/', '.dock .dk-me, .top-av', '👥 Profil tugmasini bosib turing (kompyuterda o‘ng tugma)'] }[to];
       if (!T) break; const [path, sel, msg] = T; if (to === 'boost') { const mine = DB.posts.find(p => p.uid === me1.id && alive(p) && !p.lahza); if (!mine) { go('/'); toast('🚀 Avval post joylang, keyin ⋯ menyusidan Boost', false); break; } }
       go(path); if (msg) toast(msg); hlFlash(sel, to === 'boost' ? me1.id : null); break; }
     case 'dmwarnx': { try { localStorage.setItem('lz_dmwarn_off', '1'); } catch (e) {} const w = el.closest('.dm-warn'); if (w) w.remove(); break; }
@@ -4173,7 +4365,16 @@ document.addEventListener('submit', async e => {
     if (CMP.poll) { const q = $('#pp-q').value.trim(), opts = [...document.querySelectorAll('.pp-o')].map(x => x.value.trim()).filter(Boolean); if (!q || opts.length < 2) return toast('So‘rovnomaga savol va kamida 2 variant yozing', true); poll = { q, opts }; }
     const quote = CMP.quote, at = CMP.at;
     if (/(^|[^\w])@everyone(?![\w])/i.test(text) && !(u.star || isOwnerSession())) return toast('📣 @everyone faqat ✦ Lahzam+ a’zolari uchun', true);
-    if (!guard('post', text.trim() || (img ? 'rasm' : '') || (poll ? poll.q : '') || (quote ? 'iqtibos' : ''))) return save();
+    const V = !img && !poll ? POSTVID : null;
+    if (!guard('post', text.trim() || (img ? 'rasm' : '') || (V ? 'video' : '') || (poll ? poll.q : '') || (quote ? 'iqtibos' : ''))) return save();
+    if (V) { // 🎬 video: kartada darhol ko'rinadi, ustida yuklanish halqasi; tayyor bo'lgach post serverga yoziladi
+      const lahza = $('#post-lahza').checked, tmp = { id: 'tmp' + uid(), uid: u.id, text: text.trim(), t: now(), lahza, likes: [], views: 1, seen: true, replies: [], video: { u: V.meta.url, local: true, k: .02, w: V.meta.w, h: V.meta.h } };
+      DB.posts.unshift(tmp); ta.value = ''; try { localStorage.removeItem('lz_d:p'); } catch (er) {} POSTVID = null; CMP.quote = null; CMP.at = null; closeCompose(); if (route()[0] !== 'home') go('/'); else render();
+      const card = () => document.querySelector(`[data-post="${tmp.id}"] .pv-up`), onP = (k) => { tmp.video.k = k; const c = card(); if (c) { ringSet(c, k); const b = c.querySelector('b'); if (b) b.textContent = Math.round(k * 100) + '%'; } };
+      try { const video = await postVidPrepare(V, onP); onP(.99); const r = await server({ t: 'post', body: tmp.text, lahza, video, quote: quote || undefined }, 'Joylandi ✅'); if (!r.ok) { DB.posts = DB.posts.filter(x => x !== tmp); render(); } }
+      catch (er) { DB.posts = DB.posts.filter(x => x !== tmp); render(); toast(er.message || 'Video yuklanmadi', true); }
+      return;
+    }
     const lahza = $('#post-lahza').checked, tmp = { id: 'tmp' + uid(), uid: u.id, text: text.trim(), img, img2: img2 || undefined, t: at || now(), lahza, likes: [], views: 1, seen: true, replies: [], quote: quote || undefined, sched: at || undefined, poll: poll ? { q: poll.q, opts: poll.opts.map(t => ({ t, v: [] })) } : undefined };
     DB.posts.unshift(tmp); ta.value = ''; try { localStorage.removeItem('lz_d:p'); } catch (e) {} POSTIMG = null; POSTIMG2 = null; CMP.poll = null; CMP.quote = null; CMP.at = null; closeCompose(); if (route()[0] !== 'home') go('/'); else render(); toast(at ? '⏰ Rejalashtirildi' : img ? 'Rasm yuklanmoqda…' : 'Joylandi ✅');
     const r = await server({ t: 'post', body: tmp.text, lahza, img, img2: img2 || undefined, dim: (img && CDIM.get(img)) || undefined, poll, quote, at }, img ? 'Joylandi ✅' : '');
@@ -4255,10 +4456,9 @@ async function sendChatImg(img, f) {
   if (!guard('msg', cap || 'rasm')) return save();
   CH.pimg = null;
   const replyTo = CH.reply && !String(CH.reply).startsWith('tmp') ? CH.reply : null;
-  c.msgs.push({ id: 'tmp' + uid(), tmp: true, uid: u.id, text: cap, img, t: now(), reacts: {} });
-  CH.reply = null; if (inp) inp.value = ''; render(); toast('Rasm yuborilmoqda…');
-  const r = await server({ t: 'msg', chat: c.id, img, body: cap, replyTo });
-  if (r.ok) toast('Rasm yuborildi 📷');
+  const tmp = { id: 'tmp' + uid(), tmp: true, uid: u.id, text: cap, img, t: now(), reacts: {} }; c.msgs.push(tmp);
+  CH.reply = null; if (inp) inp.value = ''; render();
+  imgUpStart(c, tmp, { t: 'msg', chat: c.id, img, body: cap, replyTo }); // 📤 xira rasm ustida halqa: haqiqiy yuklanish foizi
 }
 /* 📋 Ctrl+V / sudrab tashlangan rasm chatda darhol yuborilmaydi: yozish maydoni ustida ko'rinadi, izoh yozib «Yuborish» bosiladi */
 const cimgHtml = () => `<div class="cimg" id="cimg"><img src="${CH.pimg}" alt="Qo‘yilgan rasm"><span><b>Rasm tayyor</b><em>Izoh yozing va yuboring</em></span><button type="button" data-act="cimg-x" aria-label="Rasmni olib tashlash">✕</button></div>`;
@@ -4419,9 +4619,10 @@ document.addEventListener('change', async e => {
     const file = e.target.files[0], f = e.target.form; e.target.value = ''; if (!file || !f) return;
     return sendChatImage(file, f);
   }
+  if (e.target.id === 'post-vid') { const f = e.target.files[0]; e.target.value = ''; if (f) await postVidPick(f); return; }
   if (e.target.id === 'post-img') {
     const all = [...e.target.files], fs = all.filter(f => /^image\//.test(f.type)), file = fs[0]; e.target.value = ''; if (!file) { if (all.length) toast('Faqat rasm tanlang', true); return; }
-    try { POSTIMG = await compressImage(file); } catch (err) { toast('Rasmni ochib bo‘lmadi', true); return; }
+    try { POSTIMG = await compressImage(file); POSTVID = null; } catch (err) { toast('Rasmni ochib bo‘lmadi', true); return; }
     if (fs[1] && me() && me().star) { try { POSTIMG2 = await compressImage(fs[1]); } catch (err) {} } // ✦ ikkita rasm bir yo'la tanlansa, ikkalasi ham qo'yiladi
     const pv = $('#post-prev'); if (pv) pv.innerHTML = pprevHtml();
     return;
@@ -5280,6 +5481,7 @@ async function rlUpload() {
 document.addEventListener('error', e => { const v = e.target; if (!v || v.tagName !== 'VIDEO') return; const s = v.closest && v.closest('.rl-s'); if (!s || navigator.onLine === false || RL.offline) return; const id = Number(s.dataset.id);
   api('act', { method: 'POST', body: { t: 'rget', id } }).then(r => { if (r.status === 404) rlDrop(id); }); }, true);
 window.__rl = 1; // birinchi chizish bu bo'limdan oldin bo'lgan bo'lsa — /reels yoki /r/ID qayta chiziladi
+
 if (route()[0] === 'reels') render();
 
 })();
