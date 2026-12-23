@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.83.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.83.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -287,9 +287,48 @@ async function imgUpStart(c, tmp, body) {
 const VR = { on: false };
 const MIC_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
 function vrType() { if (!window.MediaRecorder) return null; for (const t of ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm']) try { if (MediaRecorder.isTypeSupported(t)) return t; } catch (e) {} return ''; }
+/* 🎤 Mikrofon ruxsati: birinchi marta o'zimizning oyna chiqadi, "Ruxsat berish" bosilganda brauzerning o'z so'rovi ochiladi.
+   Ruxsat avval rad etilgan bo'lsa yoki ilova ichidagi brauzer (Telegram, Instagram) mikrofon bermasa, qanday yoqishni ko'rsatamiz. */
+const MIC_INAPP = /; wv\)|Instagram|FBAN|FBAV|Telegram|Line\/|MicroMessenger/i.test(navigator.userAgent || '');
+const MIC_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+async function micState() { try { const q = await navigator.permissions.query({ name: 'microphone' }); return q.state; } catch (e) { return ''; } }
+function micPolicyOk() { try { const fp = document.permissionsPolicy || document.featurePolicy; return !fp || !fp.allowsFeature || fp.allowsFeature('microphone'); } catch (e) { return true; } }
+function micAskSheet(cid) {
+  sheet(`<div style="text-align:center"><div class="mic-hero" aria-hidden="true">${MIC_SVG.replace('width="20" height="20"', 'width="34" height="34"')}</div><h2 style="margin:12px 0 6px">Mikrofonga ruxsat</h2>
+    <p class="muted" style="margin:0 0 16px">Ovozli xabar yozish uchun Lahzam mikrofoningizdan foydalanadi. Faqat siz yozish tugmasini bosganingizda yoziladi.</p>
+    <button type="button" class="btn acc full" data-act="micgo" data-id="${esc(cid || '')}">Ruxsat berish</button>
+    <button type="button" class="link-btn" style="margin-top:10px" data-act="close-sheet-btn">Hozir emas</button></div>`);
+}
+function micHelpSheet(cid, kind) {
+  const steps = MIC_IOS
+    ? ['Manzil qatoridagi <b>aA</b> (yoki ⓘ) belgisini bosing', '<b>Sayt sozlamalari</b> → <b>Mikrofon</b> → <b>Ruxsat berish</b>', 'Sahifani yangilab, mikrofonni qayta bosing']
+    : ['Manzil qatoridagi <b>🔒</b> (yoki ⓘ) belgisini bosing', '<b>Ruxsatlar</b> → <b>Mikrofon</b> → <b>Ruxsat berish</b>', 'Sahifani yangilab, mikrofonni qayta bosing'];
+  const T = {
+    inapp: ['Bu brauzer mikrofon bermaydi', 'Lahzamni Telegram yoki Instagram ichida ochgansiz. Ular mikrofonga ruxsat bermaydi. Havolani nusxalab, Chrome yoki Safari’da oching.'],
+    none: ['Mikrofon topilmadi', 'Qurilmangizda mikrofon ulanmagan ko‘rinadi. Mikrofon yoki quloqchin ulab, qayta urinib ko‘ring.'],
+    busy: ['Mikrofon band', 'Mikrofonni hozir boshqa ilova ishlatyapti (masalan, qo‘ng‘iroq). Uni yopib, qayta urinib ko‘ring.'],
+    denied: ['Mikrofon o‘chirilgan', 'Avval “Ruxsat bermaslik” bosilgan, shuning uchun brauzer endi o‘zi so‘ramaydi. Uni shunday yoqasiz:']
+  }[kind] || ['Mikrofon o‘chirilgan', ''];
+  const list = kind === 'denied' ? `<ol class="mic-steps">${steps.map(x => `<li>${x}</li>`).join('')}</ol>` : '';
+  const btn = kind === 'inapp' ? `<button type="button" class="btn acc full" data-act="miclink">Havolani nusxalash</button>` : `<button type="button" class="btn acc full" data-act="micgo" data-id="${esc(cid || '')}">Qayta urinish</button>`;
+  sheet(`<div style="text-align:center"><div class="mic-hero off" aria-hidden="true">${MIC_SVG.replace('width="20" height="20"', 'width="34" height="34"')}</div><h2 style="margin:12px 0 6px">${T[0]}</h2><p class="muted" style="margin:0 0 12px">${T[1]}</p></div>${list}${btn}`);
+}
+async function vrTap(cid) {
+  if (VR.on) return; if (vrType() === null || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return MIC_INAPP ? micHelpSheet(cid, 'inapp') : toast('Bu brauzerda ovoz yozib bo‘lmaydi', true);
+  const s = await micState();
+  if (s === 'granted') return vrStart(cid);
+  if (s === 'denied') return micHelpSheet(cid, MIC_INAPP ? 'inapp' : 'denied');
+  micAskSheet(cid); // "prompt" yoki noma'lum: avval o'zimizning oyna, keyin brauzer so'rovi
+}
 async function vrStart(cid) {
   if (VR.on) return; const type = vrType(); if (type === null || !navigator.mediaDevices) return toast('Bu brauzerda ovoz yozib bo‘lmaydi', true);
-  let st; try { st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch (e) { return toast('🎤 Mikrofonga ruxsat bering (brauzer sozlamalarida)', true); }
+  let st; try { st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch (e) {
+    const n = e && e.name; console.warn('mic', n, e && e.message);
+    if (n === 'NotFoundError' || n === 'OverconstrainedError') return micHelpSheet(cid, 'none');
+    if (n === 'NotReadableError' || n === 'AbortError') return micHelpSheet(cid, 'busy');
+    return micHelpSheet(cid, MIC_INAPP ? 'inapp' : 'denied');
+  }
+  closeSheet();
   const rec = new MediaRecorder(st, type ? { mimeType: type, audioBitsPerSecond: 32000 } : undefined), parts = [], lv = [];
   let ac = null, an = null, buf = null; try { ac = new (window.AudioContext || window.webkitAudioContext)(); const src = ac.createMediaStreamSource(st); an = ac.createAnalyser(); an.fftSize = 512; buf = new Uint8Array(an.fftSize); src.connect(an); } catch (e) {}
   Object.assign(VR, { on: true, cid, st, rec, parts, lv, ac, an, buf, t0: Date.now(), send: false });
@@ -3721,7 +3760,9 @@ document.addEventListener('click', async e => {
     case 'imgsv': imgSave(el); return;
     case 'mupx': { const U = IMGUP.get(el.dataset.m); if (U && U.x) try { U.x.abort(); } catch (er) {} IMGUP.delete(el.dataset.m); const c = U && U.c; if (c) { c.msgs = c.msgs.filter(x => x.id !== el.dataset.m); render(); } toast('Bekor qilindi'); break; }
     case 'mupre': { const U = IMGUP.get(el.dataset.m), c = U && U.c, tmp = c && c.msgs.find(x => x.id === el.dataset.m); if (!tmp) break; U.fail = false; U.k = .02; softRender(); imgUpStart(c, tmp, U.body); break; }
-    case 'vrec': vrStart(el.dataset.id); break;
+    case 'vrec': vrTap(el.dataset.id); break;
+    case 'micgo': vrStart(el.dataset.id); break;
+    case 'miclink': { if (await copyText(location.href)) toast('🔗 Havola nusxalandi. Chrome yoki Safari’da oching'); else toast('Nusxalab bo‘lmadi', true); break; }
     case 'vrx': vrStop(false); break;
     case 'vrgo': vrStop(true); break;
     case 'vplay': vPlay(el); return;

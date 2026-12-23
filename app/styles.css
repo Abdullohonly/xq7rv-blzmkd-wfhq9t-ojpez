@@ -2730,3 +2730,32 @@ article.card[data-post] .txt,article[data-post] .txt{font-weight:600;letter-spac
 }
 :root:not([data-theme=dark]) .center .lv-card .lv-go{background:#15120F!important;color:#fff!important}
 @media (min-width:1080px) and (max-width:1499px){.side{padding-left:16px!important;padding-right:12px!important}.side .snav{font-size:15.5px;gap:12px;padding:0 12px}.side-brand b{font-size:30px}}
+/* v1.83.1: lenta asosiy — markaz kengroq, o'ng ustun ixcham */
+@media (min-width:1080px){
+  .desk:not(.desk-chat){grid-template-columns:clamp(220px,17vw,300px) minmax(0,900px) clamp(250px,19vw,320px);gap:clamp(18px,1.8vw,28px)}
+  .rail{padding:28px 0 20px;gap:10px}
+  .rail .card{border-radius:18px!important;padding:14px 16px!important}
+  .rail .card b[style*="var(--head)"]{font-size:15.5px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .rail .card .row > .more{flex-shrink:0;margin-left:8px}
+  .rail .card .more{font-size:13px!important}
+  .rail .card .li{padding:8px 0!important;gap:10px}
+  .rail .card .li b{font-size:14px!important}
+  .rail .card .li .muted{font-size:12.5px!important}
+  .rail .card .li .av{width:34px!important;height:34px!important}
+  .rail .card .rank{font-size:15px}
+  .rail .card .btn.acc,.rail .card [data-act="follow"]{height:32px;padding:0 12px;border-radius:10px;font-size:13.5px}
+  .rail a.card[href="/yangiliklar"] b{font-size:18px!important}
+  .rail a.card[href="/yangiliklar"] .muted{font-size:13.5px}
+  .rail > p.muted{font-size:12px}
+}
+@media (min-width:1080px) and (max-width:1299px){
+  .desk:not(.desk-chat){grid-template-columns:clamp(200px,17vw,240px) minmax(0,1fr) 250px}
+  .rail .card{padding:12px 13px!important}.rail .card b[style*="var(--head)"]{font-size:14px!important}
+}
+/* 🎤 mikrofon ruxsati oynasi */
+.mic-hero{width:76px;height:76px;margin:6px auto 0;border-radius:50%;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#FF7A2E,#FF5A1F);box-shadow:0 10px 30px rgba(255,90,31,.35);animation:micPulse 1.8s ease-in-out infinite}
+.mic-hero.off{background:var(--soft,#2a2a2e);color:var(--ink);box-shadow:none;animation:none}
+@keyframes micPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,90,31,.45),0 10px 30px rgba(255,90,31,.3)}50%{box-shadow:0 0 0 14px rgba(255,90,31,0),0 10px 30px rgba(255,90,31,.3)}}
+@media (prefers-reduced-motion:reduce){.mic-hero{animation:none}}
+.mic-steps{margin:0 0 16px;padding:12px 14px 12px 34px;border-radius:16px;background:var(--card);line-height:1.5;font-size:15px;text-align:left}
+.mic-steps li+li{margin-top:6px}
