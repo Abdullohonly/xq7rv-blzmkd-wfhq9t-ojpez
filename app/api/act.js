@@ -151,12 +151,12 @@ export default async function handler(req, res) {
         const [m] = await db`update anon_msgs set answer = ${a}, answered_at = coalesce(answered_at, now()) where id = ${id} and to_id = ${uid} and not gone and not reported returning from_id, (answered_at >= now()) as fst`;
         if (!m) return bad(res, 'Xabar topilmadi');
         res._ubump = [uid, Number(m.from_id)];
-        if (m.fst) await notify(db, Number(m.from_id), `🎭 @${me.username} anonim savolingizga javob berdi`, '/@' + me.username + '?savol', uid);
+        if (m.fst) await notify(db, Number(m.from_id), `🎭 @${me.username} anonim savolingizga javob berdi`, '/anonim', uid);
         return send(res, 200, { ok: true });
       }
       case 'anqa': {
         const who = idOf(b.user); if (!who) return bad(res, 'user');
-        const L = await db`select m.id, m.body, m.answer, m.answered_at from anon_msgs m join users u on u.id = m.to_id where m.to_id = ${who} and m.answer is not null and not m.gone and not u.is_blocked order by m.answered_at desc limit 50`;
+        const L = await db`select m.id, m.body, m.answer, m.answered_at from anon_msgs m join users u on u.id = m.to_id where m.to_id = ${who} and (m.to_id = ${uid} or (m.from_id = ${uid} and not m.sender_gone)) and m.answer is not null and not m.gone and not u.is_blocked order by m.answered_at desc limit 50`; // 🎭 faqat javob bergan (oluvchi) va savolni yozgan odam ko'radi
         return send(res, 200, { ok: true, rows: L.map(x => ({ id: Number(x.id), q: x.body, a: x.answer, t: new Date(x.answered_at).getTime() })) });
       }
       case 'andel': {

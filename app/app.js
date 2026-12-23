@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.84.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.84.3'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -2972,7 +2972,7 @@ async function qaLoad(id) {
 }
 function pfBody(p, L, pin) {
   if (PF.tab === 'qa') { const c = AN.qa[p.id], own = me() && me().id === p.id; if (!me()) return '<p class="gp-nil">Savollarni ko‘rish uchun kiring</p>'; if (!c) { setTimeout(() => qaLoad(p.id)); return '<div class="an-sk" style="margin-top:14px"></div>'; }
-    return c.rows.map(m => `<article class="card an-m" style="margin-top:12px"><div class="an-mh"><span>${e3('🎭', 26)}</span><b>Anonim savol</b><i>${ago(m.t)}</i>${own ? `<button class="gp-b" data-act="anmenu" data-id="${m.id}" aria-label="Amallar">${GI('dots', 20)}</button>` : ''}</div><p class="an-q">${esc(m.q)}</p><div class="an-a"><small>${esc(p.name.split(' ')[0])} javobi</small>${esc(m.a)}</div></article>`).join('') || `<p class="gp-nil">${own ? 'Anonim savollarga javob bersangiz, shu yerda chiqadi' : 'Hali javob berilgan savol yo‘q'}</p>`; }
+    return c.rows.map(m => `<article class="card an-m" style="margin-top:12px"><div class="an-mh"><span>${e3('🎭', 26)}</span><b>Anonim savol</b><i>${ago(m.t)}</i>${own ? `<button class="gp-b" data-act="anmenu" data-id="${m.id}" aria-label="Amallar">${GI('dots', 20)}</button>` : ''}</div><p class="an-q">${esc(m.q)}</p><div class="an-a"><small>${esc(p.name.split(' ')[0])} javobi</small>${esc(m.a)}</div></article>`).join('') || `<p class="gp-nil">${own ? 'Anonim savollarga javob bersangiz, shu yerda chiqadi. Ularni faqat siz va savolni yozgan odam ko‘radi' : 'Hali javob berilgan savol yo‘q'}</p>`; }
   if (PF.tab === 'media') { const M = L.filter(x => x.img && !x.lahza).flatMap(x => x.img2 ? [[x, 1], [x, 2]] : [[x, 1]]); return M.length ? `<div class="gp-grid">${M.map(([x, n]) => `<button data-act="viewpimg" data-id="${x.id}"${n === 2 ? ' data-n="2"' : ''} aria-label="Rasmni ochish"><img src="${esc(n === 2 ? x.img2 : x.img)}" alt="" loading="lazy"></button>`).join('')}</div>` : '<p class="gp-nil">Hali rasm yo‘q</p>'; }
   const R = L.filter(x => x !== pin), cut = SHOW_ALL ? R : R.slice(0, 12);
   return (pin ? `<div class="pin-lbl">📌 Qadalgan post</div>${postCard(pin)}` : '') + cut.map(x => postCard(x)).join('') + (R.length > cut.length ? `<button class="btn ghost full" style="margin-top:14px" data-act="allposts">Yana ${R.length - cut.length} ta post</button>` : '') || '<p class="gp-nil">Hali post yo‘q</p>';
@@ -2989,7 +2989,8 @@ function profile(name) {
   const fl = followers(p.id), fw = following(p.id);
   const myPosts = DB.posts.filter(x => (x.uid === p.id || x.co === p.id) && alive(x)).sort((a, b) => b.t - a.t);
   if (PF.u !== p.u) { PF.u = p.u; PF.tab = 'post'; SHOW_ALL = false; }
-  if (location.search === '?savol') { PF.tab = 'qa'; delete AN.qa[p.id]; history.replaceState(history.state, '', location.pathname); }
+  if (location.search === '?savol') { if (!own) { history.replaceState(history.state, '', location.pathname); setTimeout(() => go('/anonim', true)); } else { PF.tab = 'qa'; delete AN.qa[p.id]; history.replaceState(history.state, '', location.pathname); } }
+  if (PF.tab === 'qa' && !own) PF.tab = 'post'; // 🎭 anonim savol-javoblar faqat o'z profilingizda
   const followBtn = u && !own ? `<button class="btn ${isFollowing(u.id, p.id) ? 'ghost' : 'acc'} fol" style="flex:1" data-act="follow" data-id="${p.id}">${isFollowing(u.id, p.id) ? 'Kuzatilmoqda' : 'Kuzatish'}</button>` : (!u ? `<a href="/kirish" data-link class="btn acc fol" style="flex:1">Kuzatish</a>` : '');
   if (p.system) {
     return `<div class="shell"><div class="phead"><button class="ibtn" data-act="back" aria-label="Orqaga">${I.back}</button></div>
@@ -3029,7 +3030,7 @@ ${ownr ? '<span class="po-pill"><svg width="14" height="14" viewBox="0 0 24 24" 
     ${isAdmin() && !own ? `<div class="row" style="gap:8px;margin:8px 16px 0"><button class="btn ghost" style="flex:1;height:42px;font-size:14px" data-act="adm-block" data-u="${p.id}">${p.blocked ? 'Blokdan chiqarish' : 'Bloklash'}</button><button class="btn ghost" style="flex:1;height:42px;font-size:14px;color:var(--danger)" data-act="adm-del" data-u="${p.id}">O‘chirish</button></div>` : ''}
     <div class="pad stack">
       ${own ? anEntry() + suggestCard() : anCard(p)}
-      <div class="gp-tabs pf-tabs" role="tablist"><i></i>${[['post', 'Postlar'], ['media', 'Rasmlar'], ['qa', 'Savollar']].map(([k, l]) => `<button role="tab" class="${PF.tab === k ? 'on' : ''}" aria-selected="${PF.tab === k}" data-act="pftab" data-t="${k}">${l}</button>`).join('')}</div>
+      <div class="gp-tabs pf-tabs" role="tablist"><i></i>${[['post', 'Postlar'], ['media', 'Rasmlar'], ...(own ? [['qa', 'Savollar']] : [])].map(([k, l]) => `<button role="tab" class="${PF.tab === k ? 'on' : ''}" aria-selected="${PF.tab === k}" data-act="pftab" data-t="${k}">${l}</button>`).join('')}</div>
       <div id="pf-body" class="stack" style="gap:0">${pfBody(p, myPosts, pinP)}</div>
     </div>${u ? dock(own ? 'profile' : '') : ''}</div>`;
 }
