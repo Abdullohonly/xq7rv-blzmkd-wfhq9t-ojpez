@@ -26,7 +26,7 @@ ${S('4. Taqiqlangan harakatlar', `<p>Quyidagilar taqiqlanadi (batafsil: <a href=
   'Lahzamni buzishga, ortiqcha yuklashga yoki xavfsizlik tizimini chetlab o‘tishga urinish'
 ]))}
 ${S('5. Moderatsiya', `<p>Qoidalar buzilganda Lahzam ogohlantirish berishi, kontentni yashirishi yoki o‘chirishi, akkauntni vaqtincha yoki butunlay bloklashi mumkin. Jiddiy holatlarda akkauntga bog‘langan Gmail ham bloklanadi. Guruh admini o‘z guruhidan a‘zoni chetlatishi mumkin.</p><p>Har bir postda “Shikoyat qilish” tugmasi bor. Shikoyatlarni moderator ko‘rib chiqadi.</p>`)}
-${S('6. ✦ Lahzam+ (pullik obuna) va sovg‘alar', `<p>Lahzamning asosiy imkoniyatlari (post yozish, chat, guruhlar, o‘yinlar) hammaga <b>bepul</b>. “Lahzam+” (avvalgi nomi “Yulduz”) — qo‘shimcha imkoniyatlar beradigan ixtiyoriy pullik obuna: rangli nametag va yulduzcha, profil muqovasi, 3 harfli username va uni oyiga bir marta almashtirish, uzun postlar va bio, onlayn holat va “o‘qildi” belgisini yashirish, postni profilga qadash.</p>` + UL([
+${S('6. ✦ Lahzam+ (pullik obuna) va sovg‘alar', `<p>Lahzamning asosiy imkoniyatlari (post yozish, chat, guruhlar, o‘yinlar) hammaga <b>bepul</b>. “Lahzam+” (avvalgi nomi “Yulduz”) — qo‘shimcha imkoniyatlar beradigan ixtiyoriy pullik obuna: rangli nametag va yulduzcha, profil muqovasi, 3 harfli username va uni oyiga bir marta almashtirish, uzun postlar va bio, onlayn holat va oxirgi kirgan vaqtni yashirish, postni profilga qadash.</p>` + UL([
   '<b>Narxlar:</b> 1 oy — 7 000 so‘m (birinchi oy 5 000), 3 oy — 18 000, 6 oy — 33 000, 1 yil — 60 000 so‘m. Narx o‘zgarsa, allaqachon to‘langan muddat o‘zgarmaydi.',
   '<b>Kolleksion sovg‘alar:</b> raqamli bezak, soni va narxi oldindan e’lon qilinadi, ichida nima borligi aniq (tasodif yo‘q). Sovg‘ani jami 3 marta boshqa foydalanuvchiga jo‘natish mumkin, keyin oxirgi egasida qoladi. Sovg‘ani pulga qayta sotish xizmati yo‘q; sovg‘a pul yoki boshqa qiymatga almashtirilmaydi. To‘lov qaytarilmaydi.',
   '<b>To‘lov:</b> Telegram orqali, <a href="https://t.me/xarp01" target="_blank" rel="noopener">@xarp01</a> bilan kelishiladi. To‘lov tasdiqlangach, Lahzam+ yoki sovg‘a akkauntingizda yoqiladi.',
@@ -62,7 +62,7 @@ ${S('3. Kim nimani ko‘radi', UL([
   '<b>Ochiq postlar, javoblar, profilingiz</b> (ism, username, rasm, bio, kuzatuvchilar) — barcha foydalanuvchilarga ko‘rinadi.',
   '<b>Shaxsiy chatlar</b> — faqat suhbatdagi ikki kishiga ko‘rinadi.',
   '<b>Guruh xabarlari</b> — faqat guruh a’zolariga. Ochiq guruhlarni Lahzam moderatori qoidabuzarliklarni tekshirish uchun ko‘rishi mumkin.',
-  '<b>Onlayn holatingiz, “yozmoqda…” va “o‘qildi” belgisi</b> — siz bilan suhbatdagi odamlarga ko‘rinadi (Lahzam+ a’zolari onlayn holat va “o‘qildi”ni yashira oladi).',
+  '<b>Onlayn holatingiz, “yozmoqda…” va “o‘qildi” belgisi</b> — siz bilan suhbatdagi odamlarga ko‘rinadi (Lahzam+ a’zolari onlayn holat va oxirgi kirgan vaqtni yashira oladi).',
   '<b>Emailingiz</b> — hech bir foydalanuvchiga ko‘rinmaydi.'
 ]))}
 ${S('4. Shaxsiy chatlar kuzatilmaydi', `<p>Biz shaxsiy chatlaringizni <b>o‘qimaymiz, kuzatmaymiz va avtomatik tekshirmaymiz</b>. Ulardan reklama yoki boshqa maqsadda foydalanmaymiz.</p><p>Ochiq aytamiz: xabarlar “uchdan-uchga” (end-to-end) shifrlanmagan. Ular xabarni yetkazish uchun serverimizda saqlanadi va internet orqali shifrlangan holda (HTTPS) uzatiladi. Server ma’lumotlariga faqat Lahzam egasi texnik jihatdan kira oladi va bunga faqat qonun talab qilganda yoki sizning shikoyatingiz bo‘yicha jiddiy xavf (masalan, tahdid yoki firibgarlik) tekshirilganda murojaat qilinadi.</p>`)}

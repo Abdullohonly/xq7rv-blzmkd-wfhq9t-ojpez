@@ -550,7 +550,7 @@ img{-webkit-user-drag:none;-webkit-touch-callout:none}
 /* navigatsiyadagi oq fon tugmalar orasida suriladi */
 
 .dock a,.dock button,.side .snav{position:relative;z-index:1}
-.nav-ind{position:absolute;left:0;top:0;z-index:0;pointer-events:none;border-radius:999px;background:#fff;will-change:transform,width}
+.nav-ind{position:absolute;left:0;top:0;z-index:0;pointer-events:none;border-radius:999px;background:#fff}
 .nav-ind.go{transition:transform .38s cubic-bezier(.3,1.15,.4,1),width .38s cubic-bezier(.3,1.15,.4,1),height .38s ease}
 .side .nav-ind{border-radius:16px;background:var(--ink)}
 .dock.has-ind .tab.on,.dock.has-ind .ico.on{background:transparent;color:#111}
@@ -808,7 +808,7 @@ a.q-ans{text-decoration:none;cursor:pointer}a.q-ans:hover b{text-decoration:unde
 #lz-tour h3{margin:4px 0 6px;font-family:var(--head);font-size:18px}
 #lz-tour p{margin:0;font-size:14.5px;line-height:1.45;opacity:.85}
 #lz-tour .tr-dots{display:flex;gap:5px;margin:14px 0 12px}
-#lz-tour .tr-dots i{width:6px;height:6px;border-radius:3px;background:currentColor;opacity:.2;transition:all .25s}
+#lz-tour .tr-dots i{width:6px;height:6px;border-radius:3px;background:currentColor;opacity:.2;transition:width .2s,opacity .2s}
 #lz-tour .tr-dots i.on{width:18px;opacity:1;background:#FF5A1F}
 #lz-tour .tr-btns{display:flex;align-items:center;gap:6px}
 #lz-tour .tr-b{height:38px;padding:0 14px;border-radius:999px;border:0;font:inherit;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap;background:transparent;color:inherit}
@@ -925,7 +925,6 @@ label.cam{cursor:pointer}
 
 /* ↩ Chapga surib javob berish */
 #msgs .m{touch-action:pan-y}
-#msgs .m.sw-on{will-change:transform}
 #msgs .m.sw-on::before{content:"↩";position:absolute;right:-38px;top:50%;width:30px;height:30px;border-radius:50%;background:var(--soft);color:var(--ink);display:flex;align-items:center;justify-content:center;font-weight:800;opacity:var(--sw,0);transform:translateY(-50%) scale(calc(.6 + var(--sw,0) * .4));transition:background .15s}
 #msgs .m.sw-ok::before{background:var(--acc);color:#fff}
 @media (hover:hover){#msgs .m.sw-on{user-select:none;cursor:grabbing}}
@@ -1822,10 +1821,6 @@ article.card[data-post] .pimg img{border-radius:18px}
 @keyframes heartPop{0%{transform:scale(1)}30%{transform:scale(1.45) rotate(-8deg)}60%{transform:scale(.9)}100%{transform:scale(1)}}
 /* yangi post kartasi pastdan silliq chiqadi */
 @keyframes riseIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-.pg-r article.card[data-post],.pg-l article.card[data-post]{animation:riseIn .38s var(--ease) both}
-.pg-r article.card[data-post]:nth-of-type(2),.pg-l article.card[data-post]:nth-of-type(2){animation-delay:.04s}
-.pg-r article.card[data-post]:nth-of-type(3),.pg-l article.card[data-post]:nth-of-type(3){animation-delay:.08s}
-.pg-r article.card[data-post]:nth-of-type(n+4),.pg-l article.card[data-post]:nth-of-type(n+4){animation-delay:.12s}
 
 /* ⏳ Lahza halqalari: gradient halqa */
 .lz-it:not(.seen):not(.lz-add) .lz-ring{background:conic-gradient(from 210deg,#FFB020,var(--acc),#E8265E,#7C5CFF,#FFB020)!important}
@@ -1839,7 +1834,6 @@ article.card[data-post] .pimg img{border-radius:18px}
 /* 💬 Chat: chiqayotgan xabar — gradient, kelgan — shisha pufak */
 .m.out{background:var(--grad)!important;box-shadow:0 6px 18px -12px var(--acc)}
 [data-theme=dark] .m.in{background:#1A1A1E;box-shadow:inset 0 0 0 1px var(--line)}
-.m{animation:msgIn .28s var(--ease) both}
 @keyframes msgIn{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
 .chat-in{background:var(--glass-bg)!important;-webkit-backdrop-filter:blur(20px) saturate(170%)!important;backdrop-filter:blur(20px) saturate(170%)!important}
 .cin-field{border-radius:24px;background:var(--ring)!important;border:0!important}
@@ -2024,17 +2018,9 @@ html.gcur :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[t
 .ph-tabs{top:calc(58px + env(safe-area-inset-top));padding-top:12px;margin-top:-12px}
 
 /* 🧭 Sahifalar o'tishi (Telegram'dagidek): yangi sahifa o'ngdan suriladi, eskisi biroz chapga ketib xiralashadi; orqaga — teskarisi */
-::view-transition-group(root){animation-duration:.3s}
 ::view-transition-image-pair(root){isolation:auto}
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal;height:100%;width:100%}
-@keyframes vtIn{from{transform:translateX(100%)}}@keyframes vtOut{to{transform:translateX(100%)}}
-@keyframes vtBk{to{transform:translateX(-26%);filter:brightness(.6)}}@keyframes vtBkIn{from{transform:translateX(-26%);filter:brightness(.6)}}
 @keyframes vtF{from{opacity:0}}
-html[data-vt=fwd]::view-transition-old(root){animation:vtBk .3s cubic-bezier(.22,.8,.24,1) both}
-html[data-vt=fwd]::view-transition-new(root){animation:vtIn .3s cubic-bezier(.22,.8,.24,1) both;box-shadow:-12px 0 40px rgba(0,0,0,.28)}
-html[data-vt=back]::view-transition-old(root){z-index:2;animation:vtOut .28s cubic-bezier(.3,.7,.3,1) both;box-shadow:-12px 0 40px rgba(0,0,0,.28)}
-html[data-vt=back]::view-transition-new(root){z-index:1;animation:vtBkIn .28s cubic-bezier(.3,.7,.3,1) both}
-html[data-vt=tab]::view-transition-new(root){animation:vtF .18s ease both}
 @keyframes shOut{to{transform:translateY(100%)}}@keyframes scOut{to{background:transparent}}
 .sheet-out{pointer-events:none;animation:scOut .22s ease both!important}.sheet-out .sheet{animation:shOut .22s cubic-bezier(.4,0,.8,.4) both!important}
 @media(min-width:620px){@keyframes shOut{to{transform:translateY(24px);opacity:0}}}
@@ -2365,3 +2351,89 @@ html:root body .btn.an-lg{margin-top:16px;height:46px;border-radius:999px;backgr
 .wel-l{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:16px}.wel-l>div{background:#fff;border-radius:22px;padding:14px 6px 10px;display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0}.wel-l b{font-size:15px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wel-l button{height:36px;padding:0 13px;border:0;border-radius:99px;background:#FF5A1F;color:#140500;font:700 13.5px var(--brand);cursor:pointer}.wel-l button.ok{background:#BFF0D9;min-width:62px}
 @media(max-height:800px){.au{--k:.86}#wel{--k:.76}}@media(max-height:710px){.au{--k:.68}#wel{--k:.58}.au-ic{width:64px;height:64px}}@media(max-height:610px){.au{--k:.5}#wel{--k:.44}.au-gift{display:none}.au-m{padding-top:12px}}
 .au-o .av{overflow:visible}
+
+/* =====================================================================
+   🎬 HARAKAT (motion): hamma tezliklar shu yerda sozlanadi. JS ham shu qiymatlarni o'qiydi
+   ===================================================================== */
+:root{
+  --mo-press:90ms;   /* bosish hissi */
+  --mo-state:150ms;  /* belgi, rang, holat almashishi */
+  --mo-msg:175ms;    /* chatga xabar tushishi */
+  --mo-nav:200ms;    /* pastki menyu ko'rsatkichi */
+  --mo-heart:220ms;  /* layk yuragi */
+  --mo-page:220ms;   /* sahifalar orasida */
+  --mo-sheet:260ms;  /* pastdan ochiladigan oyna, izohlar */
+  --mo-media:270ms;  /* rasm kattalashishi */
+  --ez-in:cubic-bezier(0.2,0,0,1);    /* paydo bo'lish */
+  --ez-out:cubic-bezier(0.4,0,1,1);   /* yopilish */
+  --ez-move:cubic-bezier(0.4,0,0.2,1) /* joy almashish */
+}
+/* sahifalar: oldinga — o'ngdan 24px, orqaga — teskarisi. Eski sahifa ostida turadi, ekran oqarmaydi va qoraymaydi */
+::view-transition{pointer-events:none;background:var(--bg)}
+::view-transition-group(root){animation-duration:var(--mo-page)}
+@keyframes vtIn{from{transform:translateX(24px);opacity:0}}@keyframes vtOut{to{transform:translateX(24px);opacity:0}}
+html[data-vt=fwd]::view-transition-new(root){z-index:2;animation:vtIn var(--mo-page) var(--ez-in) both}
+html[data-vt=back]::view-transition-old(root){z-index:2;animation:vtOut var(--mo-page) var(--ez-move) both}
+html[data-vt=back]::view-transition-new(root){z-index:1}
+html[data-vt=tab]::view-transition-new(root){animation:vtF var(--mo-state) var(--ez-in) both}
+@keyframes pgIn{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+.pg-r .shell > :not(.dock):not(.top),.pg-l .shell > :not(.dock):not(.top){animation:pgF var(--mo-state) var(--ez-in) both}
+.pg-u .shell > :not(.dock):not(.top){animation:pgIn var(--mo-page) var(--ez-in) both}
+/* pastki menyu */
+html .dock .nav-ind,html .dock .nav-ind.go,html .side .nav-ind.go{transition:transform var(--mo-nav) var(--ez-move),width var(--mo-nav) var(--ez-move),height var(--mo-nav) var(--ez-move)!important;animation:none!important}
+html .dock.dragging .nav-ind{transition:none!important}
+html .dock .tab,html .dock .ico,html .snav{transition:color var(--mo-state) var(--ez-move)!important}
+/* tugmalar */
+.btn,.pill,.ibtn,.li,.home-new,.ob-s,.q-all,.lz-it{transition:background-color var(--mo-state) var(--ez-move),color var(--mo-state) var(--ez-move),opacity var(--mo-state) var(--ez-move)}
+.pill.pop svg{animation:none}
+.cnt{display:inline-block;font-variant-numeric:tabular-nums}.cnt i{font-style:normal;display:inline-block}
+.switch,.switch i{transition-duration:var(--mo-state)!important}
+/* lenta */
+#fnew{position:fixed;z-index:30;left:50%;top:calc(14px + env(safe-area-inset-top));translate:-50% 0;height:44px;padding:0 20px;border:0;border-radius:99px;background:#FF5A1F;color:#140500;font:700 15px var(--brand);box-shadow:0 10px 26px rgba(0,0,0,.35);cursor:pointer;white-space:nowrap}
+@media(min-width:1080px){#fnew{left:auto;position:sticky;display:block;margin:0 auto;translate:none}}
+.pimg{position:relative;isolation:isolate}
+.pimg::before{content:"";position:absolute;inset:0;z-index:-1;background:url(/icon.svg) center/44px no-repeat;opacity:0;animation:phIn .15s .12s both}@keyframes phIn{to{opacity:.35}}
+.pimg:has(img.ld)::before,.pimg:has(img.img-fb)::before{display:none}
+article.card[data-post] .pimg img{background:none;min-height:160px;opacity:0;transition:opacity var(--mo-state) var(--ez-in)}
+article.card[data-post] .pimg img.ld,article.card[data-post] .pimg img.img-fb{opacity:1;min-height:0}
+/* katta rasm */
+#lb,.lb-out{position:fixed;inset:0;z-index:95;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;touch-action:pinch-zoom}.lb-out{pointer-events:none}
+.lb-bg{position:absolute;inset:0;background:rgba(0,0,0,.92)}
+.lb-i{position:relative;max-width:100vw;max-height:calc(100dvh - 150px);object-fit:contain;display:block;user-select:none;cursor:grab}
+.lb-top{position:absolute;z-index:2;left:14px;right:14px;top:calc(12px + env(safe-area-inset-top));display:flex;justify-content:space-between;pointer-events:none}
+.lb-x{pointer-events:auto;width:46px;height:46px;border:0;border-radius:50%;background:rgba(40,40,44,.72);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.lb-m{position:absolute;z-index:3;right:14px;top:calc(66px + env(safe-area-inset-top));width:min(250px,calc(100vw - 28px));border-radius:20px;overflow:hidden;background:#232327;color:#fff;box-shadow:0 18px 44px rgba(0,0,0,.5);transform-origin:calc(100% - 23px) 0}.lb-m[hidden]{display:none}
+.lb-m button{display:flex;align-items:center;gap:14px;width:100%;height:54px;padding:0 18px;border:0;background:none;color:inherit;font:600 16px var(--brand);text-align:left;cursor:pointer}.lb-m button+button{border-top:1px solid rgba(255,255,255,.09)}.lb-m button:hover,.lb-m button:focus-visible{background:rgba(255,255,255,.08);outline:none}
+.lb-x:focus-visible{outline:3px solid #FFB45C;outline-offset:2px}
+/* chat */
+@keyframes mOut{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.m.m-new-out,.m.m-new-in{animation:mOut var(--mo-msg) var(--ez-in) both}
+.typing::after{display:none}.typing i{display:inline-block;width:4px;height:4px;margin-left:3px;border-radius:50%;background:currentColor;vertical-align:middle;animation:tyB 1.1s var(--ez-move) infinite}.typing i:nth-of-type(2){animation-delay:.15s}.typing i:nth-of-type(3){animation-delay:.3s}
+@keyframes tyB{0%,60%,100%{transform:none;opacity:.5}30%{transform:translateY(-3px);opacity:1}}
+#tobot{position:fixed;z-index:20;right:14px;bottom:calc(var(--cin-h,70px) + var(--kb,0px) + 14px);width:48px;height:48px;border:0;border-radius:50%;background:var(--card);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 8px 22px rgba(0,0,0,.28);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity var(--mo-state) var(--ez-move),transform var(--mo-state) var(--ez-move)}
+#tobot.on{opacity:1;transform:none;pointer-events:auto}
+#tobot b{position:absolute;top:-6px;right:-4px;min-width:23px;height:23px;padding:0 6px;box-sizing:border-box;border-radius:99px;background:#FF5A1F;color:#140500;font:800 12.5px/23px var(--brand)}
+@media(min-width:1080px){#tobot{position:sticky;margin:-48px 14px 0 auto;bottom:90px}}
+/* oynalar */
+@keyframes shIn{from{transform:translateY(100%)}}@keyframes shOut{from{transform:translateY(var(--dy,0px))}to{transform:translateY(100%)}}
+#modal-root>.scrim{animation:scIn var(--mo-sheet) var(--ez-in)}#modal-root>.scrim>.sheet{animation:shIn var(--mo-sheet) var(--ez-in)}
+.sheet-out{animation:scOut .2s var(--ez-out) both!important}.sheet-out .sheet{transform:none!important;animation:shOut .2s var(--ez-out) both!important}
+@media(min-width:620px){@keyframes shIn{from{transform:scale(.97);opacity:0}}@keyframes shOut{to{transform:scale(.97);opacity:0}}#modal-root>.scrim>.sheet{animation-duration:var(--mo-state)}}
+@keyframes mcIn{from{opacity:0;transform:scale(.97)}}
+#mctx{animation:mcIn var(--mo-state) var(--ez-in)}#mctx-dim{animation-duration:var(--mo-state)}
+/* reels izohlari */
+#rl-dim,.rl-dimo{position:fixed;inset:0;z-index:59;background:rgba(0,0,0,.5);opacity:0;transition:opacity var(--mo-sheet) var(--ez-in)}#rl-dim.open{opacity:1}.rl-dimo{pointer-events:none}
+.rl-cp{transition:transform var(--mo-sheet) var(--ez-in)}.rl-cp:not(.open){transition-duration:.22s;transition-timing-function:var(--ez-out)}
+.rl-gr{display:none}
+@media(max-width:699px){.rl-cp{top:calc(12vh + env(safe-area-inset-top));border-radius:26px 26px 0 0;overflow:hidden}.rl-cp-h{padding-top:22px;touch-action:none}.rl-gr{display:block;position:absolute;top:8px;left:50%;width:40px;height:5px;margin-left:-20px;border-radius:9px;background:rgba(128,128,128,.45)}}
+.rl-burst{animation:rlBurst .42s var(--ez-in) forwards}@keyframes rlBurst{0%{transform:translate(-50%,-50%) scale(.6);opacity:0}30%{transform:translate(-50%,-50%) scale(1.08);opacity:1}65%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{transform:translate(-50%,-50%) scale(1);opacity:0}}
+@keyframes rlPop{40%{transform:scale(1.15)}}
+/* uzluksiz aylanish batareyani yeydi: lahza halqasi tinch turadi */
+html .lz-it .lz-ring{animation:none!important}
+/* harakatni kamaytirish: siljish, kattalashish, sakrash yo'q. Lahza vaqti chizig'i va yuklanish belgisi ishlaydi */
+@media (prefers-reduced-motion:reduce){
+  *:not(.lz-bars em):not([class*=spin]),*::before,*::after{animation:none!important;transition-property:opacity,color,background-color!important;transition-duration:.12s!important;scroll-behavior:auto!important}
+  .pimg::before{opacity:.35}
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
+  .m-new-in,.m-new-out{opacity:1}
+}
