@@ -8,7 +8,7 @@ const JOBS_DONE = new Set();
 // Kalitga bo'lim barmoq izi kiradi — ma'lumot o'zgarsa, darhol yangisi olinadi.
 const MEMO = new Map();
 // 📝 Postlar ro'yxati (oxirgi 200 ta). admin=true — yashirinlari ham
-const postsQ = (db, adm) => db`select p.id, p.user_id, p.body, p.is_lahza, p.is_hidden, p.created_at, p.edited, p.poll, p.quote_id,
+const postsQ = (db, adm) => db`select p.id, p.user_id, p.body, p.is_lahza, p.is_hidden, p.created_at, p.edited, p.poll, p.quote_id, p.co_id,
            case when p.img like 'https://%' then p.img when p.img is not null then '' end as img_url, case when p.img2 like 'https://%' then p.img2 end as img2_url, p.boost_until,
            (select count(*)::int from post_views v where v.post_id = p.id) as views,
            (select count(*)::int from reports r where r.post_id = p.id) as reports
@@ -138,10 +138,10 @@ export default async function handler(req, res) {
         (select count(*) || '.' || coalesce(sum(hashtext(post_id || '>' || user_id)), 0) from post_likes), (select count(*) || '.' || coalesce(sum(opt), 0) from post_votes),
         (select count(*) || '.' || coalesce(max(id), 0) || '.' || coalesce(sum(length(body)), 0) from replies), (select count(*) from reports)) as p,
       concat_ws(':', (select count(*) || '.' || coalesce(sum(hashtext(concat_ws('|', id, name, description, access, color, pin_id, vanish, flappy_score, tetris_score, g2048_score, mines_score, admin_id, length(photo), right(photo, 24)))), 0) from chats where id in (select id from vis)),
-        (select count(*) || '.' || coalesce(sum(hashtext(concat_ws('|', chat_id, user_id, status))), 0) from chat_members where chat_id in (select id from vis)),
+        (select count(*) || '.' || coalesce(sum(hashtext(concat_ws('|', chat_id, user_id, status, is_admin))), 0) from chat_members where chat_id in (select id from vis)),
         (select coalesce(sum(hashtext(concat_ws('|', chat_id, user_id, last_read, muted, cleared_at))), 0) from chat_members where chat_id in (select chat_id from my)),
         (select count(*) || '.' || coalesce(sum(score), 0) from tourney_scores), (select count(*) || '.' || count(*) filter (where done) from tournaments)) as c,
-      concat_ws(':', (select count(*) || '.' || coalesce(max(id), 0) || '.' || count(*) filter (where edited) || '.' || coalesce(sum(length(coalesce(xo::text, ''))), 0) || '.' || count(*) filter (where created_at > now()) || '.' || coalesce(sum(length(coalesce(body, ''))), 0) from messages where chat_id in (select chat_id from rd)), (select count(*) || '.' || coalesce(sum(hashtext(r.emoji || r.user_id)), 0) from reactions r join messages m on m.id = r.message_id where m.chat_id in (select chat_id from rd)), (select count(*) || '.' || coalesce(sum(v.opt), 0) from poll_votes v join messages m on m.id = v.message_id where m.chat_id in (select chat_id from rd)), (select coalesce(max(cleared_at)::text, '') from chat_members where user_id = ${uid})) as m,
+      concat_ws(':', (select count(*) || '.' || coalesce(max(id), 0) || '.' || count(*) filter (where edited) || '.' || coalesce(sum(length(coalesce(xo::text, '')) + length(coalesce(jl::text, ''))), 0) || '.' || count(*) filter (where created_at > now()) || '.' || coalesce(sum(length(coalesce(body, ''))), 0) from messages where chat_id in (select chat_id from rd)), (select count(*) || '.' || coalesce(sum(hashtext(r.emoji || r.user_id)), 0) from reactions r join messages m on m.id = r.message_id where m.chat_id in (select chat_id from rd)), (select count(*) || '.' || coalesce(sum(v.opt), 0) from poll_votes v join messages m on m.id = v.message_id where m.chat_id in (select chat_id from rd)), (select coalesce(max(cleared_at)::text, '') from chat_members where user_id = ${uid})) as m,
       (select count(*) || '.' || count(*) filter (where is_read) from notifications where user_id = ${uid}) as n,
       concat_ws(':', (select count(*) from daily_answers), (select count(*) from daily_likes), (select coalesce(max(body), '') from daily_q where day = (now() at time zone 'Asia/Tashkent')::date)) as d,
       (select count(*) || '.' || coalesce(max(id), 0) || '.' || (select count(*) from lv_likes k join lv_posts q on q.id = k.post_id where q.day = ${lvDay()}::date) from lv_posts where day = ${lvDay()}::date) as l,
@@ -184,7 +184,7 @@ export default async function handler(req, res) {
          where exists(select 1 from chat_members m where m.chat_id = c.id and m.user_id = ${uid})
             or (c.kind = 'group' and c.access in ('open', 'ask'))
          order by c.id limit 500` : [],
-      needC ? db`select m.chat_id, m.user_id, m.status, m.last_read, m.muted, false as typing from chat_members m
+      needC ? db`select m.chat_id, m.user_id, m.status, m.is_admin, m.last_read, m.muted, false as typing from chat_members m
          join chats c on c.id = m.chat_id
          where exists(select 1 from chat_members x where x.chat_id = c.id and x.user_id = ${uid}) or (c.kind = 'group' and c.access in ('open', 'ask'))` : [],
       need('n') ? db`select id, body, link, is_read, created_at from notifications where user_id = ${uid} and link not like '/c/%' order by created_at desc limit 60` : [],
@@ -213,7 +213,7 @@ export default async function handler(req, res) {
     if (need('p')) {
       const ids = posts0.map(p => Number(p.id));
       const [fut, sv] = await Promise.all([
-        db`select p.id, p.user_id, p.body, p.is_lahza, p.is_hidden, p.created_at, p.edited, p.poll, p.quote_id,
+        db`select p.id, p.user_id, p.body, p.is_lahza, p.is_hidden, p.created_at, p.edited, p.poll, p.quote_id, p.co_id,
              case when p.img like 'https://%' then p.img when p.img is not null then '' end as img_url, case when p.img2 like 'https://%' then p.img2 end as img2_url, p.boost_until, 0 as views, 0 as reports
            from posts p where p.user_id = ${uid} and p.created_at > now() order by p.created_at desc limit 50`,
         ids.length ? db`select post_id from post_views where user_id = ${uid} and post_id = any(${ids}::bigint[])` : []]);
@@ -243,7 +243,7 @@ export default async function handler(req, res) {
     if (need('m') && readable.length) {
       const cmIn = new Map(String(q.cm || '').split(',').map(x => x.split(':')).filter(x => x.length === 2).map(([a, b]) => [Number(a), b]));
       const cf = await db`select c.id as chat_id, concat_ws(':',
-          (select count(*) || '.' || coalesce(max(id), 0) || '.' || count(*) filter (where edited) || '.' || coalesce(sum(length(coalesce(xo::text, ''))), 0) || '.' || count(*) filter (where created_at > now()) || '.' || coalesce(sum(length(coalesce(body, ''))), 0) from messages where chat_id = c.id),
+          (select count(*) || '.' || coalesce(max(id), 0) || '.' || count(*) filter (where edited) || '.' || coalesce(sum(length(coalesce(xo::text, '')) + length(coalesce(jl::text, ''))), 0) || '.' || count(*) filter (where created_at > now()) || '.' || coalesce(sum(length(coalesce(body, ''))), 0) from messages where chat_id = c.id),
           (select count(*) || '.' || coalesce(sum(hashtext(r.emoji || r.user_id)), 0) from reactions r join messages m on m.id = r.message_id where m.chat_id = c.id),
           (select count(*) || '.' || coalesce(sum(v.opt), 0) from poll_votes v join messages m on m.id = v.message_id where m.chat_id = c.id),
           (select coalesce(cleared_at::text, '') from chat_members where chat_id = c.id and user_id = ${uid}),
@@ -263,7 +263,7 @@ export default async function handler(req, res) {
       }
     }
     if (need('m') && sendM.size) {
-      msgs = await db`select * from (select id, chat_id, user_id, body, is_game, is_sys, reply_to, edited, case when img like 'https://%' then img when img is not null then '' end as img_url, poll, fwd_user, xo, created_at,
+      msgs = await db`select * from (select id, chat_id, user_id, body, is_game, is_sys, reply_to, edited, case when img like 'https://%' then img when img is not null then '' end as img_url, poll, fwd_user, xo, jl, created_at,
           row_number() over (partition by chat_id order by created_at desc) rn from messages where chat_id = any(${[...sendM]}::bigint[]) and (created_at <= now() or user_id = ${uid})
           and created_at > coalesce((select cm.cleared_at from chat_members cm where cm.chat_id = messages.chat_id and cm.user_id = ${uid}), '-infinity'::timestamptz)
           and (created_at > now() - interval '24 hours' or not exists (select 1 from chats vc where vc.id = messages.chat_id and vc.vanish))) x where rn <= case when chat_id = any(${[...partM, 0]}::bigint[]) then 30 else 300 end order by created_at`;
@@ -295,6 +295,8 @@ export default async function handler(req, res) {
       if (new Date(m.created_at) > new Date()) out.sched = true;
       if (m.reply_to) out.replyTo = 'm' + m.reply_to;
       if (m.edited) out.edited = true;
+      if (m.jl) { const J = typeof m.jl === 'string' ? JSON.parse(m.jl) : m.jl, done = !!J.b; // 📸 juftlik to'lmaguncha rasmni faqat olgan odam ko'radi
+        out.jl = { a: Number(J.a), b: done ? Number(J.b) : undefined, ia: done || Number(J.a) === uid ? PUB(J.ia) : undefined, ib: done ? PUB(J.ib) : undefined, pr: J.pr ? Number(J.pr) : undefined, pid: J.pid > 0 ? 'p' + J.pid : undefined }; }
       if (m.img_url != null) out.img = PUB(m.img_url) || `/api/img?m=${m.id}`;
       if (m.fwd_user) out.fwd = Number(m.fwd_user);
       if (P) out.poll = { q: P.q, opts: P.opts.map((t, i) => ({ t, v: (voteMap[m.id] || []).filter(v => v.o === i).map(v => v.u) })) };
@@ -326,7 +328,7 @@ export default async function handler(req, res) {
       })),
       follows: !need('u') ? undefined : follows.map(f => [Number(f.follower_id), Number(f.followee_id)]),
       posts: !need('p') ? undefined : posts.map(p => { const P = p.poll ? (typeof p.poll === 'string' ? JSON.parse(p.poll) : p.poll) : null; return {
-        id: 'p' + p.id, uid: Number(p.user_id), text: p.body, t: ms(p.created_at), edited: p.edited || undefined, lahza: p.is_lahza || undefined, hidden: p.is_hidden || undefined,
+        id: 'p' + p.id, uid: Number(p.user_id), co: p.co_id ? Number(p.co_id) : undefined, text: p.body, t: ms(p.created_at), edited: p.edited || undefined, lahza: p.is_lahza || undefined, hidden: p.is_hidden || undefined,
         img: p.img_url == null ? undefined : PUB(p.img_url) || `/api/img?p=${p.id}`, img2: p.img2_url ? PUB(p.img2_url) : undefined, boost: p.boost_until && new Date(p.boost_until) > new Date() ? ms(p.boost_until) : undefined,
         likes: likeMap[p.id] || [], views: p.views, seen: seenSet.has(Number(p.id)), replies: repMap[p.id] || [],
         reports: admin ? p.reports : undefined, reported: reported.has(Number(p.id)) || undefined,
@@ -335,16 +337,17 @@ export default async function handler(req, res) {
       }; }),
       chats: !needC ? undefined : chats.map(c => {
         const ms2 = memByChat[c.id] || [], mine = ms2.find(m => Number(m.user_id) === uid);
-        const isMember = !!mine && mine.status === 'member', canRead = readable.includes(Number(c.id));
+        const isMember = !!mine && mine.status === 'member', gA = isMember && (Number(c.admin_id) === uid || !!mine.is_admin), canRead = readable.includes(Number(c.id));
         const read = {};
         if (isMember) ms2.filter(m => m.status === 'member' && (Number(m.user_id) === uid || !hideRead.has(Number(m.user_id)))).forEach(m => { read[m.user_id] = ms(m.last_read); });
         return {
           id: 'c' + c.id, type: c.kind, name: c.name, desc: c.description, photo: PUB(c.purl) || (c.ph ? `/api/img?gp=${c.id}&v=${c.ph}` : undefined), cat: c.category, access: c.access, color: c.color,
           admin: c.admin_id == null ? null : Number(c.admin_id), vanish: c.vanish || undefined,
           members: ms2.filter(m => m.status === 'member').map(m => Number(m.user_id)),
-          banned: isMember && Number(c.admin_id) === uid ? ms2.filter(m => m.status === 'banned').map(m => Number(m.user_id)) : undefined,
+          admins: c.kind === 'group' ? ms2.filter(m => m.is_admin && m.status === 'member').map(m => Number(m.user_id)) : undefined,
+          banned: gA ? ms2.filter(m => m.status === 'banned').map(m => Number(m.user_id)) : undefined,
           isBanned: mine && mine.status === 'banned' || undefined,
-          pending: (isMember && Number(c.admin_id) === uid) || (mine && mine.status === 'pending') ? ms2.filter(m => m.status === 'pending').map(m => Number(m.user_id)) : [],
+          pending: gA || (mine && mine.status === 'pending') ? ms2.filter(m => m.status === 'pending').map(m => Number(m.user_id)) : [],
           record: c.flappy_score ? { score: c.flappy_score, uid: Number(c.flappy_user) } : null,
           trecord: c.tetris_score ? { score: c.tetris_score, uid: Number(c.tetris_user) } : null,
           tour: isMember ? tourBy[Number(c.id)] || null : null,
