@@ -2,11 +2,11 @@
 // Reels sync'ga kirmaydi — faqat Reels ochilganda sahifalab olinadi (Neon tejaladi).
 import { randomBytes } from 'node:crypto';
 import { isStar, rateLimit, send, OWNER_EMAIL } from './_lib.js';
-import { r2Ready, r2PresignPut, r2PublicUrl, r2Head, r2DeleteKey, r2EnsureCors, r2PutDataUrl, r2DeleteUrl } from './_r2.js';
+import { r2Ready, r2PresignPut, r2PublicUrl, r2Head, r2DeleteKey, r2EnsureCors, r2PutDataUrl, r2DeleteUrl, r2List } from './_r2.js';
 import { cget, cset, cdel } from './_cache.js';
 import { clean } from './_clean.js';
 
-export const REEL_ACTS = ['rclike', 'rleft', 'rup', 'rpost', 'rfeed', 'rget', 'rlike', 'rview', 'rcmts', 'rcmt', 'rcdel', 'rreport', 'rhide', 'rdel', 'rmod', 'ruser', 'rwipe'];
+export const REEL_ACTS = ['rclike', 'rleft', 'rup', 'rpost', 'rfeed', 'rget', 'rlike', 'rview', 'rcmts', 'rcmt', 'rcdel', 'rreport', 'rhide', 'rdel', 'rmod', 'ruser', 'rwipe', 'rscan', 'rpurge'];
 const LIMIT_FREE = 2, LIMIT_PLUS = 10, MAX_BYTES = 40 * 1024 * 1024, MAX_DUR = 61;
 const TYPES = { 'video/mp4': 'mp4', 'video/webm': 'webm' };
 const PUB = u => u ? String(u).replace(/^https:\/\/pub-[a-z0-9]+\.r2\.dev\//, 'https://img.lahzam.uz/') : u;
@@ -171,13 +171,25 @@ export async function reelAct(t, { db, me, uid, b, res, admin, notify }) {
         from reels r join users u on u.id = r.user_id where r.is_hidden or exists(select 1 from reel_reports x where x.reel_id = r.id) order by r.created_at desc limit 50`;
       return send(res, 200, { ok: true, list: rows.map(r => ({ ...row(r, uid), why: r.why || undefined })) });
     }
-    case 'rwipe': { // 🧹 admin: barcha reellarni o'chirish (izoh, layk, ko'rishlar ham birga o'chadi), videolar R2'dan ham
+    case 'rwipe': { // 🧹 admin: barcha reellar bazadan o'chadi (izoh, layk, ko'rishlar bilan). Fayllar keyin 'rpurge' bilan bo'laklab o'chiriladi
       if (!admin) return send(res, 403, { error: 'forbidden' });
       if (b.sure !== 'HAMMASI') return bad(res, 'Tasdiqlash kerak');
-      const rows = await db`delete from reels returning id, url, poster`;
+      const rows = await db`delete from reels returning id`;
       await fbump(); await cset('rgone', rows.map(r => Number(r.id)).slice(-500), 30 * 86400);
-      let files = 0; for (let i = 0; i < rows.length; i += 8) await Promise.all(rows.slice(i, i + 8).map(async r => { try { const k = keyOf(r.url); if (k) { await r2DeleteKey(k); files++; } if (r.poster) await r2DeleteUrl(r.poster).catch(() => {}); } catch (e) {} }));
-      return send(res, 200, { ok: true, n: rows.length, files });
+      return send(res, 200, { ok: true, n: rows.length });
+    }
+    case 'rscan': case 'rpurge': { // 🧹 admin: R2'da qolgan reel fayllari (r/ — videolar, rp/ — muqovalar). Bazada reel qolmagan bo'lsagina o'chiradi
+      if (!admin) return send(res, 403, { error: 'forbidden' });
+      if (!r2Ready()) return bad(res, 'R2 sozlanmagan');
+      const [{ n }] = await db`select count(*)::int as n from reels`;
+      const [a, c] = await Promise.all([r2List('r/'), r2List('rp/')]);
+      const files = [...a.list, ...c.list], more = a.more || c.more, bytes = files.reduce((x, f) => x + f.size, 0);
+      if (t === 'rscan') return send(res, 200, { ok: true, reels: n, files: files.length, bytes, more });
+      if (n > 0) return bad(res, 'Avval reellarni o‘chiring');
+      if (b.sure !== 'HAMMASI') return bad(res, 'Tasdiqlash kerak');
+      const part = files.slice(0, 30); // Workers bepul tarifi: bitta so'rovda 50 tagacha tashqi chaqiruv
+      let done = 0, freed = 0; for (let i = 0; i < part.length; i += 6) await Promise.all(part.slice(i, i + 6).map(async f => { try { await r2DeleteKey(f.key.startsWith('rp/') ? null : f.key); if (f.key.startsWith('rp/')) await r2DeleteUrl(r2PublicUrl(f.key)); done++; freed += f.size; } catch (e) {} }));
+      return send(res, 200, { ok: true, deleted: done, freed, left: files.length - part.length + (more ? 1 : 0), more });
     }
     case 'ruser': { // profildagi reellar soni
       const u = Number(b.user); if (!Number.isSafeInteger(u)) return bad(res, 'user');
