@@ -4134,6 +4134,8 @@ document.addEventListener('click', async e => {
     case 'pushnever': try { localStorage.setItem('lahzam_push_never', '1'); } catch (err) {} closeSheet(); break;
     case 'inst-go': doInstall(); break;
     case 'and-go': doInstall().then(() => andGate()); break;
+    case 'and-apk': APK_DL = true; andGate(); location.href = APK_URL; break;
+    case 'and-pwa': if (DEFER) { doInstall().then(() => andGate()); break; } AND_OK = true; try { sessionStorage.setItem('lz_and_ok', '1'); } catch (er) {} andGate(); instFab(); showInstall(true); break;
     case 'and-skip': AND_OK = true; try { sessionStorage.setItem('lz_and_ok', '1'); } catch (e) {} andGate(); instFab(); break;
     case 'inst-fab-x': FAB_OFF = true; instFab(); break;
     case 'inst-copy': { try { await navigator.clipboard.writeText(location.origin); toast('Havola nusxalandi'); } catch (err) { toast(location.origin); } break; }
@@ -4897,7 +4899,11 @@ SESSION = DB.sess || null;
 if (!SESSION) { DB.me = null; }
 /* ---------- Ilovani o'rnatish (Android, iPhone/iPad, Mac, Windows) ---------- */
 const UA = navigator.userAgent, IOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const ANDROID = /Android/i.test(UA), MAC = /Macintosh/.test(UA) && !IOS, INAPP = /Telegram|FBAN|FBAV|Instagram|Line\/|TikTok|Snapchat|wv\)/i.test(UA);
+// 🤖 Lahzam Android ilovasi (APK) ichida: o'rnatish oynalari chiqmaydi
+const IS_APK = /LahzamApp\//.test(UA) || !!window.LAHZAM_APP;
+const ANDROID = /Android/i.test(UA), MAC = /Macintosh/.test(UA) && !IOS, INAPP = !IS_APK && /Telegram|FBAN|FBAV|Instagram|Line\/|TikTok|Snapchat|wv\)/i.test(UA);
+const APK_URL = 'https://github.com/Abdullohonly/lahzamapk/releases/latest/download/Lahzam.apk';
+let APK_DL = false;
 const SAFARI = /Safari/.test(UA) && !/Chrome|CriOS|FxiOS|EdgiOS|Edg\/|OPR|SamsungBrowser/.test(UA), FIREFOX = /Firefox|FxiOS/.test(UA), SAMSUNG = /SamsungBrowser/.test(UA);
 const standalone = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: window-controls-overlay)').matches || navigator.standalone === true;
 let DEFER = null;
@@ -4908,22 +4914,21 @@ addEventListener('beforeinstallprompt', e => {
 });
 addEventListener('appinstalled', () => { try { localStorage.setItem('lz_and_inst', '1'); } catch (e) {} instDone(); DEFER = null; instFab(); if (document.querySelector('.inst-sheet')) closeSheet(); toast('📲 Lahzam 5 daqiqa ichida bosh ekraningizga avtomatik tushadi', false, 6000); setTimeout(maybeAskPush, 1500); });
 let FAB_OFF = false;
-// 🤖 Android'da ro'yxatdan o'tgandan keyin sayt o'rniga katta "O'rnatish" ekrani chiqadi — Lahzam ilova sifatida ishlatiladi
-const andNeed = () => ANDROID && !standalone() && !!SESSION && route()[0] !== 'auth';
+// 🤖 Android brauzerida saytga kirganda: "Yuklab olish" (APK), "Bosh ekranga qo'shish" (PWA), "Brauzerda davom etish"
+const andNeed = () => ANDROID && !IS_APK && !standalone();
 let AND_OK = (() => { try { return sessionStorage.getItem('lz_and_ok') === '1'; } catch (e) { return false; } })();
 function andGate() {
   let g = document.getElementById('and-gate');
   if (!andNeed() || AND_OK) { if (g) { g.remove(); document.documentElement.classList.remove('and-on'); } return; }
   const chromeUrl = `intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end`;
-  const inst = (() => { try { return localStorage.getItem('lz_and_inst') === '1'; } catch (e) { return false; } })();
-  const body = INAPP
-    ? `<a class="btn acc full and-big" href="${chromeUrl}">🌐 Chrome’da ochish</a><p class="and-sub">Telegram/Instagram ichidan o‘rnatib bo‘lmaydi. Chrome’da ochilgach, shu yerda <b>O‘rnatish</b> tugmasi chiqadi.</p><button class="btn ghost full" data-act="inst-copy">📋 Havolani nusxalash</button>`
-    : DEFER
-      ? `<button class="btn acc full and-big" data-act="and-go">📲 O‘rnatish</button><p class="and-sub">Bir bosishda o‘rnatiladi — 1 MB dan ham kichik</p><button class="btn ghost full" data-act="and-skip">Boshlash — saytda davom etish</button>`
-      : inst
-        ? `<div class="and-ok">✅ O‘rnatish boshlandi!</div><p class="and-sub">Lahzam <b>5 daqiqa ichida</b> bosh ekraningizga avtomatik tushadi. Ungacha saytda davom etavering.</p><button class="btn acc full and-big" data-act="and-skip">🚀 Boshlash</button><a class="btn ghost full" href="/" target="_blank" rel="noopener">📱 Ilova tushgan bo‘lsa — ochish</a>`
-        : `<div class="and-wait"><i></i> Tayyorlanmoqda…</div>${installSteps()}<p class="and-sub">Bosh ekraningizda <b>Lahzam</b> belgisi bo‘lsa — o‘shani oching.</p><button class="btn ghost full" data-act="and-skip">🚀 Boshlash — saytda davom etish</button>`;
-  const html = `<div class="and-card"><span class="and-logo">${I.logo('#FF5A1F', '#121212', 64)}</span><h1>Lahzam’ni o‘rnating</h1><p class="and-lead">Lahzam — telefon ilovasi. O‘rnating: tez ochiladi, xabarlar telefonga keladi 🔔</p>${body}</div>`;
+  const pwa = INAPP
+    ? `<a class="btn ghost full" href="${chromeUrl}">📲 Bosh ekranga qo‘shish</a>`
+    : `<button class="btn ghost full" data-act="and-pwa">📲 Bosh ekranga qo‘shish</button>`;
+  const sub = APK_DL
+    ? 'Yuklangan <b>Lahzam.apk</b> faylini oching va <b>O‘rnatish</b>ni bosing. “Noma’lum manbalar” so‘ralsa, ruxsat bering.'
+    : 'Android ilovasi: kamera, mikrofon va Juft lahza to‘liq ishlaydi';
+  const body = `<button class="btn acc full and-big" data-act="and-apk">⬇️ Yuklab olish</button><p class="and-sub">${sub}</p>${pwa}<button class="btn ghost full" data-act="and-skip">🌐 Brauzerda davom etish</button>`;
+  const html = `<div class="and-card"><span class="and-logo">${I.logo('#FF5A1F', '#121212', 64)}</span><h1>Lahzam ilovasi</h1><p class="and-lead">Ilovada Lahzam tez ochiladi, kamera va mikrofon muammosiz ishlaydi</p>${body}</div>`;
   if (!g) { g = document.createElement('div'); g.id = 'and-gate'; g.setAttribute('role', 'dialog'); g.setAttribute('aria-modal', 'true'); document.body.appendChild(g); }
   if (g._h !== html) { g._h = html; g.innerHTML = html; }
   document.documentElement.classList.add('and-on');
