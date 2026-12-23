@@ -29,10 +29,13 @@ async function notifyMentions(db, text, from, fromName, where, link, only) {
   }
 }
 async function chatOf(db, id, uid) {
-  const [c] = await db`select c.*, m.status as my_status from chats c left join chat_members m on m.chat_id = c.id and m.user_id = ${uid} where c.id = ${id}`;
+  const [c] = await db`select c.*, m.status as my_status, coalesce(m.is_admin and m.status = 'member', false) as my_admin from chats c left join chat_members m on m.chat_id = c.id and m.user_id = ${uid} where c.id = ${id}`;
   return c || null;
 }
 const isMember = c => c && c.my_status === 'member';
+// 👑 Guruhni boshqarish huquqi: egasi (yaratgan odam) yoki u tayinlagan admin
+const jlOf = v => v ? (typeof v === 'string' ? JSON.parse(v) : v) : null;
+const gAdm = (c, uid) => !!c && c.kind === 'group' && (Number(c.admin_id) === uid || !!c.my_admin);
 // 🐘 Chat ichidagi o'zgarish (xabar, reaksiya, o'qildi...) faqat shu chat a'zolari va adminlarning versiyasini yangilaydi.
 // Katta guruhda (40+ a'zo) — umumiy versiya (keshga juda ko'p yozilmasin).
 let ADM_IDS = null;
@@ -187,7 +190,11 @@ export default async function handler(req, res) {
       }
       case 'delpost': {
         const pid = idOf(b.post, 'p'); if (!pid) return bad(res, 'post');
-        await db`delete from posts where id = ${pid} and (user_id = ${uid} or ${admin})`;
+        const [dp] = await db`delete from posts where id = ${pid} and (user_id = ${uid} or co_id = ${uid} or ${admin}) returning co_id, img, img2`; // 🤝 hamkorlikdagi postni ikkalasidan biri o'chira oladi
+        if (dp && dp.co_id) {
+          const up = await db`update messages set jl = jl - 'pid' - 'pr' where jl->>'pid' = ${String(pid)} returning chat_id`;
+          if (!up.length) for (const x of [dp.img, dp.img2]) if (x) await r2DeleteUrl(x).catch(() => {}); // chatdagi asl nusxasi ham yo'q — fayl kerak emas
+        }
         return send(res, 200, { ok: true });
       }
       case 'delreply': {
@@ -326,18 +333,97 @@ export default async function handler(req, res) {
       }
       case 'ban': case 'unban': {
         const cid = idOf(b.chat, 'c'), who = idOf(b.user); const c = cid && await chatOf(db, cid, uid);
-        if (!c || c.kind !== 'group' || !who || (Number(c.admin_id) !== uid && !admin)) return send(res, 403, { error: 'forbidden', message: 'Faqat guruh admini' });
+        if (!c || c.kind !== 'group' || !who || (!gAdm(c, uid) && !admin)) return send(res, 403, { error: 'forbidden', message: 'Faqat guruh admini' });
+        if (t === 'ban' && Number(c.admin_id) !== uid && !admin) { const [x] = await db`select 1 from chat_members where chat_id = ${cid} and user_id = ${who} and is_admin`; if (x) return bad(res, 'Adminni faqat guruh egasi chetlata oladi', 403); }
         if (who === uid || who === Number(c.admin_id)) return bad(res, 'Adminni chetlatib bo‘lmaydi');
         const [w] = await db`select username from users where id = ${who}`; if (!w) return bad(res, 'user');
         if (t === 'ban') {
-          await db`insert into chat_members (chat_id, user_id, status) values (${cid}, ${who}, 'banned') on conflict (chat_id, user_id) do update set status = 'banned', typing_at = null`;
+          await db`insert into chat_members (chat_id, user_id, status) values (${cid}, ${who}, 'banned') on conflict (chat_id, user_id) do update set status = 'banned', is_admin = false, typing_at = null`;
           await db`insert into messages (chat_id, user_id, body, is_sys) values (${cid}, null, ${'🚫 @' + w.username + ' guruhdan chetlatildi'}, true)`;
         } else await db`delete from chat_members where chat_id = ${cid} and user_id = ${who} and status = 'banned'`;
         return send(res, 200, { ok: true });
       }
+      case 'gadmin': { // 👑 admin tayinlash / olish: faqat guruh egasi
+        const cid = idOf(b.chat, 'c'), who = idOf(b.user); const c = cid && await chatOf(db, cid, uid);
+        if (!c || c.kind !== 'group' || !who || (Number(c.admin_id) !== uid && !admin)) return send(res, 403, { error: 'forbidden', message: 'Adminlarni faqat guruh egasi tayinlaydi' });
+        if (who === Number(c.admin_id)) return bad(res, 'Bu odam guruh egasi');
+        const on = !!b.on;
+        if (on) { const [{ n }] = await db`select count(*)::int as n from chat_members where chat_id = ${cid} and is_admin and status = 'member'`; if (n >= 10) return bad(res, 'Guruhda ko‘pi bilan 10 ta admin bo‘ladi'); }
+        const up = await db`update chat_members set is_admin = ${on} where chat_id = ${cid} and user_id = ${who} and status = 'member' and is_admin <> ${on} returning user_id`;
+        if (up.length) {
+          const [w] = await db`select username from users where id = ${who}`;
+          await db`insert into messages (chat_id, user_id, body, is_sys) values (${cid}, null, ${on ? '👑 @' + w.username + ' endi guruh admini' : '@' + w.username + ' endi admin emas'}, true)`;
+          if (on) await notify(db, who, `👑 “${c.name}” guruhida admin bo‘ldingiz`, `/g/c${cid}`, uid);
+        }
+        return send(res, 200, { ok: true });
+      }
+      case 'gadd': { // ➕ a'zo qo'shish: ochiq guruhga — istalgan a'zo, qolganiga — admin. Faqat sizni kuzatadigan yoki siz bilan yozishgan odamlar (spam bo'lmasin)
+        const cid = idOf(b.chat, 'c'); const c = cid && await chatOf(db, cid, uid);
+        if (!c || c.kind !== 'group' || (!admin && !gAdm(c, uid) && !(isMember(c) && c.access === 'open'))) return send(res, 403, { error: 'forbidden', message: 'Bu guruhga faqat admin a‘zo qo‘shadi' });
+        const ids = [...new Set((Array.isArray(b.users) ? b.users : []).map(x => idOf(x)).filter(Boolean))].slice(0, 20); if (!ids.length) return bad(res, 'Kimni qo‘shishni tanlang');
+        if (!(await rateLimit('gadd:' + uid, 10, 3600))) return tooMany(res);
+        const ok = await db`select u.id, u.username from users u where u.id = any(${ids}::bigint[]) and u.id <> ${uid} and not u.is_system and not u.is_blocked
+          and (${admin} or exists (select 1 from follows f where f.follower_id = u.id and f.followee_id = ${uid})
+            or (u.dm_from is distinct from 'fol' and exists (select 1 from chats d join chat_members x on x.chat_id = d.id and x.user_id = ${uid} join chat_members y on y.chat_id = d.id and y.user_id = u.id join messages g on g.chat_id = d.id and g.user_id = u.id where d.kind = 'dm')))
+          and not exists (select 1 from chat_members z where z.chat_id = ${cid} and z.user_id = u.id and z.status in ('member', 'banned'))`;
+        const add = []; for (const w of ok) if (!(await blockedPair(db, uid, Number(w.id)))) add.push(w);
+        if (!add.length) return bad(res, 'Bu odamlarni qo‘shib bo‘lmadi. Ularga taklif havolasini yuboring');
+        for (const w of add) await db`insert into chat_members (chat_id, user_id) values (${cid}, ${w.id}) on conflict (chat_id, user_id) do update set status = 'member', last_read = now()`;
+        await db`insert into messages (chat_id, user_id, body, is_sys) values (${cid}, null, ${'➕ @' + me.username + ' qo‘shdi: ' + add.map(w => '@' + w.username).join(', ')}, true)`;
+        for (const w of add) await notify(db, Number(w.id), `@${me.username} sizni “${c.name}” guruhiga qo‘shdi`, `/g/c${cid}`, uid);
+        return send(res, 200, { ok: true, n: add.length });
+      }
+      case 'gedit': { // ✏️ guruh nomi, tavsifi, turi
+        const cid = idOf(b.chat, 'c'); const c = cid && await chatOf(db, cid, uid);
+        if (!gAdm(c, uid) && !(admin && c && c.kind === 'group')) return send(res, 403, { error: 'forbidden', message: 'Faqat guruh admini' });
+        const name = str(b.name, 40), desc = str(b.desc, 160), access = ['open', 'ask', 'closed'].includes(b.access) ? b.access : c.access; if (!name) return bad(res, 'Guruh nomini yozing');
+        if (!(await rateLimit('gedit:' + uid, 20, 3600))) return tooMany(res);
+        await db`update chats set name = ${name}, description = ${desc}, access = ${access} where id = ${cid}`;
+        return send(res, 200, { ok: true });
+      }
+      case 'jlpost': { // 🤝 Juft lahzani lentaga qo'yish: biri taklif qiladi, ikkinchisi rozi bo'lsagina post chiqadi (Instagram collab kabi)
+        const mid = idOf(b.msg, 'm'); if (!mid) return bad(res, 'msg');
+        const [m] = await db`select m.id, m.chat_id, m.body, m.jl from messages m join chat_members a on a.chat_id = m.chat_id and a.user_id = ${uid} and a.status = 'member' where m.id = ${mid} and m.jl is not null`;
+        const J = m && jlOf(m.jl), A = J && Number(J.a), B = J && Number(J.b); if (!J || !B || (uid !== A && uid !== B)) return bad(res, 'Juft lahza topilmadi', 404);
+        if (J.pid) return send(res, 200, { ok: true, status: 'posted', id: 'p' + J.pid });
+        const other = uid === A ? B : A;
+        if (b.no) { await db`update messages set jl = jl - 'pr' where id = ${mid} and jl->>'pid' is null`; await chatBump(db, res, Number(m.chat_id)); return send(res, 200, { ok: true, status: 'no' }); }
+        if (!J.pr) {
+          if (!(await rateLimit('jlp:' + uid, 10, 3600))) return tooMany(res);
+          await db`update messages set jl = jl || (${JSON.stringify({ pr: uid })}::text)::jsonb where id = ${mid} and jl->>'pr' is null`;
+          await notify(db, other, `🤝 @${me.username} Juft lahzani lentaga qo‘ymoqchi. Rozimisiz?`, '/c/c' + m.chat_id, uid);
+          await chatBump(db, res, Number(m.chat_id));
+          return send(res, 200, { ok: true, status: 'asked' });
+        }
+        if (Number(J.pr) === uid) return send(res, 200, { ok: true, status: 'asked' });
+        const [pu] = await db`select id, username, is_blocked from users where id = ${other}`; if (!pu || pu.is_blocked) return bad(res, 'Bu akkaunt bilan qo‘yib bo‘lmaydi');
+        const lock = await db`update messages set jl = jl || (${JSON.stringify({ pid: -1 })}::text)::jsonb where id = ${mid} and jl->>'pid' is null and jl->>'pr' = ${String(other)} returning id`;
+        if (!lock.length) return bad(res, 'Allaqachon qo‘yilgan', 409);
+        // muallif — taklif qilgan odam, hamkor — rozi bo'lgan; rasmlar olingan tartibda
+        const [p] = await db`insert into posts (user_id, co_id, body, body_hash, img, img2) values (${other}, ${uid}, ${m.body || 'Hozir nima qilyapsan?'}, ${'jl' + mid}, ${J.ia}, ${J.ib}) returning id`;
+        await db`update messages set jl = jl || (${JSON.stringify({ pid: Number(p.id) })}::text)::jsonb where id = ${mid}`;
+        await notify(db, other, `🤝 @${me.username} rozi bo‘ldi: Juft lahzangiz lentada`, `/p/${p.id}`, uid);
+        return send(res, 200, { ok: true, status: 'posted', id: 'p' + p.id });
+      }
+      case 'jlans': { // 📸 Juft lahzaga javob rasmi: birinchi javob bergan odam juftlik bo'ladi
+        const mid = idOf(b.msg, 'm'); if (!mid) return bad(res, 'msg');
+        if (typeof b.img !== 'string' || b.img.length > 400000 || !IMG_RE.test(b.img)) return bad(res, 'Rasm juda katta yoki noto‘g‘ri');
+        if (!(await rateLimit('jl:' + uid, 20, 3600))) return tooMany(res);
+        const [m] = await db`select m.id, m.chat_id, m.user_id, m.jl from messages m join chat_members a on a.chat_id = m.chat_id and a.user_id = ${uid} and a.status = 'member' where m.id = ${mid} and m.jl is not null`;
+        const J = m && jlOf(m.jl); if (!J) return bad(res, 'Juft lahza topilmadi', 404);
+        if (Number(J.a) === uid) return bad(res, 'Bu sizning lahzangiz — do‘stingiz javob beradi');
+        if (J.b) return bad(res, 'Bu lahzaga allaqachon javob berilgan', 409);
+        if (await blockedPair(db, uid, Number(J.a))) return send(res, 403, { error: 'blocked', message: 'Bu foydalanuvchi bilan yozishib bo‘lmaydi' });
+        const url = await r2PutDataUrl(b.img, 'm').catch(() => null); if (!url) return bad(res, 'Rasm saqlanmadi, qayta urinib ko‘ring', 503);
+        const up = await db`update messages set jl = jl || (${JSON.stringify({ b: uid, ib: url, t: Date.now() })}::text)::jsonb where id = ${mid} and jl->>'b' is null returning id`;
+        if (!up.length) { await r2DeleteUrl(url).catch(() => {}); return bad(res, 'Bu lahzaga allaqachon javob berilgan', 409); }
+        await pushTo(db, [Number(J.a)], { title: '📸 Juft lahza ochildi!', body: `@${me.username} ham rasm oldi — ko‘ring`, url: '/c/c' + m.chat_id, tag: 'jl' + mid }).catch(() => {});
+        await chatBump(db, res, Number(m.chat_id));
+        return send(res, 200, { ok: true });
+      }
       case 'approve': {
         const cid = idOf(b.chat, 'c'), who = idOf(b.user); const c = cid && await chatOf(db, cid, uid);
-        if (!c || !who || (Number(c.admin_id) !== uid && !admin)) return send(res, 403, { error: 'forbidden' });
+        if (!c || !who || (!gAdm(c, uid) && !admin)) return send(res, 403, { error: 'forbidden' });
         const up = await db`update chat_members set status = 'member', last_read = now() where chat_id = ${cid} and user_id = ${who} and status = 'pending' returning user_id`;
         if (up.length) {
           const [w] = await db`select username from users where id = ${who}`;
@@ -364,7 +450,7 @@ export default async function handler(req, res) {
         const cid = idOf(b.chat, 'c'); if (!cid) return bad(res, 'chat');
         const [c] = await db`select c.id from chats c join chat_members m on m.chat_id = c.id and m.user_id = ${uid} where c.id = ${cid} and c.kind = 'dm'`;
         if (!c) return send(res, 403, { error: 'forbidden' });
-        const imgs = await db`select img from messages where chat_id = ${cid} and img like 'https://%'`;
+        const imgs = await db`select img from messages where chat_id = ${cid} and img like 'https://%' union all select jl->>'ia' from messages where chat_id = ${cid} and jl is not null union all select jl->>'ib' from messages where chat_id = ${cid} and jl->>'ib' is not null`;
         await db`delete from chats where id = ${cid}`;
         for (const r of imgs) await r2DeleteUrl(r.img).catch(() => {});
         return send(res, 200, { ok: true });
@@ -381,30 +467,36 @@ export default async function handler(req, res) {
         if (!(await rateLimit('msg:' + uid, 40, 60))) return send(res, 429, { error: 'rate', message: 'Shoshmang 🙂 Biroz dam olib yozing' });
         if (c.kind === 'dm') { const [o] = await db`select user_id from chat_members where chat_id = ${cid} and user_id <> ${uid} limit 1`;
           if (o && await blockedPair(db, uid, Number(o.user_id))) return send(res, 403, { error: 'blocked', message: 'Bu foydalanuvchi bilan yozishib bo‘lmaydi' }); }
-        let body = t === 'fwd' ? '' : clean(str(b.body, 2000)), img = null, poll = null, fwd = null, replyTo = null, game = false, xo = null;
+        let body = t === 'fwd' ? '' : clean(str(b.body, 2000)), img = null, poll = null, fwd = null, replyTo = null, game = false, xo = null, jl = null;
         if (/^\[s:plus[a-z]*\]$/.test(body) && !isStar(me)) return send(res, 403, { error: 'star', message: 'Bu stiker ✦ Lahzam+ a’zolari uchun' });
         if (c.vanish) await db`delete from messages where chat_id = ${cid} and created_at < now() - interval '24 hours'`.catch(() => {}); // ⏳ muddati o'tganlar
         if (t === 'fwd') {
           const mid = idOf(b.msg, 'm');
-          const [src] = await db`select m.* from messages m join chat_members a on a.chat_id = m.chat_id and a.user_id = ${uid} and a.status = 'member' where m.id = ${mid} and not m.is_game and not m.is_sys and m.xo is null`;
+          const [src] = await db`select m.* from messages m join chat_members a on a.chat_id = m.chat_id and a.user_id = ${uid} and a.status = 'member' where m.id = ${mid} and not m.is_game and not m.is_sys and m.xo is null and m.jl is null`;
           if (!src) return bad(res, 'Xabar topilmadi', 404);
           body = src.body; img = src.img; fwd = Number(src.fwd_user || src.user_id);
           if (src.poll) { const P = typeof src.poll === 'string' ? JSON.parse(src.poll) : src.poll; poll = { q: P.q, opts: P.opts }; }
         } else {
           if (b.img != null) { if (typeof b.img !== 'string' || b.img.length > 400000 || !IMG_RE.test(b.img)) return bad(res, 'Rasm juda katta yoki noto‘g‘ri'); img = b.img; const url = await r2PutDataUrl(img, 'm').catch(() => null); if (url) img = url; }
-          if (b.poll) {
+          if (b.jl) { // 📸 Juft lahza: rasm qabul qiluvchidan yashirin turadi, u ham rasm olgach ikkalasi ochiladi
+            if (!img) return bad(res, 'Avval rasm oling');
+            if (!/^https:/.test(img)) return bad(res, 'Rasm saqlanmadi, qayta urinib ko‘ring', 503);
+            if (!(await rateLimit('jl:' + uid, 20, 3600))) { await r2DeleteUrl(img).catch(() => {}); return tooMany(res); }
+            jl = { a: uid, ia: img }; img = null; body = body.slice(0, 120);
+          }
+          if (b.poll && !jl) {
             const q = clean(str(b.poll.q, 200)), opts = (Array.isArray(b.poll.opts) ? b.poll.opts : []).map(o => clean(str(o, 80))).filter(Boolean).slice(0, 4);
             if (!q || opts.length < 2) return bad(res, 'Savol va kamida 2 ta variant yozing'); poll = { q, opts }; body = '';
           }
-          if (!body && !img && !poll) return bad(res, 'Avval biror narsa yozing');
-          game = !poll && !img && /@(flappy|tetris|2048|mines)(?![\w])/i.test(body);
-          if (!poll && !img && /@xo(?![\w])/i.test(body)) { game = false; xo = { x: uid, o: null, b: '.........', t: 'x', w: null }; }
+          if (!body && !img && !poll && !jl) return bad(res, 'Avval biror narsa yozing');
+          game = !poll && !img && !jl && /@(flappy|tetris|2048|mines)(?![\w])/i.test(body);
+          if (!poll && !img && !jl && /@xo(?![\w])/i.test(body)) { game = false; xo = { x: uid, o: null, b: '.........', t: 'x', w: null }; }
           const rt = idOf(b.replyTo, 'm');
           if (rt) { const [r] = await db`select id, user_id from messages where id = ${rt} and chat_id = ${cid}`; if (r) replyTo = Number(r.id); }
         }
         // ⭐ Keyinroq yuborish: xabar belgilangan vaqtgacha faqat yuboruvchiga ko'rinadi
         let at = null;
-        if (b.at != null && t === 'msg') {
+        if (b.at != null && t === 'msg' && !jl) {
           if (!isStar(me)) return send(res, 403, { error: 'star', message: 'Keyinroq yuborish faqat ✦ Lahzam+ a’zolari uchun' });
           const ts = Number(b.at); if (!Number.isFinite(ts) || ts < Date.now() + 50e3 || ts > Date.now() + 30 * 864e5) return bad(res, 'Vaqt 1 daqiqadan 30 kungacha bo‘lsin');
           at = new Date(ts);
@@ -417,14 +509,14 @@ export default async function handler(req, res) {
         }
         const [m] = at ? await db`insert into messages (chat_id, user_id, body, is_game, reply_to, img, poll, fwd_user, created_at, scheduled)
           values (${cid}, ${uid}, ${body}, ${game}, ${replyTo}, ${img}, ${poll ? JSON.stringify(poll) : null}::jsonb, ${fwd}, ${at}, true) returning id`
-          : await db`insert into messages (chat_id, user_id, body, is_game, reply_to, img, poll, fwd_user, xo)
-          values (${cid}, ${uid}, ${body}, ${game}, ${replyTo}, ${img}, ${poll ? JSON.stringify(poll) : null}::jsonb, ${fwd}, ${xo ? JSON.stringify(xo) : null}::jsonb) returning id`;
+          : await db`insert into messages (chat_id, user_id, body, is_game, reply_to, img, poll, fwd_user, xo, jl)
+          values (${cid}, ${uid}, ${body}, ${game}, ${replyTo}, ${img}, ${poll ? JSON.stringify(poll) : null}::jsonb, ${fwd}, ${xo ? JSON.stringify(xo) : null}::jsonb, (${jl ? JSON.stringify(jl) : null}::text)::jsonb) returning id`;
         if (at) { res._ubump = [uid]; return send(res, 200, { ok: true, id: 'm' + m.id, scheduled: true }); }
         await db`update chat_members set last_read = now() where chat_id = ${cid} and user_id = ${uid}`;
         // chat xabarlari bildirishnomalar ro'yxatiga tushmaydi, lekin telefonga push keladi
         const others = await db`select user_id, muted from chat_members where chat_id = ${cid} and status = 'member' and user_id <> ${uid}`;
         if (others.length) {
-          const st = /^\[s:[a-z0-9]+\]$/.test(body), pp = /^\[post:\d+\]\n?/.exec(body), rl = /^\[reel:\d+\]/.test(body), prev = rl ? '🎬 Reel' : pp ? '📝 Post: ' + body.slice(pp[0].length) : poll ? '📊 ' + poll.q : img ? '📷 Rasm' + (body ? ': ' + body : '') : xo ? '❌⭕ X/O o‘yini' : game ? '🎮 O‘yin' : st ? '🎨 Stiker' : body;
+          const st = /^\[s:[a-z0-9]+\]$/.test(body), pp = /^\[post:\d+\]\n?/.exec(body), rl = /^\[reel:\d+\]/.test(body), prev = jl ? '📸 Juft lahza! Ochish uchun siz ham rasmga oling' : rl ? '🎬 Reel' : pp ? '📝 Post: ' + body.slice(pp[0].length) : poll ? '📊 ' + poll.q : img ? '📷 Rasm' + (body ? ': ' + body : '') : xo ? '❌⭕ X/O o‘yini' : game ? '🎮 O‘yin' : st ? '🎨 Stiker' : body;
           const grp = c.kind === 'group', who = me.name || '@' + me.username;
           // shaxsiy chat: hammaga push; guruh: faqat @belgilangan odamlarga
           let to = others.filter(o => !o.muted).map(o => Number(o.user_id));
@@ -443,14 +535,15 @@ export default async function handler(req, res) {
       }
       case 'delmsg': {
         const mid = idOf(b.msg, 'm'); if (!mid) return bad(res, 'msg');
-        const [m] = await db`select m.chat_id, m.user_id, c.kind, c.admin_id from messages m join chats c on c.id = m.chat_id where m.id = ${mid}`;
+        const [m] = await db`select m.chat_id, m.user_id, c.kind, c.admin_id, exists(select 1 from chat_members a where a.chat_id = c.id and a.user_id = ${uid} and a.status = 'member' and a.is_admin) as my_admin from messages m join chats c on c.id = m.chat_id where m.id = ${mid}`;
         if (!m) return send(res, 200, { ok: true });
-        const own = Number(m.user_id) === uid, gAdmin = m.kind === 'group' && (admin || Number(m.admin_id) === uid);
+        const own = Number(m.user_id) === uid, gAdmin = admin && m.kind === 'group' || gAdm(m, uid);
         if (!own && !gAdmin) return send(res, 403, { error: 'forbidden' });
         await db`update chats set pin_id = null where id = ${m.chat_id} and pin_id = ${mid}`;
-        const [gone] = await db`delete from messages where id = ${mid} returning img`;
+        const [gone] = await db`delete from messages where id = ${mid} returning img, jl`;
         // xabar o'chsa, rasmi ham R2'dan o'chadi (havola tarqalgan bo'lsa ham endi ochilmaydi)
         if (gone && gone.img) await r2DeleteUrl(gone.img);
+        { const J = gone && jlOf(gone.jl); if (J && !(J.pid && (await db`select 1 from posts where id = ${Number(J.pid)}`).length)) for (const x of [J.ia, J.ib]) if (x) await r2DeleteUrl(x).catch(() => {}); }
         await chatBump(db, res, Number(m.chat_id));
         return send(res, 200, { ok: true });
       }
@@ -505,7 +598,7 @@ export default async function handler(req, res) {
       }
       case 'pin': {
         const cid = idOf(b.chat, 'c'); const c = cid && await chatOf(db, cid, uid);
-        if (!isMember(c) || (c.kind === 'group' && Number(c.admin_id) !== uid && !admin)) return send(res, 403, { error: 'forbidden', message: 'Faqat guruh admini qadaydi' });
+        if (!isMember(c) || (c.kind === 'group' && !gAdm(c, uid) && !admin)) return send(res, 403, { error: 'forbidden', message: 'Faqat guruh admini qadaydi' });
         const mid = b.msg ? idOf(b.msg, 'm') : null;
         if (mid) { const [m] = await db`select 1 from messages where id = ${mid} and chat_id = ${cid}`; if (!m) return bad(res, 'msg'); }
         await db`update chats set pin_id = ${mid} where id = ${cid}`;
@@ -571,7 +664,7 @@ export default async function handler(req, res) {
         const cid = idOf(b.chat, 'c'); if (!cid) return bad(res, 'chat');
         if (!(await rateLimit('gph:' + uid, 10, 600))) return tooMany(res);
         const [c] = await db`select id, admin_id, photo from chats where id = ${cid} and kind = 'group'`; if (!c) return send(res, 404, { error: 'nf' });
-        if (Number(c.admin_id) !== uid && !admin) return send(res, 403, { error: 'admin', message: 'Guruh rasmini faqat admin o‘zgartiradi' });
+        if (!gAdm(await chatOf(db, cid, uid), uid) && !admin) return send(res, 403, { error: 'admin', message: 'Guruh rasmini faqat admin o‘zgartiradi' });
         let photo = null;
         if (b.photo != null) {
           if (typeof b.photo !== 'string' || b.photo.length > 150000 || !IMG_RE.test(b.photo)) return bad(res, 'Rasm juda katta yoki noto‘g‘ri formatda');

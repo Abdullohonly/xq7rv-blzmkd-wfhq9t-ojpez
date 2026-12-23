@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.79.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.80.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -541,8 +541,28 @@ function guard(kind, text) {
 
 /* ---------------- router ---------------- */
 const app = $('#app');
-function go(path, replace) { if (replace) history.replaceState({}, '', path); else history.pushState({}, '', path); render(); if (route()[0] === 'chat') chatBottom(); else window.scrollTo(0, 0); }
-window.addEventListener('popstate', render);
+// 🧭 Sahifalar Telegram'dagidek suriladi: oldinga — o'ngdan kiradi, orqaga — o'ngga chiqib ketadi (View Transitions; bo'lmasa oddiy yumshoq chiqish).
+// Har sahifaning aylantirilgan joyi (scroll) eslab qolinadi: orqaga qaytsangiz o'sha joyda turasiz.
+let HI = (history.state && history.state.i) || 0, PREVP = location.pathname, VTX = null; const SCRL = {};
+try { history.scrollRestoration = 'manual'; } catch (e) {}
+const isReelPath = p => /^\/(reels|r)(\/|$)/.test(p);
+function vtRun(fn, back, to) {
+  const from = PREVP, html = document.documentElement, n0 = route()[0];
+  if (!document.startViewTransition || DESK.matches || document.hidden || isReelPath(from) || isReelPath(to) || from === to || !me() || matchMedia('(prefers-reduced-motion: reduce)').matches) return fn();
+  if (VTX) try { VTX.skipTransition(); } catch (e) {}
+  const was = PG.last || n0;
+  html.dataset.vt = 'on';
+  const t = VTX = document.startViewTransition(() => { try { fn(); } catch (e) { console.error(e); } const nm = PG.last; html.dataset.vt = NAV_ORDER.includes(was) && NAV_ORDER.includes(nm) && was !== nm ? 'tab' : back ? 'back' : 'fwd'; });
+  const end = () => { if (VTX === t) { VTX = null; delete html.dataset.vt; } };
+  t.ready.catch(() => {}); t.finished.then(end, end);
+}
+function go(path, replace) { if (replace) history.replaceState({ i: HI }, '', path); else { SCRL[HI] = scrollY; HI++; delete SCRL[HI]; history.pushState({ i: HI }, '', path); } render(); if (route()[0] === 'chat') chatBottom(); else window.scrollTo(0, 0); }
+window.addEventListener('popstate', e => {
+  const st = e.state || {}, ni = st.i == null ? (st.rlcp ? HI : 0) : st.i, back = ni <= HI; SCRL[HI] = scrollY;
+  const fn = () => { HI = ni; const ch = location.pathname !== PREVP; render(); if (!ch) return; if (route()[0] === 'chat') return chatBottom(); const y = SCRL[ni] || 0; window.scrollTo(0, y); if (y) requestAnimationFrame(() => window.scrollTo(0, y)); };
+  if (e.hasUAVisualTransition || location.pathname === PREVP) return fn();
+  vtRun(fn, back, location.pathname);
+});
 function route() {
   const p = decodeURI(location.pathname).replace(/\/+$/, '') || '/';
   let m;
@@ -886,8 +906,9 @@ function render() {
     const a = NAV_ORDER.indexOf(PG.last), b = NAV_ORDER.indexOf(name);
     const dir = PG.last == null ? '' : a > -1 && b > -1 ? (b > a ? 'pg-r' : 'pg-l') : 'pg-u';
     PG.last = name;
-    if (dir) { app.classList.remove('pg-r', 'pg-l', 'pg-u'); void app.offsetWidth; app.classList.add(dir); clearTimeout(PG.tm); PG.tm = setTimeout(() => app.classList.remove(dir), 400); }
+    if (dir && !document.documentElement.dataset.vt) { app.classList.remove('pg-r', 'pg-l', 'pg-u'); void app.offsetWidth; app.classList.add(dir); clearTimeout(PG.tm); PG.tm = setTimeout(() => app.classList.remove(dir), 400); }
   }
+  PREVP = location.pathname;
   document.title = name === 'home' ? 'Lahzam — Lahza hammamizni birlashtiradi' : (TITLES[name] || '') + ' · Lahzam';
   slideNav();
   after[name] && after[name](arg);
@@ -1523,19 +1544,25 @@ function quoteCard(qid) {
   const a = user(q.uid) || { u: '?', name: '?' };
   return `<a class="qpost" href="/p/${q.id}" data-link><span class="row" style="gap:6px">${avatar(a, 22)}<b>${esc(a.name)}</b><span class="muted">@${esc(a.u)} · ${ago(q.t)}</span></span>${q.text ? `<span class="qpost-t">${esc(q.text.slice(0, 220))}${q.text.length > 220 ? '…' : ''}</span>` : ''}${q.img ? `<img src="${esc(q.img)}" alt="" loading="lazy">` : ''}</a>`;
 }
+// 🤝 Hamkorlikdagi post (Instagram collab kabi): ikkala avatar ustma-ust, ikkala ism ham o'z profiliga olib boradi
+const coUser = p => p.co ? user(p.co) : null;
+function coHead(p, a, c, full) {
+  const L = x => `<a href="/@${esc(x.u)}" data-link>${esc(x.u)}</a>`;
+  return `<div class="row co-h"><span class="co-av"><a href="/@${esc(a.u)}" data-link aria-label="${esc(a.name)} profili">${avatar({ ...a, _in: 1 }, 32)}</a><a href="/@${esc(c.u)}" data-link aria-label="${esc(c.name)} profili">${avatar({ ...c, _in: 1 }, 32)}</a></span><div class="co-t"><b>${L(a)}<span> va </span>${L(c)}</b><i>Juft lahza · ${ago(p.t)}</i></div></div>`;
+}
 function postCard(p, full) {
-  const a = user(p.uid), u = me();
+  const a = user(p.uid), u = me(), C = coUser(p);
   if (u) seen(p);
   const liked = u && p.likes.includes(u.id);
   const long = !full && (p.text.length > 300 || p.text.split('\n').length > 6);
   return `<article class="card stack${p.boost > now() ? ' boosted' : ''}" data-post="${p.id}" style="gap:8px">${p.boost > now() ? '<span class="boost-tag">🚀 Boost</span>' : ''}
     <div class="row" style="justify-content:space-between">
-      <a href="/@${esc(a.u)}" data-link class="row" style="text-decoration:none;gap:10px">${avatar(a, 42)}
-        <div style="min-width:0"><div class="name" style="font-size:15px">${full ? NM(a) + founderPill(a) : NM(a.cn ? a : { ...a, name: String(a.name || a.u).split(' ')[0] })}</div><div class="muted">${full ? '@' + esc(a.u) + ' · ' : ''}${ago(p.t)}${p.edited ? ' · tahrirlandi' : ''}${p.lahza ? ' · <span class="lahza">Lahza · 24 soat</span>' : ''}</div></div></a>
+      ${C ? coHead(p, a, C, full) : `<a href="/@${esc(a.u)}" data-link class="row" style="text-decoration:none;gap:10px">${avatar(a, 42)}
+        <div style="min-width:0"><div class="name" style="font-size:15px">${full ? NM(a) + founderPill(a) : NM(a.cn ? a : { ...a, name: String(a.name || a.u).split(' ')[0] })}</div><div class="muted">${full ? '@' + esc(a.u) + ' · ' : ''}${ago(p.t)}${p.edited ? ' · tahrirlandi' : ''}${p.lahza ? ' · <span class="lahza">Lahza · 24 soat</span>' : ''}</div></div></a>`}
       <button class="ibtn dark" style="width:38px;height:38px" data-act="postmenu" data-id="${p.id}" aria-label="Ko‘proq">${I.dots}</button>
     </div>
     ${p.text ? `<p class="txt ${long ? 'clamp' : ''}" style="${full ? 'font-size:19px' : ''}">${linkify(p.text, canLink(a))}</p>` : ''}
-    ${p.img && p.img2 ? `<div class="pimg2"><button class="pimg" data-act="viewpimg" data-id="${p.id}" aria-label="1-rasmni kattalashtirish"><img src="${esc(p.img)}" alt="Post rasmi 1" loading="lazy"></button><button class="pimg" data-act="viewpimg" data-id="${p.id}" data-n="2" aria-label="2-rasmni kattalashtirish"><img src="${esc(p.img2)}" alt="Post rasmi 2" loading="lazy"></button></div>` : p.img ? `<button class="pimg" data-act="viewpimg" data-id="${p.id}" aria-label="Rasmni kattalashtirish"><img src="${esc(p.img)}" alt="Post rasmi" loading="lazy"></button>` : ''}
+    ${C && p.img2 ? `<div class="jl-p co-p"><button class="jl-s" data-act="viewpimg" data-id="${p.id}" aria-label="1-rasmni kattalashtirish"><img src="${esc(p.img)}" alt="Juft lahza, 1-rasm" loading="lazy"></button><button class="jl-s" data-act="viewpimg" data-id="${p.id}" data-n="2" aria-label="2-rasmni kattalashtirish"><img src="${esc(p.img2)}" alt="Juft lahza, 2-rasm" loading="lazy"></button></div>${u ? `<button class="btn ghost full co-b" data-act="jlpick">Men ham do‘stim bilan qilaman</button>` : ''}` : p.img && p.img2 ? `<div class="pimg2"><button class="pimg" data-act="viewpimg" data-id="${p.id}" aria-label="1-rasmni kattalashtirish"><img src="${esc(p.img)}" alt="Post rasmi 1" loading="lazy"></button><button class="pimg" data-act="viewpimg" data-id="${p.id}" data-n="2" aria-label="2-rasmni kattalashtirish"><img src="${esc(p.img2)}" alt="Post rasmi 2" loading="lazy"></button></div>` : p.img ? `<button class="pimg" data-act="viewpimg" data-id="${p.id}" aria-label="Rasmni kattalashtirish"><img src="${esc(p.img)}" alt="Post rasmi" loading="lazy"></button>` : ''}
     ${long ? `<a href="/p/${p.id}" data-link class="more">Ko‘proq o‘qish</a>` : ''}
     ${p.poll ? postPoll(p) : ''}${p.quote ? quoteCard(p.quote) : ''}${p.sched ? `<div class="sched-b">⏰ ${new Date(p.t).toLocaleString('uz-UZ', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} da chiqadi · faqat siz ko‘ryapsiz</div>` : ''}
     <div class="row" style="gap:6px;flex-wrap:wrap">
@@ -2042,7 +2069,7 @@ function dms() {
   const sv = DB.chats.find(c => isSaved(c) && c.members.includes(u.id)), svLast = sv && sv.msgs.at(-1);
   const savedRow = `<button class="li" style="width:100%;text-align:left" data-act="opensaved">${savedAv(50)}<span style="flex:1;min-width:0"><b>Saqlangan xabarlar</b><span class="muted" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px">${svLast ? esc(msgPreview(svLast)) : 'Muhim xabarlarni shu yerga saqlang 🔖'}</span></span></button>`;
   return `<div class="shell">${header(`<div style="margin-top:12px"><div class="title-h" style="margin:0">Shaxsiy</div><div class="sub-h">${unread('dm')} ta yangi xabar</div></div>`)}
-  <div class="pad"><div class="card" style="padding:4px 16px">${savedRow}${list.map(chatRow).join('') || '<p class="muted">Hali suhbat yo‘q. Biror profilga kirib “Xabar yozish”ni bosing.</p>'}</div></div>${dock('dms')}</div>`;
+  <div class="pad"><div class="card" style="padding:4px 16px">${savedRow}<button class="li jl-row" data-act="jlpick"><span class="jl-ic" aria-hidden="true"><i></i><i></i></span><span style="flex:1;min-width:0"><b>Juft lahza</b><span class="muted" style="display:block;font-size:14px">Do‘stingiz bilan bir vaqtda rasm oling</span></span>${GI('chev')}</button>${list.map(chatRow).join('') || '<p class="muted">Hali suhbat yo‘q. Biror profilga kirib “Xabar yozish”ni bosing.</p>'}</div></div>${dock('dms')}</div>`;
 }
 /* chat: Telegram uslubidagi funksiyalar */
 let CH = { cid: null, reply: null, edit: null, q: '', search: false };
@@ -2062,9 +2089,10 @@ function chatPostCard(m) {
     ${p && p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy">` : ''}<span class="pc-t">${esc(p ? p.text : snip)}</span>
     <span class="pc-f">${p ? `❤ ${p.likes.length} · 💬 ${p.replies.length} · ` : ''}Postni ochish ›</span></a>`;
 }
-const msgPreview = m => !m ? 'O‘chirilgan xabar' : /^\[reel:\d+\]/.test(m.text || '') && !m.img ? '🎬 Reel' : postOf(m) ? '📝 Post' + (postOf(m)[2] ? ': ' + postOf(m)[2].split('\n')[0] : '') : m.img ? '📷 Rasm' + (m.text ? ': ' + m.text : '') : m.poll ? '📊 ' + m.poll.q : m.xo ? '❌⭕ X/O o‘yini' : m.game ? ({ tetris: '🧱 Tetris o‘yini', '2048': '🔢 2048 o‘yini', mines: '💣 Mina o‘yini', flappy: '🐤 Flappy o‘yini' })[gameKind(m.text)] : stickerOf(m) ? (Stickers.emoji && Stickers.emoji(stickerOf(m)) || '🎨') + ' Stiker' : m.text;
-const canPin = c => c.type === 'dm' || c.admin === me().id || isAdmin();
-const canDelMsg = (c, m) => m.uid === me().id || (c.type === 'group' && (isAdmin() || c.admin === me().id));
+const msgPreview = m => !m ? 'O‘chirilgan xabar' : m.jl ? '📸 Juft lahza' + (m.jl.b ? '' : ' · javob kutilmoqda') : /^\[reel:\d+\]/.test(m.text || '') && !m.img ? '🎬 Reel' : postOf(m) ? '📝 Post' + (postOf(m)[2] ? ': ' + postOf(m)[2].split('\n')[0] : '') : m.img ? '📷 Rasm' + (m.text ? ': ' + m.text : '') : m.poll ? '📊 ' + m.poll.q : m.xo ? '❌⭕ X/O o‘yini' : m.game ? ({ tetris: '🧱 Tetris o‘yini', '2048': '🔢 2048 o‘yini', mines: '💣 Mina o‘yini', flappy: '🐤 Flappy o‘yini' })[gameKind(m.text)] : stickerOf(m) ? (Stickers.emoji && Stickers.emoji(stickerOf(m)) || '🎨') + ' Stiker' : m.text;
+const isGA = c => !!c && !!me() && (c.admin === me().id || (c.admins || []).includes(me().id)); // guruh egasi yoki admini
+const canPin = c => c.type === 'dm' || isGA(c) || isAdmin();
+const canDelMsg = (c, m) => m.uid === me().id || (c.type === 'group' && (isAdmin() || isGA(c)));
 function pollHtml(c, m) {
   const u = me(), P = m.poll, total = P.opts.reduce((n, o) => n + o.v.length, 0), voted = P.opts.some(o => o.v.includes(u.id));
   return `<div class="poll"><b>📊 ${esc(P.q)}</b>${P.opts.map((o, i) => { const pc = total ? Math.round(o.v.length / total * 100) : 0, mine = o.v.includes(u.id);
@@ -2113,7 +2141,8 @@ function msgHtml(c, m, pos = { av: true, nm: true }) {
   const fwd = m.fwd ? `<span class="fwd">↪ Uzatildi: ${esc((user(m.fwd) || { name: 'kimdir' }).name)}</span>` : '';
   let body;
   const stk = stickerOf(m);
-  if (m.xo) body = xoCard(c, m);
+  if (m.jl) body = jlCard(c, m);
+  else if (m.xo) body = xoCard(c, m);
   else if (m.game) { const gk = gameKind(m.text), G = { tetris: ['Tetris', Tetris.icon, c.trecord, 'playtet'], '2048': ['2048', G2048.icon, c.grecord, 'play48'], mines: ['Mina', Mines.icon, c.mrecord, 'playmn'], flappy: ['Flappy', Flappy.birdSVG, c.record, 'play'] }[gk], rec = G[2];
     body = `<div class="game-card">${G[1](42)}<div style="flex:1"><b style="display:block">${G[0]}</b><span style="font-size:12px;color:#bbb">${rec ? `Rekord: ${rec.score} · @${esc(user(rec.uid).u)}` : 'Rekord yo‘q, birinchi bo‘ling!'}</span></div>
       <button class="btn acc" style="height:38px;border-radius:999px;font-size:13px" data-act="${G[3]}" data-id="${c.id}">O‘ynash</button></div>`; }
@@ -2136,16 +2165,16 @@ ${meta}</div></div>`;
 }
 
 /* 💬 Xabar menyusi: kompyuterda o'ng tugma, telefonda bosib turish. Tepada reaksiyalar, pastda amallar */
-const CTXI = { eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', rep: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', fwd: '<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0-6 6v3"/>', save: '<path d="M6 4h12v17l-6-4-6 4z"/>', pin: '<path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/>', del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>' };
+const CTXI = { dl: '<path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5"/><path d="M5 19.5h14"/>', eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', rep: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', fwd: '<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0-6 6v3"/>', save: '<path d="M6 4h12v17l-6-4-6 4z"/>', pin: '<path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/>', del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>' };
 function ctxClose() { ['mctx', 'mctx-dim'].forEach(i => { const e = document.getElementById(i); if (e) e.remove(); }); document.querySelectorAll('.m.ctx-on').forEach(x => x.classList.remove('ctx-on')); }
 function msgCtx(mEl, px, py) {
   const u = me(); if (!u || !CH.cid) return; const c = DB.chats.find(x => x.id === CH.cid), m = c && c.msgs.find(x => x.id === mEl.dataset.msg); if (!m || m.sys) return;
   ctxClose(); navigator.vibrate && navigator.vibrate(12);
-  const mine = m.uid === u.id, plain = !m.game && !m.poll, my = Object.keys(m.reacts || {}).find(k => (m.reacts[k] || []).includes(u.id));
+  const mine = m.uid === u.id, plain = !m.game && !m.poll && !m.jl, my = Object.keys(m.reacts || {}).find(k => (m.reacts[k] || []).includes(u.id));
   const B = (act2, ic, label, red) => `<button role="menuitem" class="mc-i${red ? ' red' : ''}" data-act="${act2}" data-c="${c.id}" data-m="${m.id}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CTXI[ic]}</svg>${label}</button>`;
   const nSeen = mine && !m.tmp && !m.sched && !isSaved(c) ? readersOf(c, m).length + Object.values(m.reacts || {}).flat().filter(x => x !== u.id).length : 0; // 👁 har qanday o'z xabarim — kim ko'rdi
-  const items = (mine && !m.tmp && !m.sched && !isSaved(c) ? B('readers', 'eye', nSeen ? `Kim ko‘rdi (${readersOf(c, m).length})` : 'Hali hech kim ko‘rmadi') : '') + (m.tmp || m.sched ? '' : B('m-reply', 'rep', 'Javob berish')) + (m.img ? B('m-copyimg', 'copy', 'Rasmni nusxalash') : '') + (m.text ? B('m-copy', 'copy', m.img ? 'Matnni nusxalash' : 'Nusxa olish') : '') + (mine && plain && m.text && !m.tmp ? B('m-edit', 'edit', 'Tahrirlash') : '')
-    + (!m.game && !m.tmp ? B('m-fwd', 'fwd', 'Uzatish') : '') + (!m.game && !m.tmp && !isSaved(c) ? B('m-save', 'save', 'Saqlash') : '') + (canPin(c) && !m.tmp ? B('m-pin', 'pin', c.pin === m.id ? 'Qadashni olib tashlash' : 'Qadash') : '')
+  const items = (mine && !m.tmp && !m.sched && !isSaved(c) ? B('readers', 'eye', nSeen ? `Kim ko‘rdi (${readersOf(c, m).length})` : 'Hali hech kim ko‘rmadi') : '') + (m.tmp || m.sched ? '' : B('m-reply', 'rep', 'Javob berish')) + (m.img ? B('m-saveimg', 'dl', 'Galereyaga saqlash') + B('m-copyimg', 'copy', 'Rasmni nusxalash') : '') + (m.text ? B('m-copy', 'copy', m.img ? 'Matnni nusxalash' : 'Nusxa olish') : '') + (mine && plain && m.text && !m.tmp ? B('m-edit', 'edit', 'Tahrirlash') : '')
+    + (!m.game && !m.tmp && !m.jl ? B('m-fwd', 'fwd', 'Uzatish') : '') + (!m.game && !m.tmp && !m.jl && !isSaved(c) ? B('m-save', 'save', 'Saqlash') : '') + (canPin(c) && !m.tmp ? B('m-pin', 'pin', c.pin === m.id ? 'Qadashni olib tashlash' : 'Qadash') : '')
     + (canDelMsg(c, m) ? B('delmsg', 'del', 'O‘chirish', true) : '');
   const dim = document.createElement('div'); dim.id = 'mctx-dim'; document.body.appendChild(dim);
   const box = document.createElement('div'); box.id = 'mctx';
@@ -2314,27 +2343,83 @@ function compressImage(file, max = 1080) {
     img.src = url;
   });
 }
+/* 👥 Guruh sahifasi (Telegram uslubida): katta rasm, amallar qatori, ma'lumot kartalari, bo'limlar */
+const GP = { id: null, tab: 'mem' };
+const GIC = { msg: '<path d="M12 4c5 0 9 3.2 9 7.3s-4 7.3-9 7.3c-1 0-2-.1-2.9-.4L4.5 20l1-3.6C4 15 3 13.300 3 11.300 3 7.200 7 4 12 4z" fill="currentColor"/>', bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15z"/><path d="M10 20.500a2 2 0 0 0 4 0"/>', belloff: '<path d="M6 16V11a6 6 0 0 1 9.500-4.900M18 10.500V16l1.500 2H9"/><path d="M10 20.500a2 2 0 0 0 4 0M4 4l16 16"/>', share: '<path d="M12 15V4m0 0L8 8m4-4l4 4"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>', leave: '<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M15 8l4 4-4 4M19 12H9"/>', add: '<circle cx="10" cy="8" r="3.600"/><path d="M3.500 19.500c.4-3.500 3-5.500 6.500-5.500s6.100 2 6.500 5.500"/><path d="M19 7.500v5M16.500 10h5"/>', copy: '<rect x="8.500" y="8.500" width="11.500" height="11.500" rx="2.500"/><path d="M15.500 8.500V6A2 2 0 0 0 13.500 4H6a2 2 0 0 0-2 2v7.500a2 2 0 0 0 2 2h2.500"/>', qr: '<rect x="4" y="4" width="6" height="6" rx="1.300"/><rect x="14" y="4" width="6" height="6" rx="1.300"/><rect x="4" y="14" width="6" height="6" rx="1.300"/><path d="M14 14h2.500v2.500H14zM20 14v.01M17.500 20h2.500v-2.500"/>', pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', dots: '<path d="M12 5.500v.01M12 12v.01M12 18.500v.01" stroke-width="3.600"/>', chev: '<path d="M9 6l6 6-6 6"/>', dl: '<path d="M12 4v11m0 0l-4.500-4.500M12 15l4.500-4.500"/><path d="M5 19.500h14"/>', cam: '<path d="M4 8.500A1.500 1.500 0 0 1 5.500 7H8l1.500-2.500h5L16 7h2.500A1.500 1.500 0 0 1 20 8.500v9a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 17.500z"/><circle cx="12" cy="13" r="3.300"/>' };
+const GI = (n, s = 22) => `<svg class="gi" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GIC[n]}</svg>`;
+const URLRE = /https?:\/\/[^\s<>"']+/g;
+function gpBody(c) {
+  const u = me(), inG = c.members.includes(u.id), can = isGA(c) || isAdmin(), nil = t => `<p class="gp-nil">${t}</p>`;
+  if (GP.tab === 'media') { const L = c.msgs.filter(m => m.img && !m.tmp).reverse(); return !inG ? nil('Rasmlarni ko‘rish uchun guruhga qo‘shiling') : L.length ? `<div class="gp-grid">${L.map(m => `<button data-act="viewimg" data-c="${c.id}" data-m="${m.id}" aria-label="Rasmni ochish"><img src="${esc(m.img)}" alt="" loading="lazy"></button>`).join('')}</div>` : nil('Hali rasm yo‘q'); }
+  if (GP.tab === 'links') { const L = c.msgs.filter(m => !m.sys && URLRE.test(m.text || '') | (URLRE.lastIndex = 0)).reverse().flatMap(m => (m.text.match(URLRE) || []).map(x => [x, m])).slice(0, 100); return !inG ? nil('Havolalarni ko‘rish uchun guruhga qo‘shiling') : L.length ? `<div class="card gp-c">${L.map(([x, m]) => `<a class="gp-r" href="${esc(x)}" target="_blank" rel="noopener noreferrer nofollow"><span class="gp-t"><b>${esc(x.replace(/^https?:\/\/(www\.)?/, ''))}</b><i>${esc((user(m.uid) || {}).name || '')} · ${ago(m.t)}</i></span></a>`).join('')}</div>` : nil('Hali havola yo‘q'); }
+  const rank = m => m === c.admin ? 0 : (c.admins || []).includes(m) ? 1 : 2;
+  const M = c.members.map(user).filter(Boolean).sort((a, b) => rank(a.id) - rank(b.id) || (b.on ? 1 : 0) - (a.on ? 1 : 0) || (b.ls || 0) - (a.ls || 0));
+  return `<div class="card gp-c">${M.map(m => { const rk = rank(m.id), menu = m.id !== u.id && rk !== 0 && (c.admin === u.id || isAdmin() || (can && rk === 2));
+    return `<div class="gp-m"><a href="/@${esc(m.u)}" data-link>${avatar(m, 46)}<span class="gp-t"><b>${NM(m)}</b><i class="${m.on || m.id === u.id ? 'on' : ''}">${m.id === u.id ? 'onlayn' : seenText(m)}</i></span></a>${rk < 2 ? `<span class="gp-tag${rk ? '' : ' own'}">${rk ? 'Admin' : 'Egasi'}</span>` : ''}${menu ? `<button class="gp-b" data-act="gpmem" data-id="${c.id}" data-u="${m.id}" aria-label="${esc(m.name)}: amallar">${GI('dots', 20)}</button>` : ''}</div>`; }).join('')}</div>`;
+}
+function gpTab(t) { if (GP.tab === t) return; GP.tab = t; const c = DB.chats.find(x => x.id === GP.id), b = $('#gp-body'); if (!c || !b) return; document.querySelectorAll('.gp-tabs button').forEach(x => { const on = x.dataset.t === t; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); }); gpInd(); b.innerHTML = gpBody(c); b.animate && b.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' }); }
+function gpInd() { const w = $('.gp-tabs'), a = w && w.querySelector('.on'), i = w && w.querySelector('i'); if (a && i) { i.style.width = a.offsetWidth + 'px'; i.style.transform = `translateX(${a.offsetLeft}px)`; } }
+after.group = gpInd;
 function group(id) {
   const u = me(), c = DB.chats.find(x => x.id === id && x.type === 'group');
   if (!c || (c.access === 'closed' && !c.members.includes(u.id))) return notFound();
-  const inG = c.members.includes(u.id), gAdmin = c.admin === u.id;
-  return `<div class="shell">
-    <div class="top" style="text-align:center"><div class="top-row"><button class="ibtn" data-act="back" aria-label="Orqaga">${I.back}</button>${inG ? `<button class="btn" style="height:40px;color:#fff;background:rgba(255,255,255,.22);border-radius:999px" data-act="leave" data-id="${c.id}">Chiqish</button>` : ''}</div>
-      <div style="display:flex;flex-direction:column;align-items:center;gap:2px"><span class="av-edit">${c.photo ? `<button class="av-open" data-act="avview" data-src="${esc(c.photo)}" data-n="${esc(c.name)}" aria-label="Guruh rasmini ochish">${gAvIn(c, `background:${c.color};width:96px;height:96px;border-radius:50%;font-size:36px;border:4px solid #fff`)}</button>` : gAvIn(c, `background:${c.color};width:96px;height:96px;border-radius:50%;font-size:36px;border:4px solid #fff`)}${gAdmin || isAdmin() ? `<label class="cam" aria-label="Guruh rasmini qo‘yish">📷<input type="file" accept="image/*" class="sr" id="gph-file" data-c="${c.id}"></label>` : ''}</span>
-      ${(gAdmin || isAdmin()) && c.photo ? `<button class="link-btn" style="color:#fff;opacity:.85;margin-top:6px" data-act="gphotodel" data-id="${c.id}">Rasmni olib tashlash</button>` : ''}</div>
-      <div class="title-h" style="font-size:22px">${esc(c.name)}</div><div class="sub-h">${[c.members.length + ' a‘zo', ACCESS[c.access], c.cat && esc(c.cat)].filter(Boolean).join(' · ')}</div></div>
-    <div class="pad stack">
-      <div class="card"><p class="txt" style="font-size:15px">${linkify(c.desc || 'Tavsif yo‘q.')}</p><div class="muted" style="margin-top:4px">Tavsif</div>
-        <div class="li" style="border:0;padding-bottom:0"><span style="flex:1"><b style="color:var(--acc-ink)">${location.host}/g/${c.id}</b><span class="muted" style="display:block">Taklif havolasi</span></span><button class="pill" data-act="copy" data-text="${location.origin}/g/${c.id}">Nusxa</button><button class="pill" style="margin-left:6px" data-act="shareg" data-text="${location.origin}/g/${c.id}" data-n="${esc(c.name)}">📤 Ulashish</button></div></div>
-      ${c.record ? `<div class="card row" style="background:#121212;color:#fff">${Flappy.birdSVG(40)}<span>Flappy rekordi: <b>${c.record.score}</b> · @${esc(user(c.record.uid).u)}</span></div>` : ''}
-      ${gAdmin && c.pending.length ? `<div class="card"><b>Qo‘shilish so‘rovlari</b>${c.pending.map(p => `<div class="li">${avatar(user(p), 36)}<span style="flex:1">${esc(user(p).name)}</span><button class="pill" data-act="approve" data-id="${c.id}" data-u="${p}">Qabul qilish</button></div>`).join('')}</div>` : ''}
-      <div class="card"><b>A‘zolar</b>${c.members.map(m => `<div class="li"><a href="/@${esc(user(m).u)}" data-link class="row" style="flex:1;min-width:0;text-decoration:none;color:inherit;gap:12px">${avatar(user(m), 40)}<span style="flex:1;min-width:0"><b>${NM(user(m))}</b>${founderPill(user(m))}<span class="muted" style="display:block">@${esc(user(m).u)}</span></span></a>${m === c.admin ? '<span class="tag">admin</span>' : (gAdmin || isAdmin()) ? `<button class="pill ban-btn" data-act="gban" data-id="${c.id}" data-u="${m}" aria-label="@${esc(user(m).u)} ni chetlatish">🚫 Chetlatish</button>` : ''}</div>`).join('')}</div>
-      ${(gAdmin || isAdmin()) && (c.banned || []).length ? `<div class="card"><b>🚫 Chetlatilganlar</b>${c.banned.map(m => `<div class="li">${avatar(user(m), 36)}<span style="flex:1">${esc((user(m) || {}).name || '')}<span class="muted" style="display:block">@${esc((user(m) || {}).u || '')}</span></span><button class="pill" data-act="gunban" data-id="${c.id}" data-u="${m}">Qaytarish</button></div>`).join('')}</div>` : ''}
-      ${inG ? `<a href="/c/${c.id}" data-link class="btn acc full">Guruhga yozish</a>` : c.isBanned ? '<p class="muted" style="text-align:center">🚫 Guruh admini sizni bu guruhdan chetlatgan.</p>' : c.access !== 'closed' ? `<button class="btn ink full" data-act="join" data-id="${c.id}">${c.access === 'ask' ? 'So‘rov yuborish' : 'Qo‘shilish'}</button>` : '<p class="muted" style="text-align:center">Yopiq guruh: faqat taklif bilan.</p>'}
-      ${isAdmin() && !inG && c.access === 'open' ? `<a href="/c/${c.id}" data-link class="btn ghost full">Admin sifatida kirish</a>` : ''}
-      ${isAdmin() || gAdmin ? `<button class="btn ghost full" style="color:var(--danger)" data-act="delgroup" data-id="${c.id}">Guruhni o‘chirish</button>` : ''}
+  if (GP.id !== id) { GP.id = id; GP.tab = 'mem'; }
+  const inG = c.members.includes(u.id), can = isGA(c) || isAdmin(), on = c.members.filter(m => m === u.id || (user(m) || {}).on).length;
+  const av = gAvIn(c, `background:${c.color};width:112px;height:112px;border-radius:50%;font-size:42px`);
+  const tile = (attr, ic, l, tag = 'button') => `<${tag} class="gp-a" ${attr}>${GI(ic, 24)}<span>${l}</span></${tag}>`;
+  const wait = c.pending.includes(u.id);
+  const tiles = inG ? tile(`href="/c/${c.id}" data-link`, 'msg', 'Yozish', 'a') + tile(`data-act="mute" data-id="${c.id}"`, c.muted ? 'belloff' : 'bell', c.muted ? 'Yoqish' : 'Ovozsiz') + tile(`data-act="shareg" data-text="${location.origin}/g/${c.id}" data-n="${esc(c.name)}"`, 'share', 'Ulashish') + (c.admin !== u.id ? tile(`data-act="leave" data-id="${c.id}"`, 'leave', 'Chiqish') : tile(`data-act="gpqr" data-id="${c.id}"`, 'qr', 'QR kod'))
+    : c.isBanned ? '' : tile(`data-act="join" data-id="${c.id}"${wait ? ' disabled' : ''}`, 'add', wait ? 'So‘rov yuborildi' : c.access === 'ask' ? 'So‘rov yuborish' : 'Qo‘shilish') + tile(`data-act="shareg" data-text="${location.origin}/g/${c.id}" data-n="${esc(c.name)}"`, 'share', 'Ulashish') + (isAdmin() && c.access === 'open' ? tile(`href="/c/${c.id}" data-link`, 'msg', 'Ko‘rish', 'a') : '');
+  return `<div class="shell gp">
+    <div class="gp-bar"><button class="gp-b" data-act="back" aria-label="Orqaga">${I.back}</button><span></span>${can ? `<button class="gp-b" data-act="gpedit" data-id="${c.id}" aria-label="Guruhni tahrirlash">${GI('pen')}</button>` : ''}${inG || can ? `<button class="gp-b" data-act="gpmenu" data-id="${c.id}" aria-label="Boshqa amallar">${GI('dots')}</button>` : ''}</div>
+    <div class="gp-h"><span class="av-edit">${c.photo ? `<button class="av-open" data-act="avview" data-src="${esc(c.photo)}" data-n="${esc(c.name)}" aria-label="Guruh rasmini ochish">${av}</button>` : av}${can ? `<label class="cam" aria-label="Guruh rasmini qo‘yish">${GI('cam', 18)}<input type="file" accept="image/*" class="sr" id="gph-file" data-c="${c.id}"></label>` : ''}</span>
+      <h1>${esc(c.name)}</h1><p>${c.members.length} a‘zo, ${on} onlayn</p></div>
+    <div class="pad stack" style="gap:14px">
+      ${c.isBanned ? '<p class="gp-nil">🚫 Guruh admini sizni bu guruhdan chetlatgan.</p>' : `<div class="gp-as">${tiles}</div>`}
+      ${c.desc || c.cat || (inG && c.access !== 'closed') || can ? `<div class="card gp-c">
+        ${c.desc ? `<div class="gp-r"><span class="gp-t"><b class="wrap">${linkify(c.desc)}</b><i>Tavsif</i></span></div>` : can ? `<button class="gp-r" data-act="gpedit" data-id="${c.id}"><span class="gp-t"><b>Tavsif qo‘shish</b><i>Guruh nima haqida?</i></span>${GI('chev', 20)}</button>` : ''}
+        <div class="gp-r"><button class="gp-t gp-ln" data-act="gplink" data-id="${c.id}"><b>Havolani nusxalash</b><i>Taklif havolasi</i></button><button class="gp-b" data-act="gplink" data-id="${c.id}" aria-label="Havolani nusxalash">${GI('copy')}</button><button class="gp-b" data-act="gpqr" data-id="${c.id}" aria-label="QR kod">${GI('qr')}</button></div>
+        <div class="gp-r"><span class="gp-t"><b>${[ACCESS[c.access], c.cat && esc(c.cat)].filter(Boolean).join(' · ')}</b><i>Guruh turi</i></span></div></div>` : ''}
+      ${can || (inG && c.access === 'open') ? `<button class="card gp-c gp-r gp-add" data-act="gpadd" data-id="${c.id}">${GI('add', 26)}<b>A‘zo qo‘shish</b></button>` : ''}
+      ${c.record ? `<div class="card row" style="background:#121212;color:#fff">${Flappy.birdSVG(40)}<span>Flappy rekordi: <b>${c.record.score}</b> · @${esc((user(c.record.uid) || {}).u || '')}</span></div>` : ''}
+      ${can && c.pending.length ? `<div class="card gp-c"><div class="gp-st">Qo‘shilish so‘rovlari · ${c.pending.length}</div>${c.pending.map(user).filter(Boolean).map(p => `<div class="gp-m"><a href="/@${esc(p.u)}" data-link>${avatar(p, 46)}<span class="gp-t"><b>${NM(p)}</b><i>@${esc(p.u)}</i></span></a><button class="btn acc" data-act="approve" data-id="${c.id}" data-u="${p.id}">Qabul qilish</button></div>`).join('')}</div>` : ''}
+      <div class="gp-tabs" role="tablist"><i></i>${[['mem', 'A‘zolar'], ['media', 'Rasmlar'], ['links', 'Havolalar']].map(([k, l]) => `<button role="tab" class="${GP.tab === k ? 'on' : ''}" aria-selected="${GP.tab === k}" data-act="gptab" data-t="${k}">${l}</button>`).join('')}</div>
+      <div id="gp-body">${gpBody(c)}</div>
+      ${can && (c.banned || []).length ? `<div class="card gp-c"><div class="gp-st">Chetlatilganlar</div>${c.banned.map(user).filter(Boolean).map(m => `<div class="gp-m"><a href="/@${esc(m.u)}" data-link>${avatar(m, 46)}<span class="gp-t"><b>${esc(m.name)}</b><i>@${esc(m.u)}</i></span></a><button class="btn ghost" data-act="gunban" data-id="${c.id}" data-u="${m.id}">Qaytarish</button></div>`).join('')}</div>` : ''}
     </div></div>`;
 }
+function gpMenu(id) {
+  const u = me(), c = DB.chats.find(x => x.id === id); if (!c) return; const can = isGA(c) || isAdmin(), B = (a, l, x = '') => `<button class="btn ghost full" style="justify-content:flex-start${x}" data-act="${a}" data-id="${id}">${l}</button>`;
+  sheet(`<h2>${esc(c.name)}</h2><div class="stack" style="gap:8px">${can ? B('gpedit', 'Guruhni tahrirlash') : ''}${B('gplink', 'Havolani nusxalash')}${B('gpqr', 'QR kod')}${can && c.photo ? B('gphotodel', 'Guruh rasmini olib tashlash') : ''}${c.members.includes(u.id) && c.admin !== u.id ? B('leave', 'Guruhdan chiqish', ';color:var(--danger)') : ''}${c.admin === u.id || isAdmin() ? B('delgroup', 'Guruhni o‘chirish', ';color:var(--danger)') : ''}</div>`);
+}
+function gpMember(id, uid2) {
+  const u = me(), c = DB.chats.find(x => x.id === id), w = user(uid2); if (!c || !w) return; const adm = (c.admins || []).includes(uid2), own = c.admin === u.id || isAdmin();
+  sheet(`<div class="gp-m" style="padding:0 0 14px">${avatar(w, 52)}<span class="gp-t"><b>${NM(w)}</b><i>@${esc(w.u)}</i></span></div><div class="stack" style="gap:8px">${own ? `<button class="btn acc full" data-act="gpadm" data-id="${id}" data-u="${uid2}" data-on="${adm ? 0 : 1}">${adm ? 'Adminlikdan olish' : '👑 Admin qilish'}</button>${adm ? '' : '<p class="muted" style="margin:0;font-size:13px;text-align:center">Admin guruhni tahrirlaydi, a‘zo qo‘shadi va chetlatadi, xabarlarni o‘chiradi va qadaydi.</p>'}` : ''}<a class="btn ghost full" href="/@${esc(w.u)}" data-link>Profilni ochish</a>${own || !adm ? `<button class="btn ghost full" style="color:var(--danger)" data-act="gban" data-id="${id}" data-u="${uid2}">Guruhdan chetlatish</button>` : ''}</div>`);
+}
+// ➕ Qo'shsa bo'ladigan odamlar: meni kuzatadiganlar va men bilan yozishganlar (server ham shuni tekshiradi)
+function gpCand(c) {
+  const u = me(), ids = new Set(followers(u.id)); DB.chats.forEach(d => { if (d.type === 'dm' && !isSaved(d)) { const o = peer(d, u); if (o && o.dmFrom !== 'fol' && d.msgs.some(m => m.uid === o.id)) ids.add(o.id); } });
+  return [...ids].map(user).filter(x => x && !x.system && !x.blocked && x.id !== u.id && !(c && (c.members.includes(x.id) || (c.banned || []).includes(x.id))) && !iBlocked(x.id) && !blockedMe(x.id)).sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0) || String(a.name).localeCompare(b.name));
+}
+function gpAdd(id) {
+  const c = DB.chats.find(x => x.id === id); if (!c) return; const L = gpCand(c);
+  sheet(`<h2>A‘zo qo‘shish</h2>${L.length ? `<input id="gpa-q" class="inp" placeholder="Qidirish" autocomplete="off" aria-label="Qidirish"><div class="gpa-l">${L.map(x => `<button class="gp-m" role="checkbox" aria-checked="false" data-act="gpaddt" data-u="${x.id}" data-q="${esc((x.name + ' ' + x.u).toLowerCase())}">${avatar(x, 42)}<span class="gp-t"><b>${esc(x.name)}</b><i>@${esc(x.u)}</i></span><em></em></button>`).join('')}</div><button class="btn acc full" id="gpa-go" data-act="gpaddgo" data-id="${id}" disabled>Qo‘shish</button>` : '<p class="muted">Hozircha to‘g‘ridan-to‘g‘ri qo‘shadigan odam yo‘q: bu yerda sizni kuzatadigan yoki siz bilan yozishgan odamlar chiqadi.</p>'}<button class="btn ghost full" style="margin-top:8px" data-act="gplink" data-id="${id}">${GI('copy', 18)} Taklif havolasini nusxalash</button>`);
+}
+document.addEventListener('input', e => { if (e.target.id !== 'gpa-q') return; const q = e.target.value.trim().toLowerCase(); document.querySelectorAll('.gpa-l [data-q]').forEach(b => { b.hidden = !b.dataset.q.includes(q); }); });
+function gpAddN() { const n = document.querySelectorAll('.gpa-l .on').length, b = $('#gpa-go'); if (b) { b.disabled = !n; b.textContent = n ? `Qo‘shish (${n})` : 'Qo‘shish'; } }
+async function gpAddGo(id, el) {
+  const us = [...document.querySelectorAll('.gpa-l .on')].map(b => +b.dataset.u).slice(0, 20), c = DB.chats.find(x => x.id === id); if (!us.length || !c) return;
+  el.disabled = true; const r = await server({ t: 'gadd', chat: id, users: us }); if (!r.ok) { el.disabled = false; return; }
+  toast(`✅ ${r.n} kishi qo‘shildi`); closeSheet(); await syncNow(); if (route()[0] === 'group') render();
+}
+function gpEdit(id) {
+  const c = DB.chats.find(x => x.id === id); if (!c) return;
+  sheet(`<h2>Guruhni tahrirlash</h2><form id="gpe" class="stack" data-id="${id}" style="gap:10px"><label class="fld">Nomi<input class="inp" name="n" maxlength="40" required value="${esc(c.name)}"></label><label class="fld">Tavsif<textarea class="inp" name="d" maxlength="160" rows="3" placeholder="Guruh nima haqida?">${esc(c.desc || '')}</textarea></label><label class="fld">Turi<select class="inp" name="a">${Object.entries(ACCESS).map(([k, l]) => `<option value="${k}"${k === c.access ? ' selected' : ''}>${l}</option>`).join('')}</select></label><button class="btn acc full">Saqlash</button></form>`);
+}
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'gpe') return; e.preventDefault(); const f = e.target, id = f.dataset.id, c = DB.chats.find(x => x.id === id), b = f.querySelector('button'), v = { name: f.n.value.trim(), desc: f.d.value.trim(), access: f.a.value }; if (!v.name || !c) return;
+  b.disabled = true; const r = await server({ t: 'gedit', chat: id, ...v }, 'Saqlandi ✅'); b.disabled = false; if (r.ok) { Object.assign(c, v); closeSheet(); render(); }
+});
 
 /* profile */
 let SHOW_ALL = false;
@@ -2342,7 +2427,7 @@ function profile(name) {
   const p = byName(name); if (!p) return notFound();
   const u = me(), own = u && u.id === p.id;
   const fl = followers(p.id), fw = following(p.id);
-  const myPosts = DB.posts.filter(x => x.uid === p.id && alive(x)).sort((a, b) => b.t - a.t);
+  const myPosts = DB.posts.filter(x => (x.uid === p.id || x.co === p.id) && alive(x)).sort((a, b) => b.t - a.t);
   const best = [...myPosts].sort((a, b) => b.likes.length - a.likes.length)[0];
   const followBtn = u && !own ? `<button class="btn ${isFollowing(u.id, p.id) ? 'ghost' : 'acc'}" style="flex:1" data-act="follow" data-id="${p.id}">${isFollowing(u.id, p.id) ? 'Kuzatilmoqda' : 'Kuzatish'}</button>` : (!u ? `<a href="/kirish" data-link class="btn acc" style="flex:1">Kuzatish</a>` : '');
   if (p.system) {
@@ -2948,7 +3033,13 @@ function sheet(html) {
   root.innerHTML = `<div class="scrim" data-act="close-sheet"><div class="sheet" role="dialog" aria-modal="true"><button type="button" class="sheet-x" data-act="close-sheet-btn" aria-label="Yopish"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>${html}</div></div>`;
   const f = root.querySelector('input,textarea,button:not(.sheet-x)') || root.querySelector('button'); f && f.focus({ preventScroll: true });
 }
-const closeSheet = () => { $('#modal-root').innerHTML = ''; const k = document.getElementById('lk-scr'); if (k) k.style.zIndex = ''; };
+// Oyna yopilganda ham silliq pastga tushib ketadi (nusxasi, bosilmaydi)
+function sheetGhost() {
+  const sc = $('#modal-root .scrim'); if (!sc || !sc.querySelector('.sheet') || sc.closest('.consent') || document.hidden) return;
+  document.querySelectorAll('.sheet-out').forEach(x => x.remove());
+  const g = sc; g.remove(); g.classList.add('sheet-out'); g.removeAttribute('data-act'); g.inert = true; g.setAttribute('aria-hidden', 'true'); g.querySelectorAll('[id]').forEach(x => x.removeAttribute('id')); document.body.appendChild(g); setTimeout(() => g.remove(), 240);
+}
+const closeSheet = () => { sheetGhost(); $('#modal-root').innerHTML = ''; const k = document.getElementById('lk-scr'); if (k) k.style.zIndex = ''; };
 document.addEventListener('keydown', e => { if (e.key !== 'Escape' || document.querySelector('.consent')) return; if ($('#modal-root').innerHTML) closeSheet(); else if (document.getElementById('mctx')) ctxClose(); else if (CH.cid && (CH.reply || CH.edit) && $('#msg-in')) { CH.reply = null; CH.edit = null; render(); } else closeCompose(); });
 document.addEventListener('input', e => { if (e.target.id === 'ep-t') { const n = $('#ep-n'); if (n) n.textContent = e.target.value.length + ' / ' + LIMIT.post; } if (e.target.id === 'pb') { const v = e.target.value, bp = bioProblem(v.trim()); $('#pb-n').textContent = v.length + '/' + (me().star ? 200 : 100); $('#pb-h').textContent = bp ? '❌ ' + bp : ''; } if (e.target.id === 'lp' || e.target.id === 'lu') { $('#lp') && $('#lp').classList.remove('inp-bad'); } });
 // Xabarni chapga sursangiz javob berish (Telegram'dagidek) — barmoq, sichqoncha va qalam bilan ham ishlaydi
@@ -3064,7 +3155,7 @@ document.addEventListener('click', async e => {
   if (document.getElementById('mctx')) { if (Date.now() - LP_FIRED < 600 && !e.target.closest('#mctx')) return; if (e.target.closest('#mctx, #mctx-dim')) { const it = e.target.closest('#mctx [data-act]'); setTimeout(() => { if (it && (it.dataset.act === 'rxmore' || (it.dataset.sure && it.isConnected))) return; ctxClose(); }); } }
   const a = e.target.closest('a[data-link]');
   if (a && (a.classList.contains('dk-me') || a.dataset.chat) && Date.now() - DK_LP < 800) { e.preventDefault(); return; }
-  if (a && !e.metaKey && !e.ctrlKey) { e.preventDefault(); closeSheet(); go(a.getAttribute('href')); return; }
+  if (a && !e.metaKey && !e.ctrlKey) { e.preventDefault(); closeSheet(); const hr = a.getAttribute('href'); vtRun(() => go(hr), false, hr.split(/[?#]/)[0]); return; }
   const el = e.target.closest('[data-act]'); if (!el) { document.querySelectorAll('.rx-bar').forEach(b => b.remove()); return; }
   const act = el.dataset.act, id = el.dataset.id, u = me();
   if (act === 'close-sheet') { if (e.target === el) closeSheet(); return; }
@@ -3099,11 +3190,11 @@ document.addEventListener('click', async e => {
         <button class="btn acc full">Saqlash</button><button type="button" class="btn ghost full" data-act="close-sheet-btn">Bekor qilish</button></form>`); break;
     }
     case 'postmenu': {
-      const p = P(); if (!p) break; const own = u && (p.uid === u.id || isAdmin());
+      const p = P(); if (!p) break; const own = u && (p.uid === u.id || p.co === u.id || isAdmin());
       sheet(`<h2>Post</h2><div class="stack">${u && !p.lahza && !p.sched ? `<button class="btn ghost full" data-act="quotepost" data-id="${id}">🔁 Iqtibos bilan ulashish</button>` : ''}${u && p.uid === u.id ? `<button class="btn ghost full" data-act="editpost" data-id="${id}">✏️ Tahrirlash</button>` : ''}${u && p.uid === u.id && !p.lahza && !p.sched && !String(id).startsWith('tmp') ? (u.star ? `<button class="btn ghost full" data-act="boost" data-id="${id}">🚀 Boost: 1 soat tepada${p.boost > now() ? ' (faol)' : ''}</button>` : '<a href="/plus" data-link class="btn ghost full">🚀 Boost <span class="tag" style="margin-left:6px">✦ Lahzam+</span></a>') : ''}${u && p.uid === u.id && u.star ? `<button class="btn ghost full" data-act="pinpost" data-id="${id}">${u.pin === id ? '📌 Profildan olib tashlash' : '📌 Profilga qadash'}</button>` : ''}${own ? `<button class="btn ghost full" style="color:var(--danger)" data-act="delpost" data-id="${id}">O‘chirish</button>` : p.reported ? '<p class="muted" style="margin:0">Shikoyatingiz qabul qilingan ✅</p>' : `<button class="btn ghost full" data-act="report" data-id="${id}">Shikoyat qilish</button>`}<button class="btn ghost full" data-act="sharepost" data-id="${id}">Havolani nusxalash</button></div>`);
       break;
     }
-    case 'delpost': { const p = P(); if (!p || !(p.uid === u.id || isAdmin())) break; DB.posts = DB.posts.filter(x => x.id !== id); closeSheet(); server({ t: 'delpost', post: id }, 'O‘chirildi'); if (route()[0] === 'post') go('/'); else render(); break; }
+    case 'delpost': { const p = P(); if (!p || !(p.uid === u.id || p.co === u.id || isAdmin())) break; DB.posts = DB.posts.filter(x => x.id !== id); closeSheet(); server({ t: 'delpost', post: id }, 'O‘chirildi'); if (route()[0] === 'post') go('/'); else render(); break; }
     case 'delreply': { const p = P(); if (!p) break; p.replies = p.replies.filter(r => r.id !== el.dataset.r || !(r.uid === u.id || isAdmin())); render(); server({ t: 'delreply', reply: el.dataset.r }, 'Javob o‘chirildi'); break; }
     case 'chatclear': { const c = DB.chats.find(x => x.id === id); if (!c || !confirm('Bu chat tarixi faqat sizdan tozalansinmi? Boshqalarda qoladi.')) break; c.msgs = []; render(); const r = await server({ t: 'chatclear', chat: id }, 'Tarix tozalandi 🧹'); if (r.ok) sync(true); break; }
     case 'chatdel': { const c = DB.chats.find(x => x.id === id); if (!c || !confirm('Chat ikkala tomondan butunlay o‘chirilsinmi? Buni qaytarib bo‘lmaydi.')) break; DB.chats = DB.chats.filter(x => x.id !== id); if (route()[0] === 'chat') go('/shaxsiy'); else render(); const r = await server({ t: 'chatdel', chat: id }, 'Chat o‘chirildi 🗑'); if (r.ok) sync(true); break; }
@@ -3111,7 +3202,7 @@ document.addEventListener('click', async e => {
     case 'delgroup': {
       const c = DB.chats.find(x => x.id === id); if (!c || !(isAdmin() || c.admin === u.id)) break;
       if (!confirmInline(el, 'Rostdan o‘chirilsinmi? Yana bosing')) break;
-      DB.chats = DB.chats.filter(x => x.id !== id); server({ t: 'delgroup', chat: id }, 'Guruh o‘chirildi');
+      DB.chats = DB.chats.filter(x => x.id !== id); closeSheet(); server({ t: 'delgroup', chat: id }, 'Guruh o‘chirildi');
       if (route()[0] === 'admin') render(); else go('/guruhlar'); break;
     }
     case 'ph-clear': { PHOTO = null; const pv = $('#ph-prev'); const tg = user(+el.dataset.u); if (pv && tg) pv.innerHTML = avatar({ ...tg, photo: null }, 64); el.remove(); break; }
@@ -3212,11 +3303,31 @@ document.addEventListener('click', async e => {
     case 'join': {
       el.disabled = true; const r = await server({ t: 'join', chat: id }); el.disabled = false;
       if (r.status === 'pending') { toast('So‘rov yuborildi ✅'); render(); }
-      else if (r.status === 'member') { await syncNow(() => hasChat(id)); go('/c/' + id); }
+      else if (r.status === 'member') { await syncNow(() => hasChat(id)); vtRun(() => go('/c/' + id), false, '/c/' + id); }
       break;
     }
+    case 'gptab': gpTab(el.dataset.t); break;
+    case 'gpmenu': gpMenu(id); break;
+    case 'gpmem': gpMember(id, +el.dataset.u); break;
+    case 'gpadd': gpAdd(id); break;
+    case 'gpaddt': { el.classList.toggle('on'); el.setAttribute('aria-checked', el.classList.contains('on')); gpAddN(); break; }
+    case 'gpaddgo': gpAddGo(id, el); break;
+    case 'gpedit': gpEdit(id); break;
+    case 'gplink': { const url = location.origin + '/g/' + id; if (await copyText(url)) toast('🔗 Havola nusxalandi'); else toast('Nusxalab bo‘lmadi. «Ulashish»ni bosing', true); break; }
+    case 'gpqr': { const c = DB.chats.find(x => x.id === id); if (!c) break; const url = location.origin + '/g/' + id; sheet(`<h2>${esc(c.name)}</h2><p class="muted" style="margin-top:-6px">Do‘stingiz kamerasi bilan skanerlasa, guruh ochiladi.</p><div class="card" style="display:flex;justify-content:center" id="qr-box"><span class="ld-sf" aria-hidden="true"></span>Yuklanmoqda…</div><button class="btn acc full" data-act="gplink" data-id="${id}">Havolani nusxalash</button>`); loadQR(url); break; }
+    case 'gpadm': { const c = DB.chats.find(x => x.id === id), t2 = +el.dataset.u, on = el.dataset.on === '1', w = user(t2); if (!c || !w) break; el.disabled = true; const r = await server({ t: 'gadmin', chat: id, user: t2, on }, on ? `👑 ${w.name} endi admin` : `${w.name} endi admin emas`); el.disabled = false; if (r.ok) { c.admins = (c.admins || []).filter(x => x !== t2); if (on) c.admins.push(t2); closeSheet(); render(); } break; }
+    case 'jlnew': closeSheet(); jlShoot({ chat: id }); break;
+    case 'jlpick': jlPick(); break;
+    case 'jlto': jlShoot({ user: +el.dataset.u }); break;
+    case 'jlans': jlShoot({ msg: el.dataset.m, chat: el.dataset.c }); break;
+    case 'jlsend': jlSend(el); break;
+    case 'jlretake': jlShoot(JL.to); break;
+    case 'jlopen': jlOpen(el.dataset.c, el.dataset.m); break;
+    case 'jlpost': jlPost(el); break;
+    case 'jlsave': jlOut(el, false); break;
+    case 'jlshare': jlOut(el, true); break;
     case 'approve': { const c = DB.chats.find(x => x.id === id), p = +el.dataset.u; if (!c) break; c.pending = c.pending.filter(x => x !== p); c.members.push(p); render(); server({ t: 'approve', chat: id, user: p }, 'Qabul qilindi'); break; }
-    case 'leave': { const c = DB.chats.find(x => x.id === id); if (!c) break; if (c.admin === u.id) { toast('Admin guruhdan chiqa olmaydi'); break; } c.members = c.members.filter(x => x !== u.id); server({ t: 'leave', chat: id }, 'Guruhdan chiqdingiz'); go('/guruhlar'); break; }
+    case 'leave': { const c = DB.chats.find(x => x.id === id); if (!c) break; if (c.admin === u.id) { toast('Guruh egasi chiqa olmaydi. Guruhni o‘chirishingiz mumkin'); break; } if (route()[0] === 'group' && !confirmInline(el, 'Rostdan chiqasizmi? Yana bosing')) break; c.members = c.members.filter(x => x !== u.id); closeSheet(); server({ t: 'leave', chat: id }, 'Guruhdan chiqdingiz'); go('/guruhlar'); break; }
     case 'rxbar': {
       document.querySelectorAll('.rx-bar').forEach(b => b.remove());
       const box = el.closest('.m'); const bar = document.createElement('div'); bar.className = 'rx-bar';
@@ -3324,7 +3435,7 @@ document.addEventListener('click', async e => {
     case 'gban': {
       const c = DB.chats.find(x => x.id === id), t2 = +el.dataset.u, w = user(t2); if (!c || !w) break;
       if (!confirmInline(el, 'Rostdan? Yana bosing')) break;
-      const r = await server({ t: 'ban', chat: c.id, user: t2 }, `@${w.u} guruhdan chetlatildi 🚫`); if (r.ok) { c.members = c.members.filter(x => x !== t2); c.banned = [...(c.banned || []), t2]; render(); } break;
+      const r = await server({ t: 'ban', chat: c.id, user: t2 }, `@${w.u} guruhdan chetlatildi 🚫`); if (r.ok) { c.members = c.members.filter(x => x !== t2); c.admins = (c.admins || []).filter(x => x !== t2); c.banned = [...(c.banned || []), t2]; closeSheet(); render(); } break;
     }
     case 'gunban': { const c = DB.chats.find(x => x.id === id), t2 = +el.dataset.u; if (!c) break; const r = await server({ t: 'unban', chat: c.id, user: t2 }, 'Qaytarildi: endi qayta qo‘shila oladi'); if (r.ok) { c.banned = (c.banned || []).filter(x => x !== t2); render(); } break; }
     case 'glock': { const a = $('#agree'); toast('Avval rozilik belgisini qo‘ying ☑️', true); if (a) { const l = a.closest('.agree'); l.classList.remove('shake'); void l.offsetWidth; l.classList.add('shake'); a.focus(); } break; }
@@ -3487,6 +3598,7 @@ document.addEventListener('click', async e => {
     case 'chatsearch': CH.search = !CH.search; CH.q = ''; CH.srv = null; render(); break;
     case 'attach': sheet(`<h2>Biriktirish</h2><div class="stack" style="gap:8px">
         <button class="btn ghost full" style="justify-content:flex-start" data-act="pickimg">📷 Rasm yuborish</button>
+        ${isSaved(DB.chats.find(x => x.id === id) || {}) ? '' : `<button class="btn ghost full" style="justify-content:flex-start" data-act="jlnew" data-id="${id}">📸 Juft lahza <span class="tag" style="margin-left:auto">yangi</span></button>`}
         <button class="btn ghost full" style="justify-content:flex-start" data-act="newpoll" data-id="${id}">📊 So‘rovnoma</button>
         <button class="btn ghost full" style="justify-content:flex-start" data-act="sendflappy" data-id="${id}">🐤 Flappy o‘yini</button>
         <button class="btn ghost full" style="justify-content:flex-start" data-act="sendtetris" data-id="${id}">🧱 Tetris</button>
@@ -3530,7 +3642,7 @@ document.addEventListener('click', async e => {
       m.poll.opts.forEach(o => o.v = o.v.filter(x => x !== u.id)); if (!had) m.poll.opts[i].v.push(u.id);
       const y = window.scrollY; render(); window.scrollTo(0, y); server({ t: 'vote', msg: m.id, opt: i }); break;
     }
-    case 'viewimg': { const m = DB.chats.find(x => x.id === el.dataset.c).msgs.find(x => x.id === el.dataset.m); sheet(`<img src="${esc(m.img)}" alt="Rasm" style="width:100%;border-radius:16px;display:block"><div class="iv-row"><button class="btn acc" data-act="copyimg" data-src="${esc(m.img)}">📋 Nusxa olish</button><button class="btn ghost" data-act="close-sheet-btn">Yopish</button></div>`); break; }
+    case 'viewimg': { const m = DB.chats.find(x => x.id === el.dataset.c).msgs.find(x => x.id === el.dataset.m); sheet(`<img src="${esc(m.img)}" alt="Rasm" style="width:100%;border-radius:16px;display:block">${ivRow(m.img)}`); break; }
     case 'delmsg': {
       const c = DB.chats.find(x => x.id === el.dataset.c); if (!c) break;
       const m = c.msgs.find(x => x.id === el.dataset.m); if (!m || !canDelMsg(c, m)) break;
@@ -3608,6 +3720,8 @@ document.addEventListener('click', async e => {
         ${own || isAdmin() ? `<button class="btn ghost full" style="margin-top:12px;color:var(--danger)" data-act="lvdel" data-id="${p.id}">O‘chirish</button>` : ''}<button class="btn ghost full" style="margin-top:8px" data-act="close-sheet-btn">Yopish</button>`); break; }
     case 'avview': sheet(`<div class="av-view"><img src="${esc(el.dataset.src)}" alt="${esc(el.dataset.n || 'Rasm')}"><b>${esc(el.dataset.n || '')}</b></div><div class="iv-row"><button class="btn acc" data-act="copyimg" data-src="${esc(el.dataset.src)}">📋 Nusxa olish</button><button class="btn ghost" data-act="close-sheet-btn">Yopish</button></div>`); break;
     case 'copyimg': copyImg(el.dataset.src); break;
+    case 'm-saveimg': { const m = DB.chats.find(x => x.id === el.dataset.c).msgs.find(x => x.id === el.dataset.m); ctxClose(); if (m && m.img) saveImg(m.img); break; }
+    case 'saveimg': saveImg(el.dataset.src, el); break;
     case 'm-copyimg': { const m = DB.chats.find(x => x.id === el.dataset.c).msgs.find(x => x.id === el.dataset.m); closeSheet(); ctxClose(); if (m && m.img) copyImg(m.img); break; }
     case 'gphotodel': { if (!confirm('Guruh rasmini olib tashlaysizmi?')) break; const r = await server({ t: 'gphoto', chat: id, photo: null }, 'Olib tashlandi'); if (r.ok) sync(true); break; }
     case 'lvlike': {
@@ -3658,7 +3772,7 @@ document.addEventListener('click', async e => {
     case 'cd-ins': { const ta = $('#post-text'); if (!ta) break; const v = el.dataset.v, pre = ta.value && !/\s$/.test(ta.value) ? ' ' : ''; ta.value += pre + v; ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); ta.dispatchEvent(new Event('input', { bubbles: true })); break; }
     case 'postimg-x': POSTIMG = POSTIMG2; POSTIMG2 = null; $('#post-prev').innerHTML = pprevHtml(); break;
     case 'postimg2-x': POSTIMG2 = null; $('#post-prev').innerHTML = pprevHtml(); break;
-    case 'viewpimg': { const p = P(); if (p && p.img) { const src = el.dataset.n === '2' && p.img2 ? p.img2 : p.img; sheet(`<img src="${esc(src)}" alt="Post rasmi" style="width:100%;border-radius:16px;display:block"><div class="iv-row"><button class="btn acc" data-act="copyimg" data-src="${esc(src)}">📋 Nusxa olish</button><button class="btn ghost" data-act="close-sheet-btn">Yopish</button></div>`); } break; }
+    case 'viewpimg': { const p = P(); if (p && p.img) { const src = el.dataset.n === '2' && p.img2 ? p.img2 : p.img; sheet(`<img src="${esc(src)}" alt="Post rasmi" style="width:100%;border-radius:16px;display:block">${ivRow(src)}`); } break; }
     case 'follist': {
       const pid = +id, isFl = el.dataset.v === 'fl', ids = isFl ? followers(pid) : following(pid), who = user(pid);
       const list = ids.map(user).filter(x => x && !x.ghost && !x.blocked);
@@ -3954,6 +4068,98 @@ document.addEventListener('paste', e => { const fs = imgFiles(e.clipboardData); 
   document.addEventListener('dragleave', e => { if (!hasFiles(e)) return; dd = Math.max(0, dd - 1); if (!dd) show(false); });
   document.addEventListener('drop', e => { if (!hasFiles(e)) return; dd = 0; show(false); if (!imgTarget()) return; e.preventDefault(); const fs = imgFiles(e.dataTransfer); if (!fs.length) { toast('Faqat rasm tashlash mumkin', true); return; } takeImages(fs); });
 }
+/* ⬇️ Rasmni telefonga saqlash: Android/kompyuter — yuklab olish (galereyada chiqadi), iPhone — «Rasmni saqlash» oynasi */
+const ivRow = src => `<div class="iv-row"><button class="btn acc" data-act="saveimg" data-src="${esc(src)}">${GI('dl')} Saqlash</button><button class="btn ghost" data-act="copyimg" data-src="${esc(src)}">Nusxa olish</button></div>`;
+async function imgBlob(u) {
+  const get = async x => { const r = await fetch(x, { mode: 'cors', credentials: /^\/|^https:\/\/app\.lahzam\.uz/.test(x) ? 'include' : 'omit' }); if (!r.ok) throw new Error('http'); return r.blob(); };
+  try { return await get(u); } catch (e) { if (/^https:\/\//.test(u)) return get('/api/img?src=' + encodeURIComponent(u)); throw e; }
+}
+async function saveBlob(b, name) {
+  const f = new File([b], name, { type: b.type || 'image/jpeg' });
+  if (IOS && navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 8000);
+  toast('⬇️ Rasm saqlandi');
+}
+const imgName = b => 'lahzam-' + new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '') + ({ 'image/png': '.png', 'image/webp': '.webp' }[b.type] || '.jpg');
+async function saveImg(src, btn) {
+  if (!src) return; if (btn) btn.disabled = true;
+  try { const b = await imgBlob(src); await saveBlob(b, imgName(b)); } catch (e) { if (!e || e.name !== 'AbortError') toast('Rasmni saqlab bo‘lmadi', true); }
+  if (btn) btn.disabled = false;
+}
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) {}
+  const i = document.createElement('textarea'); i.value = t; i.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(i); i.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} i.remove(); return ok;
+}
+/* 📸 Juft lahza: ikki do'st bittadan rasm oladi. Ikkinchisi olmaguncha birinchisining rasmi yopiq, keyin ikkalasi bitta kartada ochiladi */
+const JL = { to: null, img: null }, JLQ = 'Hozir nima qilyapsan?';
+function jlCard(c, m) {
+  const u = me(), J = m.jl, A = user(J.a) || { name: '?' }, B = J.b && user(J.b), f = x => esc(String((x || {}).name || '?').split(' ')[0]);
+  const side = (src, who, wait) => `<span class="jl-s">${src ? `<img src="${esc(src)}" alt="${who} rasmi" decoding="async">` : `<span class="jl-w">${wait}</span>`}<em>${who}</em></span>`;
+  const mineA = J.a === u.id, open = !!J.b;
+  const lock = `${GI('cam', 26)}<small>Yopiq</small>`, plus = `${GI('cam', 26)}<small>${mineA ? 'Kutilmoqda…' : 'Siz'}</small>`;
+  return `<div class="jl${open ? ' open' : ''}"><b class="jl-q">${esc(m.text || JLQ)}</b><${open ? `button class="jl-p" data-act="jlopen" data-c="${c.id}" data-m="${m.id}" aria-label="Juft lahzani ochish"` : 'div class="jl-p"'}>${side(J.ia, f(A), lock)}${side(J.ib, open ? f(B) : mineA ? 'Do‘stingiz' : 'Siz', plus)}</${open ? 'button' : 'div'}>
+    ${open ? `<button class="btn acc full" data-act="jlsave" data-c="${c.id}" data-m="${m.id}">${GI('dl', 18)} Yuklab olish</button>${J.pid || (J.a !== u.id && J.b !== u.id) ? '' : `<button class="btn ghost full" data-act="jlopen" data-c="${c.id}" data-m="${m.id}">${J.pr && J.pr !== u.id ? 'Lentaga qo‘yilsinmi?' : J.pr ? 'Rozilik kutilmoqda' : 'Birga lentaga qo‘yish'}</button>`}` : mineA || m.tmp || !c.members.includes(u.id) ? '' : `<button class="btn acc full" data-act="jlans" data-c="${c.id}" data-m="${m.id}">Rasmga olib ochish</button>`}</div>`;
+}
+function jlPick() { const u = me(), L = []; DB.chats.filter(d => d.type === 'dm' && !isSaved(d) && d.members.includes(u.id) && d.msgs.length).sort((a, b) => b.msgs.at(-1).t - a.msgs.at(-1).t).forEach(d => { const o = peer(d, u); if (o) L.push(o); }); gpCand(null).forEach(x => { if (!L.some(y => y.id === x.id)) L.push(x); });
+  const R = L.filter(o => !o.system && !iBlocked(o.id) && !blockedMe(o.id)).slice(0, 60);
+  sheet(`<h2>Kim bilan?</h2><p class="muted" style="margin-top:-6px">Rasmga olasiz, do‘stingiz ham olguncha u yopiq turadi. Keyin ikkalasi birga ochiladi.</p>${R.length ? `<div class="gpa-l">${R.map(o => `<button class="gp-m" data-act="jlto" data-u="${o.id}">${avatar(o, 42)}<span class="gp-t"><b>${esc(o.name)}</b><i class="${o.on ? 'on' : ''}">${seenText(o)}</i></span>${GI('cam')}</button>`).join('')}</div>` : '<p class="muted">Avval biror do‘stingizga xabar yozing, keyin u shu yerda chiqadi.</p>'}`); }
+function jlShoot(to) {
+  JL.to = to; const old = document.getElementById('jl-file'); if (old) old.remove();
+  const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.setAttribute('capture', 'environment'); i.id = 'jl-file'; i.className = 'sr'; document.body.appendChild(i);
+  i.addEventListener('change', async () => { const f = i.files[0]; i.remove(); if (!f) return; try { JL.img = await compressImage(f); } catch (e) { toast('Rasmni o‘qib bo‘lmadi', true); return; } jlPreview(); }); i.click();
+}
+function jlPreview() {
+  const ans = !!JL.to.msg; sheet(`<h2>Juft lahza</h2><img class="jl-pv" src="${JL.img}" alt="Siz olgan rasm">${ans ? '' : `<label class="fld" style="margin-top:10px">Savolingiz<input id="jl-q" class="inp" maxlength="120" value="${JLQ}"></label>`}<div class="iv-row"><button class="btn acc" data-act="jlsend">${ans ? 'Yuborish va ochish' : 'Yuborish'}</button><button class="btn ghost" data-act="jlretake">Qayta olish</button></div>`);
+}
+async function jlSend(btn) {
+  const to = JL.to, img = JL.img, u = me(); if (!to || !img || !u) return; btn.disabled = true; btn.textContent = 'Yuborilmoqda…';
+  const fail = () => { btn.disabled = false; btn.textContent = 'Qayta yuborish'; };
+  if (to.msg) { const r = await server({ t: 'jlans', msg: to.msg, img }); if (!r.ok) return fail(); JL.img = null; await syncNow(); closeSheet(); if (route()[0] === 'chat') render(); jlOpen(to.chat, to.msg); return; }
+  let cid = to.chat; const q = (($('#jl-q') || {}).value || '').trim() || JLQ;
+  if (!cid) { const r = await server({ t: 'dm', user: to.user }); if (!r.ok) return fail(); cid = r.chat; to.chat = cid; }
+  const r = await server({ t: 'msg', chat: cid, img, body: q, jl: true }); if (!r.ok) return fail();
+  JL.img = null; closeSheet(); await syncNow(() => hasChat(cid)); toast('📸 Yuborildi. Do‘stingiz ham olsa, ikkalasi ochiladi'); if (location.pathname !== '/c/' + cid) go('/c/' + cid); else render();
+}
+const jlOf = (cid, mid) => { const c = DB.chats.find(x => x.id === cid); return c && c.msgs.find(x => x.id === mid && x.jl && x.jl.b); };
+// Lentaga faqat ikkalasi ham rozi bo'lsa chiqadi
+function jlFeed(cid, m) {
+  const u = me(), J = m.jl; if (!u || (J.a !== u.id && J.b !== u.id)) return ''; const o = user(J.a === u.id ? J.b : J.a) || { name: 'Do‘stingiz' }, f = esc(String(o.name).split(' ')[0]), B = (l, no, c = 'ghost') => `<button class="btn ${c} full jl-f" data-act="jlpost" data-c="${cid}" data-m="${m.id}"${no ? ' data-no="1"' : ''}>${l}</button>`;
+  if (J.pid) return `<a class="btn ghost full jl-f" href="/p/${J.pid.slice(1)}" data-link>Lentadagi postni ochish</a>`;
+  if (!J.pr) return B('Birga lentaga qo‘yish') + `<p class="muted jl-n">${f} ham rozi bo‘lsa, ikkalangiz nomingizdan chiqadi.</p>`;
+  if (J.pr === u.id) return `<p class="muted jl-n">⏳ ${f} rozi bo‘lishi kutilmoqda</p>` + B('Taklifni bekor qilish', 1);
+  return `<p class="jl-n"><b>${f}</b> buni ikkalangiz nomingizdan lentaga qo‘ymoqchi. Rasmlarni hamma ko‘radi.</p>` + B('Roziman, qo‘yilsin') + B('Yo‘q', 1);
+}
+async function jlPost(el) {
+  const cid = el.dataset.c, mid = el.dataset.m, no = !!el.dataset.no; el.disabled = true; const r = await server({ t: 'jlpost', msg: mid, no }); el.disabled = false; if (!r.ok) return;
+  const m = jlOf(cid, mid); if (m) { if (r.status === 'asked') m.jl.pr = me().id; else if (r.status === 'no') delete m.jl.pr; else if (r.status === 'posted') m.jl.pid = r.id; }
+  toast(r.status === 'posted' ? '🤝 Lentaga chiqdi!' : r.status === 'asked' ? 'Taklif yuborildi 🤝' : 'Bekor qilindi'); await syncNow(); if (route()[0] === 'chat') render(); if (r.status === 'no') closeSheet(); else jlOpen(cid, mid);
+}
+function jlOpen(cid, mid) {
+  const m = jlOf(cid, mid); if (!m) return; const J = m.jl, f = x => esc(String((user(x) || {}).name || '?').split(' ')[0]);
+  sheet(`<div class="jl-big"><b class="jl-q">${esc(m.text || JLQ)}</b><div class="jl-p">${[[J.ia, J.a], [J.ib, J.b]].map(([s, w]) => `<span class="jl-s"><img src="${esc(s)}" alt="${f(w)} rasmi"><em>${f(w)}</em></span>`).join('')}</div></div><div class="iv-row"><button class="btn acc" data-act="jlsave" data-c="${cid}" data-m="${mid}">${GI('dl')} Yuklab olish</button><button class="btn ghost" data-act="jlshare" data-c="${cid}" data-m="${mid}">Ulashish</button></div>${jlFeed(cid, m)}`);
+}
+// Instagram/Telegram uchun tayyor rasm: 1080×1350, ikki rasm yonma-yon, pastida ismlar va lahzam.uz
+async function jlImage(m) {
+  const J = m.jl, [a, b] = await Promise.all([J.ia, J.ib].map(async s => createImageBitmap(await imgBlob(s)))), W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
+  try { await Promise.all([document.fonts.load('800 60px Unbounded'), document.fonts.load('700 34px Manrope')]); } catch (e) {}
+  x.fillStyle = '#0A0A0A'; x.fillRect(0, 0, W, H); const P = 40, g = 16, w = (W - 2 * P - g) / 2, h = 930, y = 190;
+  const fit = (t, max, sz, wt, fam) => { do { x.font = `${wt} ${sz}px ${fam}`; sz -= 2; } while (x.measureText(t).width > max && sz > 18); };
+  x.fillStyle = '#fff'; x.textBaseline = 'alphabetic'; const q = m.text || JLQ; fit(q, W - 2 * P, 54, 800, 'Unbounded, sans-serif'); x.fillText(q, P, 118);
+  [[a, P, J.a], [b, P + w + g, J.b]].forEach(([im, px, who]) => {
+    x.save(); x.beginPath(); x.roundRect ? x.roundRect(px, y, w, h, 40) : x.rect(px, y, w, h); x.clip(); const k = Math.max(w / im.width, h / im.height), iw = im.width * k, ih = im.height * k; x.drawImage(im, px + (w - iw) / 2, y + (h - ih) / 2, iw, ih); x.restore();
+    const n = String((user(who) || {}).name || '?').split(' ')[0]; x.fillStyle = '#fff'; fit(n, w - 20, 40, 800, 'Manrope, sans-serif'); x.fillText(n, px + 6, y + h + 62);
+  });
+  x.fillStyle = '#8b8b90'; x.font = '700 32px Manrope, sans-serif'; x.fillText(uzDate(m.t), P + 6, H - 52);
+  x.textAlign = 'right'; x.fillStyle = '#fff'; x.font = '800 34px Unbounded, sans-serif'; const uz = x.measureText('uz').width; x.fillText('uz', W - P, H - 52); const lw = x.measureText('Lahzam').width; x.fillText('Lahzam', W - P - uz - 20, H - 52); x.fillStyle = '#FF5A1F'; x.beginPath(); x.arc(W - P - uz - 9, H - 57, 6, 0, 7); x.fill();
+  return new Promise((ok, no) => cv.toBlob(z => z ? ok(z) : no(new Error('jl')), 'image/jpeg', .93));
+}
+async function jlOut(el, share) {
+  const m = jlOf(el.dataset.c, el.dataset.m); if (!m) return; el.disabled = true;
+  try { const b = await jlImage(m), n = 'juft-lahza-' + Date.now() + '.jpg', f = new File([b], n, { type: 'image/jpeg' }); if (share && navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], text: 'Juft lahza — lahzam.uz' }); else await saveBlob(b, n); }
+  catch (e) { if (!e || e.name !== 'AbortError') toast('Rasmni tayyorlab bo‘lmadi', true); }
+  el.disabled = false;
+}
+
 /* 📋 Rasmni nusxalash: buferga PNG qilib yoziladi; bo'lmasa — ulashish yoki yuklab olish */
 async function imgPng(src) {
   const get = async u => { const r = await fetch(u, { mode: 'cors', credentials: /^\/|^https:\/\/app\.lahzam\.uz/.test(u) ? 'include' : 'omit' }); if (!r.ok) throw new Error('http'); return r.blob(); };
@@ -4849,20 +5055,11 @@ if (route()[0] === 'reels') render();
 
 })();
 
-/* 🖱 Glitch uchqun kursor: sichqoncha bilan ishlaydigan kompyuterlarda. Bosiladigan joyda glitch kvadrat, harakatda uchqunlar, bosganda glitch portlash */
+/* 🖱 Glitch uchqun kursor: sichqoncha bilan ishlaydigan kompyuterlarda. Strelka hamma joyda bir xil (tugma ustida ham), harakatda uchqunlar, bosganda glitch portlash */
 (() => {
   const fine = matchMedia('(hover:hover) and (pointer:fine)'); if (!fine.matches) return;
   const root = document.documentElement; root.classList.add('gcur');
-  const PTR = 'a,button,[data-act],label,summary,select,[role=button],[role=tab],[role=menuitem]';
-  let lastT = null;
-  document.addEventListener('pointerover', e => {
-    if (e.pointerType !== 'mouse' || e.target === lastT) return; lastT = e.target;
-    root.classList.remove('gptr');
-    const t = e.target; if (!(t instanceof Element)) return;
-    if (t.closest('input,textarea,[contenteditable=true]')) return;
-    if (t.closest(PTR) || getComputedStyle(t).cursor === 'pointer') root.classList.add('gptr');
-  }, true);
-  document.addEventListener('pointerleave', () => root.classList.remove('gptr'));
+  const PTR = 'a,button,[data-act],label,summary,select,[role=button],[role=tab],[role=menuitem]'; // bosilganda uchqun ko'proq
   const RM = matchMedia('(prefers-reduced-motion: reduce)');
   const cv = document.createElement('canvas'); cv.id = 'gspark'; cv.setAttribute('aria-hidden', 'true'); document.body.appendChild(cv);
   const cx = cv.getContext('2d'), Q = [], C = ['#00F0FF', '#FF2BD6', '#FF5A1F', '#FFB020', '#ffffff'];
@@ -4882,4 +5079,18 @@ if (route()[0] === 'reels') render();
   addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || RM.matches) return; const sp = lx == null ? 0 : Math.hypot(e.clientX - lx, e.clientY - ly); lx = e.clientX; ly = e.clientY; emit(lx, ly, 1 + Math.min(4, sp / 8 | 0), false); }, { passive: true });
   addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || RM.matches) return; emit(e.clientX, e.clientY, e.target instanceof Element && e.target.closest(PTR) ? 46 : 18, true); }, { passive: true });
   document.addEventListener('mouseleave', () => { lx = ly = null; });
+})();
+
+/* 👆 Har bir tugma bosilganda silliq "cho'kadi" va qaytadi (tez bosishda ham ko'rinadi). transform'ga tegmaydi — `scale` alohida xususiyat */
+(() => {
+  if (!Element.prototype.animate || !CSS.supports('scale', '1') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  document.documentElement.classList.add('prs');
+  const SEL = 'button,.btn,.pill,.ibtn,[data-act],a[data-link],label.cam,.chip,summary', NO = '.xo-c,.mn-c,.tet-pad *,.scrim,.dock *,video,.rl-s,#mctx-dim,[data-noprs]'; let P = null;
+  const end = () => { if (!P) return; const p = P; P = null; const wait = Math.max(0, 90 - (performance.now() - p.t)); setTimeout(() => { const s = getComputedStyle(p.el).scale; p.a.cancel(); p.el.animate([{ scale: s === 'none' ? 1 : s }, { scale: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }); }, wait); };
+  document.addEventListener('pointerdown', e => {
+    if (e.button) return; const el = e.target.closest && e.target.closest(SEL); if (!el || el.disabled || el.matches(NO) || el.closest('.scrim') === el) return; end();
+    const r = el.getBoundingClientRect(); if (r.height > 460) return; const k = r.width > 300 ? .98 : r.width > 120 ? .96 : .9;
+    P = { el, t: performance.now(), a: el.animate([{ scale: 1 }, { scale: k }], { duration: 110, easing: 'ease-out', fill: 'forwards' }) };
+  }, { passive: true, capture: true });
+  ['pointerup', 'pointercancel', 'blur'].forEach(v => addEventListener(v, end, { passive: true, capture: true }));
 })();
