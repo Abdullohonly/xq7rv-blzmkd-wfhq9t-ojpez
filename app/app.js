@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.84.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.84.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -2701,7 +2701,11 @@ document.addEventListener('contextmenu', e => { const mEl = e.target.closest('#m
   document.addEventListener('touchmove', e => { if (t && Math.hypot(e.touches[0].clientX - sx, e.touches[0].clientY - sy) > 8) { clearTimeout(t); t = null; } }, { passive: true });
   ['touchend', 'touchcancel', 'scroll'].forEach(ev => document.addEventListener(ev, () => { clearTimeout(t); t = null; }, { passive: true, capture: true }));
 })();
-let LP_FIRED = 0;
+let LP_FIRED = 0, LP_TS = 0, CLICK_BLOCK = 0;
+// ✋ Bosib turilgandan keyin barmoq qo'yib yuborilganda brauzer "click" yuboradi: u ochilgan menyudagi reaksiyani o'zi bosib yubormasin
+addEventListener('touchstart', () => { LP_TS = Date.now(); }, { capture: true, passive: true });
+addEventListener('touchend', () => { if (LP_FIRED >= LP_TS) CLICK_BLOCK = Date.now() + 450; }, { capture: true, passive: true });
+addEventListener('click', e => { if (Date.now() < CLICK_BLOCK) { CLICK_BLOCK = 0; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 
 /* 💬 Chatlar ro'yxati: chat ustida o'ng tugma / bosib turish → ovozsiz, tozalash, o'chirish, chiqish */
 function chatCtx(row, px, py) {
