@@ -2666,7 +2666,9 @@ html .dock .nav-ind{will-change:transform;border-radius:999px}
 .cin-row .round.mic{display:none}
 .cin-row:has(#msg-in:placeholder-shown) .round:not(.mic){display:none}
 .cin-row:has(#msg-in:placeholder-shown) .round.mic{display:flex}
-.chat-in{position:relative}
+/* .chat-in position:fixed (o'zgarmaydi) — #vrec uning ichida joylashadi */
+.chat-in{bottom:var(--kb,0px)}
+.center .chat-in{bottom:0}
 #vrec{position:absolute;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:5;display:flex;align-items:center;gap:10px;height:56px;padding:0 6px 0 8px;border-radius:28px;background:var(--card);box-shadow:0 8px 24px rgba(0,0,0,.25),inset 0 0 0 1px var(--line);animation:mcIn .16s var(--ez-in)}
 #vrec .vr-x{width:40px;height:40px;border:0;border-radius:50%;background:var(--soft);color:var(--ink);font-size:16px;cursor:pointer}
 #vrec .vr-dot{width:10px;height:10px;border-radius:50%;background:#ef4444;animation:vrB 1s ease-in-out infinite}@keyframes vrB{50%{opacity:.3}}
@@ -2846,3 +2848,53 @@ article.card[data-post] .txt,article[data-post] .txt{font-weight:600;letter-spac
 .pv-fsb{position:absolute;top:10px;left:10px;z-index:2;width:36px;height:36px;border-radius:50%;border:0;padding:0;color:#fff;background:rgba(10,10,12,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;transition:opacity .2s}
 .pvid:hover .pv-fsb,.pv-fsb:focus-visible{opacity:1}
 @media (hover:none){.pv-fsb{display:none}}
+
+/* 🌙 v1.85.0 — chat: tungi ko'rinish (tog', ko'l, oy). Pufakchalar shaffof to'q, o'zimniki — to'q sariq */
+.chatv.chatv.chatv.chatv{--ink:#EEF1F8;--mute:#9AA6C0;--card:rgba(19,26,45,.86);--soft:rgba(255,255,255,.08);--line:rgba(255,255,255,.08);color:#EEF1F8;color-scheme:dark}
+html:not([data-cbg]) .chatv.chatv.chatv.chatv,html[data-cbg=""] .chatv.chatv.chatv.chatv{background:none!important}
+html:not([data-cbg]) .chatv.chatv.chatv.chatv::before,html[data-cbg=""] .chatv.chatv.chatv.chatv::before{content:"";position:fixed;inset:0;z-index:-1;background:#0b1224 url(/chat-bg.svg) center bottom/cover no-repeat;pointer-events:none}
+html:not([data-cbg]):has(.chatv):not(:has(.desk)),html[data-cbg=""]:has(.chatv):not(:has(.desk)){background:#0b1224!important}
+html:not([data-cbg]):not(:has(.desk)) body:has(.chatv),html[data-cbg=""]:not(:has(.desk)) body:has(.chatv),html:not([data-cbg]):not(:has(.desk)) #app:has(.chatv),html[data-cbg=""]:not(:has(.desk)) #app:has(.chatv){background:transparent!important}
+.desk-chat .chatv.chatv.chatv.chatv::before{display:none}
+html:not([data-cbg]) .desk-chat .center::before,html[data-cbg=""] .desk-chat .center::before{content:"";position:fixed;top:0;bottom:0;right:0;left:calc(var(--dc1) + var(--dc2));background:#0b1224 url(/chat-bg.svg) center bottom/cover no-repeat!important;pointer-events:none}
+.chatv.chatv.chatv.chatv .chat-top.chat-top{background:rgba(9,14,30,.72)!important;color:#fff!important;-webkit-backdrop-filter:blur(18px) saturate(150%)!important;backdrop-filter:blur(18px) saturate(150%)!important;box-shadow:0 1px 0 rgba(255,255,255,.07)!important;border-radius:0!important}
+.chatv.chatv.chatv.chatv .chat-top .ibtn{background:transparent!important;color:#E8ECF5!important;border:0!important;box-shadow:none!important;font-size:20px}
+.chatv.chatv.chatv.chatv .chat-top .ibtn svg{width:22px;height:22px}
+.chatv.chatv.chatv.chatv .chat-top .ibtn:active{background:rgba(255,255,255,.1)}
+.chatv.chatv.chatv.chatv .chat-top .av{box-shadow:0 0 0 2px rgba(255,255,255,.12)}
+.chatv.chatv.chatv.chatv .chat-top .sub-h{color:#B7C0D4!important}
+.chatv.chatv.chatv.chatv .chat-top .on-t{color:#E8ECF5}
+.chatv.chatv.chatv.chatv .chat-top .on-t::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#34D399;margin-right:6px;vertical-align:1px;box-shadow:0 0 0 2px rgba(52,211,153,.18)}
+.chatv.chatv.chatv.chatv .msgs{gap:8px}
+.chatv.chatv.chatv.chatv .m{border-radius:18px;padding:9px 13px 7px;box-shadow:0 6px 18px -10px rgba(0,0,0,.6)}
+.chatv.chatv.chatv.chatv .m.in{background:rgba(17,24,43,.82)!important;color:#EEF1F8!important;border:1px solid rgba(255,255,255,.08);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom-left-radius:18px}
+.chatv.chatv.chatv.chatv .m.out{background:var(--grad)!important;color:#fff!important;border:1px solid rgba(255,255,255,.16);border-bottom-right-radius:18px;box-shadow:0 8px 22px -12px var(--acc)}
+.chatv.chatv.chatv.chatv .m.stkm,.chatv.chatv.chatv.chatv .m.stkm.in,.chatv.chatv.chatv.chatv .m.stkm.out{background:none!important;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.chatv.chatv.chatv.chatv .m .who{color:#F5A577!important}
+.chatv.chatv.chatv.chatv .m .quote{background:rgba(255,255,255,.06)!important;border-left:3px solid #F5A577;border-radius:10px;padding:5px 10px;color:#DCE2EE}
+.chatv.chatv.chatv.chatv .m .quote b{color:#F5A577}
+.chatv.chatv.chatv.chatv .m.out .quote{background:rgba(255,255,255,.16)!important;border-left-color:rgba(255,255,255,.85);color:#fff}
+.chatv.chatv.chatv.chatv .m.out .quote b{color:#fff}
+.chatv.chatv.chatv.chatv .m .mt{color:rgba(238,241,248,.6)!important}
+.chatv.chatv.chatv.chatv .m.out .mt{color:rgba(255,255,255,.78)!important}
+.chatv.chatv.chatv.chatv .m .rx{background:rgba(255,255,255,.07);color:#EEF1F8;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.chatv.chatv.chatv.chatv .m .rx.mine{background:rgba(52,211,153,.12);box-shadow:inset 0 0 0 1.5px rgba(52,211,153,.55)}
+.chatv.chatv.chatv.chatv .m.out .rx{background:rgba(0,0,0,.2);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.chatv.chatv.chatv.chatv .m.out .rx.mine{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.75)}
+.chatv.chatv.chatv.chatv .m a{color:inherit}
+.chatv.chatv.chatv.chatv .m.in a{color:#FFB48A}
+.chatv.chatv.chatv.chatv .day{background:rgba(20,28,50,.8);color:#E6EAF3;border:1px solid rgba(255,255,255,.1);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);font-size:13px;padding:5px 16px}
+.chatv.chatv.chatv.chatv .sys,.chatv.chatv.chatv.chatv .m.sys{background:rgba(20,28,50,.72)!important;color:#CBD3E2!important}
+.chatv.chatv.chatv.chatv .m-rep{background:rgba(17,24,43,.85);color:#E8ECF5;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.chatv.chatv.chatv.chatv #tobot{background:rgba(17,24,43,.9);color:#E8ECF5}
+.chatv.chatv.chatv.chatv .pinbar{background:rgba(17,24,43,.82)!important;color:#EEF1F8;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.chatv.chatv.chatv.chatv .chat-in.chat-in{background:rgba(9,14,30,.8)!important;-webkit-backdrop-filter:blur(20px) saturate(150%)!important;backdrop-filter:blur(20px) saturate(150%)!important;box-shadow:0 -1px 0 rgba(255,255,255,.07)!important;color:#EEF1F8}
+.chatv.chatv.chatv.chatv .cin-field{background:rgba(255,255,255,.06)!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)!important;border:0}
+.chatv.chatv.chatv.chatv #msg-in{color:#EEF1F8;background:transparent}
+.chatv.chatv.chatv.chatv #msg-in::placeholder{color:#8C97B0}
+.chatv.chatv.chatv.chatv .cin-ic{color:#B7C0D4}
+.chatv.chatv.chatv.chatv .chat-in .round{background:var(--grad)!important;color:#fff!important;box-shadow:0 8px 20px -8px var(--acc)}
+.chatv.chatv.chatv.chatv .dm-warn{background:rgba(255,255,255,.06);color:#C9D1E0}
+.chatv.chatv.chatv.chatv .csearch input{background:rgba(255,255,255,.07);color:#EEF1F8}
+.desk-chat .chatv.chatv.chatv.chatv .chat-in .cin-row{background:rgba(9,14,30,.82);border-color:rgba(255,255,255,.08)}
+.desk-chat .chatv.chatv.chatv.chatv .chat-in.chat-in{background:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important}

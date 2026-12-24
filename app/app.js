@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.84.3'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.85.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -174,7 +174,7 @@ async function sync(force) {
   const upd = { me: r.me };
   if ('users' in r) upd.users = r.users; if ('follows' in r) upd.follows = r.follows; if ('stars' in r) upd.stars = r.stars || {};
   if ('posts' in r) upd.posts = r.posts; if ('daily' in r) upd.daily = r.daily || []; if ('dq' in r) upd.dq = r.dq || null;
-  if ('lv' in r) upd.lv = r.lv || null; if ('chats' in r) { const old = new Map((DB.chats || []).map(c => [c.id, c])); GONE.forEach((t, k) => { if (Date.now() - t > 120000) GONE.delete(k); }); r.chats.forEach(c => { if (!('msgs' in c) || c.msgs === undefined) { const o = old.get(c.id); c.msgs = o ? o.msgs : []; if (o && c.mf === undefined) c.mf = o.mf; } else { const o = old.get(c.id), tm = o ? o.msgs.filter(m => m.tmp && Date.now() - m.t < 60e3 && !c.msgs.some(n => n.uid === m.uid && n.text === m.text && Math.abs(n.t - m.t) < 120e3)) : []; if (tm.length) c.msgs = c.msgs.concat(tm); } if (GONE.size && c.msgs) c.msgs = c.msgs.filter(m => !GONE.has(m.id)); if (RXP.size && c.msgs) c.msgs.forEach(m => { const p = RXP.get(m.id); if (p && Date.now() - p.t < 15000) m.reacts = JSON.parse(JSON.stringify(p.r)); }); }); upd.chats = r.chats; if (old.size) setTimeout(() => inAppNotify(old, r.chats), 0); } // xabarlar o'zgarmagan bo'lsa server yubormaydi — eskisi qoladi
+  if ('lv' in r) upd.lv = r.lv || null; if ('chats' in r) { const old = new Map((DB.chats || []).map(c => [c.id, c])); GONE.forEach((t, k) => { if (Date.now() - t > 120000) GONE.delete(k); }); r.chats.forEach(c => { if (!('msgs' in c) || c.msgs === undefined) { const o = old.get(c.id); c.msgs = o ? o.msgs : []; if (o && c.mf === undefined) c.mf = o.mf; } else { const o = old.get(c.id), oid = o ? new Set(o.msgs.map(x => x.id)) : new Set(), tm = o ? o.msgs.filter(m => m.tmp && Date.now() - m.t < 60e3 && !c.msgs.some(n => n.uid === m.uid && (n.text || '') === (m.text || '') && (Math.abs(n.t - m.t) < 120e3 || SENT_IDS.has(n.id) || !oid.has(n.id)))) : []; /* 💬 telefon soati noto'g'ri bo'lsa ham yuborilgan xabar 2 ta bo'lib ko'rinmaydi */ if (tm.length) c.msgs = c.msgs.concat(tm); } if (GONE.size && c.msgs) c.msgs = c.msgs.filter(m => !GONE.has(m.id)); if (RXP.size && c.msgs) c.msgs.forEach(m => { const p = RXP.get(m.id); if (p && Date.now() - p.t < 15000) m.reacts = JSON.parse(JSON.stringify(p.r)); }); }); upd.chats = r.chats; if (old.size) setTimeout(() => inAppNotify(old, r.chats), 0); } // xabarlar o'zgarmagan bo'lsa server yubormaydi — eskisi qoladi
   if ('notifs' in r) upd.notifs = r.notifs.map(n => ({ ...n, to: r.me }));
   if ('my' in r && r.my && JSON.stringify(r.my) !== JSON.stringify(DB.my || null)) upd.my = r.my;
   if (Object.keys(upd).length === 1 && DB.me === r.me && !force) return;
@@ -634,11 +634,13 @@ let PICK_AT = 0;
 document.addEventListener('click', e => { const t = e.target; if (!t || !t.closest) return; const l = t.closest('label[for]'), f = t.closest('input[type=file]') || (l && document.getElementById(l.htmlFor)); if (f && f.type === 'file') PICK_AT = Date.now(); }, true);
 document.addEventListener('change', e => { if (e.target && e.target.type === 'file') PICK_AT = Date.now() - 100000; }, true);
 const noReload = () => Date.now() - PICK_AT < 120000 || busy(); // kamera/galereya ochiq: yangilanish kutadi (chizish to'xtamaydi)
-const busy = () => { const a = document.activeElement; return !!(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && (a.value || a.id === 'reply-text')) || /* 💬 javob maydoni bosilgan bo'lsa (bo'sh bo'lsa ham) sahifa qayta chizilmaydi — klaviatura yopilmasin */ !!$('#modal-root').innerHTML || !!document.querySelector('.rx-bar, #cmp-layer, #mctx, #lb, #vrec, #cam, #vfs'); };
+const busy = () => { const a = document.activeElement; return !!(a && (/TEXTAREA|SELECT/.test(a.tagName) || a.tagName === 'INPUT' && /^(text|search|email|url|tel|number|password|)$/.test(a.type || '')) && (a.value || a.id === 'reply-text' || a.id === 'q-in' || matchMedia('(pointer:coarse)').matches)) || /* 💬 javob maydoni bosilgan bo'lsa (bo'sh bo'lsa ham) sahifa qayta chizilmaydi — klaviatura yopilmasin */ !!$('#modal-root').innerHTML || !!document.querySelector('.rx-bar, #cmp-layer, #mctx, #lb, #vrec, #cam, #vfs'); };
 document.addEventListener('focusout', () => setTimeout(() => { if (SYNC.pending && !busy()) { SYNC.pending = false; softRender(); } }, 300));
 // Amal serverga yuboriladi; xato bo'lsa aytiladi va haqiqiy holat qayta olinadi
+const SENT_IDS = new Set(); // 💬 serverga yetib borgan o'z xabarlarim (vaqtinchalik nusxa shu bo'yicha olib tashlanadi)
 async function server(body, okMsg) {
   const r = await api('act', { method: 'POST', body });
+  if (r.ok && r.id && (body.t === 'msg' || body.t === 'fwd')) SENT_IDS.add(String(r.id));
   if (r.status === 503 && r.error === 'maint') setMaint(r.maint);
   if (!r.ok) { toast(r.message || (r.status === 0 ? 'Internetga ulanib bo‘lmadi' : 'Bajarilmadi, qayta urinib ko‘ring'), true); if (r.status === 401 && r.error === 'auth') { adoptSession(null); go('/kirish'); return r; } }
   else if (okMsg) toast(okMsg);
@@ -2790,7 +2792,7 @@ function chat(id) {
     <div class="chat-top"><button class="ibtn" data-act="back" aria-label="Orqaga">${I.back}</button>
       <a href="${link}" data-link class="row" style="text-decoration:none;color:#fff;gap:10px;flex:1;min-width:0">${chatAv(c, u, 42)}
       <span style="min-width:0"><b style="display:block;font-family:var(--head);font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${title}</b><span class="sub-h" id="chat-sub" style="font-size:13px">${sub}</span></span></a>
-      ${isSaved(c) ? '' : `<button class="ibtn" data-act="mute" data-id="${c.id}" aria-label="${c.muted ? 'Bildirishnomalarni yoqish' : 'Ovozsiz qilish'}" aria-pressed="${!!c.muted}">${c.muted ? '🔕' : '🔔'}</button>`}
+      ${isSaved(c) ? '' : `<button class="ibtn" data-act="mute" data-id="${c.id}" aria-label="${c.muted ? 'Bildirishnomalarni yoqish' : 'Ovozsiz qilish'}" aria-pressed="${!!c.muted}">${c.muted ? I.bell.replace('</svg>', '<path d="M3 3l18 18"/></svg>') : I.bell}</button>`}
       <button class="ibtn" data-act="chatsearch" aria-label="Chatda qidirish" aria-pressed="${CH.search}">${I.search}</button>${dmPeer && !dmPeer.system ? `<button class="ibtn" data-act="dmmenu" data-id="${dmPeer.id}" data-c="${c.id}" aria-label="Boshqa amallar">⋯</button>` : ''}</div>
     ${CH.search ? `<label class="csearch"><span class="sr">Chatda qidirish</span><input id="cq" autocomplete="off" placeholder="Xabarlardan qidirish…" value="${esc(CH.q)}"></label>` : ''}
     ${c.tour ? tourBar(c) : ''}
