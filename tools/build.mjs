@@ -5,7 +5,7 @@ import { readFile, writeFile, copyFile, cp } from 'node:fs/promises';
 import { join } from 'node:path';
 const src = process.argv[2]; if (!src) { console.error('manba papka kerak'); process.exit(1); }
 const JS = ['app.js', 'boot.js', 'docs.js', 'flappy.js', 'tetris.js', 'game2048.js', 'mines.js', 'xo.js', 'stickers.js', 'sw.js'];
-const COPY = ['qrcode.js', 'index.html', 'version.json', 'sitemap.xml', 'robots.txt'];
+const COPY = ['qrcode.js', 'index.html', 'version.json', 'sitemap.xml', 'robots.txt', 'chat-bg.svg'];
 let a = 0, b = 0;
 for (const f of JS) {
   const code = await readFile(join(src, f), 'utf8');
