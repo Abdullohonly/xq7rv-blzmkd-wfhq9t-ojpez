@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.85.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.85.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -1325,7 +1325,7 @@ function render() {
   ctxClose();
   document.documentElement.dataset.theme = DB.theme; glassApply(); if (DB.script && !SCR_ON) { SCR_ON = 1; queueMicrotask(scrApply); }
   document.documentElement.dataset.fs = DB.fs || 'md';
-  { let a = '', cb = ''; try { a = localStorage.getItem('lz_acc') || ''; cb = localStorage.getItem('lz_cbg') || ''; } catch (e) {} const pl = !!(me() && me().star); if (a === 'olov') a = ''; document.documentElement.dataset.acc = pl && a !== 'mono' ? a : ''; document.documentElement.classList.toggle('mono', pl && a === 'mono') /* 🎨 v1.83: standart — «Asl Lahzam» (olov rang), Oq-qora — tanlov */; document.documentElement.dataset.cbg = pl ? cb : ''; }
+  { let a = '', cb = ''; try { if (!localStorage.getItem('lz_cbg85')) { localStorage.setItem('lz_cbg85', '1'); localStorage.removeItem('lz_cbg'); } /* 🌙 v1.85: hamma yangi tungi fonni ko'radi (keyin xohlasa boshqasini tanlaydi) */ a = localStorage.getItem('lz_acc') || ''; cb = localStorage.getItem('lz_cbg') || ''; } catch (e) {} const pl = !!(me() && me().star); if (a === 'olov') a = ''; document.documentElement.dataset.acc = pl && a !== 'mono' ? a : ''; document.documentElement.classList.toggle('mono', pl && a === 'mono') /* 🎨 v1.83: standart — «Asl Lahzam» (olov rang), Oq-qora — tanlov */; document.documentElement.dataset.cbg = pl ? cb : ''; }
   const [name, arg] = route();
   if (me() && me().blocked) { DB.me = null; save(); toast('Xatolik yuz berdi', true); }
   // 👋 Mehmon profil yoki post havolasini ochsa: ma'lumot faqat kirganlarga, shuning uchun 404 emas, kirish sahifasi (profil egasi rasmi bilan)
@@ -1914,7 +1914,7 @@ function statsPage() {
     <button class="btn ghost full" data-act="restats">↻ Yangilash</button></div></div>`;
 }
 const ACCS = [['', 'Asl Lahzam', '#FF5A1F'], ['mono', 'Oq-qora', '#111111'], ['kok', 'Ko‘k', '#2F6BFF'], ['binafsha', 'Binafsha', '#7C3AED'], ['zumrad', 'Zumrad', '#0E9F6E'], ['pushti', 'Pushti', '#E8457A'], ['tilla', 'Tilla', '#C8901E'], ['qora', 'Qora', '#1F1F24']];
-const CBGS = [['', 'Oddiy', 'var(--bg)'], ['tong', 'Tong', 'linear-gradient(160deg,#FFE3C7,#FFC3D8)'], ['dengiz', 'Dengiz', 'linear-gradient(160deg,#BFE6FF,#C9D4FF)'], ['bog', 'Bog‘', 'linear-gradient(160deg,#D2F5DC,#FFF3C2)'], ['shom', 'Shom', 'linear-gradient(160deg,#3A1C5C,#C2410C)'], ['tun', 'Tun', 'linear-gradient(160deg,#0B1A33,#2A1150)'], ['tilla', 'Tilla', 'linear-gradient(160deg,#3A2C0C,#C8901E)']];
+const CBGS = [['', 'Tungi tog‘', '#0b1224 url(/chat-bg.svg) center bottom/cover'], ['tong', 'Tong', 'linear-gradient(160deg,#FFE3C7,#FFC3D8)'], ['dengiz', 'Dengiz', 'linear-gradient(160deg,#BFE6FF,#C9D4FF)'], ['bog', 'Bog‘', 'linear-gradient(160deg,#D2F5DC,#FFF3C2)'], ['shom', 'Shom', 'linear-gradient(160deg,#3A1C5C,#C2410C)'], ['tun', 'Tun', 'linear-gradient(160deg,#0B1A33,#2A1150)'], ['tilla', 'Tilla', 'linear-gradient(160deg,#3A2C0C,#C8901E)']];
 // ✦ Lahzam+: ilova rangi va chat foni (shu qurilmada saqlanadi)
 function plusLooks() {
   let a = '', cb = ''; try { a = localStorage.getItem('lz_acc') || ''; cb = localStorage.getItem('lz_cbg') || ''; } catch (e) {}
@@ -2788,7 +2788,7 @@ function chat(id) {
   const editing = CH.edit && c.msgs.find(m => m.id === CH.edit), replying = CH.reply && c.msgs.find(m => m.id === CH.reply);
   const bar = editing ? `<div class="cbar"><span>✏️ <b>Tahrirlash</b><em>${esc(msgPreview(editing)).slice(0, 80)}</em></span><button type="button" data-act="cancelbar" aria-label="Bekor qilish">✕</button></div>`
     : replying ? `<div class="cbar"><span data-act="jump" data-m="${replying.id}" style="cursor:pointer" title="Xabarga o‘tish">↩️ <b>${esc(user(replying.uid).name)}</b><em>${esc(msgPreview(replying)).slice(0, 80)}</em></span><button type="button" data-act="cancelbar" aria-label="Bekor qilish">✕</button></div>` : '';
-  return `<div class="shell chatv" style="padding-bottom:0">
+  return `<div class="shell chatv" style="padding-bottom:0"><div class="chat-scene" aria-hidden="true"></div>
     <div class="chat-top"><button class="ibtn" data-act="back" aria-label="Orqaga">${I.back}</button>
       <a href="${link}" data-link class="row" style="text-decoration:none;color:#fff;gap:10px;flex:1;min-width:0">${chatAv(c, u, 42)}
       <span style="min-width:0"><b style="display:block;font-family:var(--head);font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${title}</b><span class="sub-h" id="chat-sub" style="font-size:13px">${sub}</span></span></a>

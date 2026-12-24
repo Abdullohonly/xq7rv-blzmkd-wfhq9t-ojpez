@@ -2852,10 +2852,10 @@ article.card[data-post] .txt,article[data-post] .txt{font-weight:600;letter-spac
 /* 🌙 v1.85.0 — chat: tungi ko'rinish (tog', ko'l, oy). Pufakchalar shaffof to'q, o'zimniki — to'q sariq */
 .chatv.chatv.chatv.chatv{--ink:#EEF1F8;--mute:#9AA6C0;--card:rgba(19,26,45,.86);--soft:rgba(255,255,255,.08);--line:rgba(255,255,255,.08);color:#EEF1F8;color-scheme:dark}
 html:not([data-cbg]) .chatv.chatv.chatv.chatv,html[data-cbg=""] .chatv.chatv.chatv.chatv{background:none!important}
-html:not([data-cbg]) .chatv.chatv.chatv.chatv::before,html[data-cbg=""] .chatv.chatv.chatv.chatv::before{content:"";position:fixed;inset:0;z-index:-1;background:#0b1224 url(/chat-bg.svg) center bottom/cover no-repeat;pointer-events:none}
-html:not([data-cbg]):has(.chatv):not(:has(.desk)),html[data-cbg=""]:has(.chatv):not(:has(.desk)){background:#0b1224!important}
-html:not([data-cbg]):not(:has(.desk)) body:has(.chatv),html[data-cbg=""]:not(:has(.desk)) body:has(.chatv),html:not([data-cbg]):not(:has(.desk)) #app:has(.chatv),html[data-cbg=""]:not(:has(.desk)) #app:has(.chatv){background:transparent!important}
-.desk-chat .chatv.chatv.chatv.chatv::before{display:none}
+.chat-scene{display:none}
+html:not([data-cbg]) .chatv .chat-scene,html[data-cbg=""] .chatv .chat-scene{display:block;position:fixed;inset:0;z-index:0;background:#0b1224 url(/chat-bg.svg) center bottom/cover no-repeat;pointer-events:none}
+.chatv.chatv.chatv.chatv>:not(.chat-scene):not(.chat-top):not(.chat-in):not(#tobot){position:relative;z-index:1}
+.desk-chat .chatv .chat-scene{display:none!important}
 html:not([data-cbg]) .desk-chat .center::before,html[data-cbg=""] .desk-chat .center::before{content:"";position:fixed;top:0;bottom:0;right:0;left:calc(var(--dc1) + var(--dc2));background:#0b1224 url(/chat-bg.svg) center bottom/cover no-repeat!important;pointer-events:none}
 .chatv.chatv.chatv.chatv .chat-top.chat-top{background:rgba(9,14,30,.72)!important;color:#fff!important;-webkit-backdrop-filter:blur(18px) saturate(150%)!important;backdrop-filter:blur(18px) saturate(150%)!important;box-shadow:0 1px 0 rgba(255,255,255,.07)!important;border-radius:0!important}
 .chatv.chatv.chatv.chatv .chat-top .ibtn{background:transparent!important;color:#E8ECF5!important;border:0!important;box-shadow:none!important;font-size:20px}
