@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.86.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.86.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -616,8 +616,10 @@ const GONE = new Map(); // 🗑 o'chirilgan xabarlar: eski (yo'lda qolgan) sync 
 // ⬇️ eski xabarlarni o'qiyotganda: pastda yangi xabarlar soni bilan tugma
 function toBot() { const b = $('#tobot'); if (!b) return; const gap = document.body.scrollHeight - innerHeight - scrollY; if (gap < 160) CH.un = 0; const show = gap > 700 || (CH.un > 0 && gap >= 160); b.classList.toggle('on', show); b.tabIndex = show ? 0 : -1; const n = b.querySelector('b'); n.hidden = !CH.un; n.textContent = CH.un > 99 ? '99+' : CH.un || ''; b.setAttribute('aria-label', CH.un ? CH.un + ' ta yangi xabar, pastga tushish' : 'Pastga tushish'); }
 { let q = 0; addEventListener('scroll', () => { if (!q && CH.cid && route()[0] === 'chat') q = requestAnimationFrame(() => { q = 0; toBot(); }); }, { passive: true }); }
+let QUIET_UNTIL = 0; // 👆 tugma joyida o'zgargan bo'lsa (obuna, like) — keyingi sync sahifani qayta chizmaydi
 function softRender() {
   if (dragBusy()) { RENDER_PEND = true; return; }
+  if (Date.now() < QUIET_UNTIL && route()[0] !== 'chat') return;
   const name = route()[0];
   if (name === 'chat') {
     const box = $('#msgs'), c = DB.chats.find(x => x.id === CH.cid);
@@ -983,6 +985,7 @@ function vtRun(fn, back, to) {
   if (VTX) try { VTX.skipTransition(); } catch (e) {}
   const was = PG.last || n0;
   html.dataset.vt = 'on';
+  document.querySelectorAll('.dock > .nav-ind').forEach(x => { x.style.visibility = 'hidden'; }); // 💧 eski suratda linza qolmasin — faqat yangisi suriladi (ikkita bo'lib ko'rinmaydi)
   const t = VTX = document.startViewTransition(() => { try { fn(); } catch (e) { console.error(e); } const nm = PG.last; html.dataset.vt = NAV_ORDER.includes(was) && NAV_ORDER.includes(nm) && was !== nm ? 'tab' : back ? 'back' : 'fwd'; });
   const end = () => { if (VTX === t) { VTX = null; delete html.dataset.vt; } };
   t.ready.catch(() => {}); t.finished.then(end, end);
@@ -1343,6 +1346,13 @@ function render() {
   setHTML(app, desk ? deskShell(name, html) : html);
   if (MAINT) setMaint(MAINT); // texnik rejimda /musoojon va /kirish ochiq qoladi
   draftRestore();
+  // 🖥 v1.86.2: kompyuterda chatdan chatga o'tganda o'ng tomon silliq paydo bo'ladi (ro'yxat joyida qoladi)
+  if (desk && name === 'chat' && PG.last === 'chat' && PG.dkc && PG.dkc !== arg && !RMQ.matches) {
+    const ez = 'cubic-bezier(.2,.8,.2,1)';
+    app.querySelectorAll('.center .chat-top').forEach(e => e.animate && e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: ez }));
+    app.querySelectorAll('.center #msgs,.center .chat-in').forEach(e => e.animate && e.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: ez }));
+  }
+  if (name === 'chat') PG.dkc = arg;
   // sahifa almashganda animatsiya: dock bo'yicha o'ngga/chapga, boshqa sahifalar pastdan
   if (PG.last !== name) {
     const a = NAV_ORDER.indexOf(PG.last), b = NAV_ORDER.indexOf(name);
@@ -2329,7 +2339,7 @@ function auth() {
   let adding = null; try { adding = sessionStorage.getItem('lz_adding'); } catch (e) {}
   const w = adding ? null : AUF.w, l = adding || w ? null : auLast(), nm = x => esc(String(x.name || x.u).split(' ')[0]);
   return `<div class="au${w ? ' au-v' : ''}"><div class="au-w">${auScene(w)}<div class="au-ft">
-    ${adding ? `<div class="au-add"><span>Ikkinchi akkaunt qo‘shilmoqda. <b>@${esc(adding)}</b> saqlanib turibdi</span><button type="button" data-act="accback">Bekor qilish</button></div>` : !w && !l ? `<span class="au-gift">${e3('🎁', 22)}Birinchi 200 kishiga 1 oy Lahzam+</span>` : ''}
+    ${adding ? `<div class="au-add"><span>Ikkinchi akkaunt qo‘shilmoqda. <b>@${esc(adding)}</b> saqlanib turibdi</span><button type="button" data-act="accback">Bekor qilish</button></div>` : !w && !l && Date.now() < Date.UTC(2026, 11, 31, 19, 0, 0) ? `<span class="au-gift">${e3('🎁', 22)}Yangi yilgacha qo‘shilganlarga 1 oy Lahzam+</span>` : ''}
     <h1>${w ? nm(w) + ' sizni Lahzam’da kutyapti' : l ? 'Qaytganingizdan xursandmiz!' : 'Lahza hammamizni birlashtiradi'}</h1>
     ${w ? '<p class="au-sb">Kirsangiz, profilini darhol ko‘rasiz</p>' : ''}
     ${l ? `<div class="au-last"><button type="button" data-act="aulast">${auAv(l, 46)}<span><b>${esc(l.name)}</b><small>@${esc(l.u)} bo‘lib davom etish</small></span>${GI('chev', 22)}</button><button type="button" class="au-x" data-act="aulastx" aria-label="Bu akkauntni unutish">${GI('x', 18)}</button></div>` : ''}
@@ -3818,9 +3828,20 @@ document.addEventListener('click', async e => {
       if (route()[0] === 'search') { // 🔍 qidiruvda: tugma joyida o'zgaradi — sahifa tepaga sakramaydi, fokus qidiruv qatoriga qaytmaydi
         save(); const on = isFollowing(u.id, t); el.className = 'btn ' + (on ? 'ghost' : 'ink'); el.textContent = on ? 'Kuzatilmoqda' : 'Kuzatish';
         const cnt = el.closest('.li')?.querySelector('.muted'); if (cnt) cnt.textContent = cnt.textContent.replace(/\d+ kuzatuvchi/, followers(t).length + ' kuzatuvchi');
-        break;
+        if (el.animate) el.animate([{ scale: .9 }, { scale: 1 }], { duration: 260, easing: 'cubic-bezier(.3,1.6,.5,1)' });
+        QUIET_UNTIL = Date.now() + 5000; break;
       }
-      render(); break;
+      // 👆 v1.86.2: ro'yxatlarda (Yangilar, tavsiyalar, reyting) faqat tugmaning o'zi o'zgaradi — sahifa qayta chizilmaydi
+      if (route()[0] !== 'profile' && (el.classList.contains('btn') || el.classList.contains('pill'))) {
+        save(); const on = isFollowing(u.id, t);
+        if (el.classList.contains('pill')) el.classList.toggle('on', on);
+        else { const base = el.dataset.fc || (el.classList.contains('acc') ? 'acc' : 'ink'); el.dataset.fc = base; el.classList.remove('ghost', 'ink', 'acc'); el.classList.add(on ? 'ghost' : base); }
+        el.textContent = on ? 'Kuzatilmoqda' : 'Kuzatish';
+        const cnt = el.closest('.li')?.querySelector('.muted'); if (cnt) cnt.textContent = cnt.textContent.replace(/\d+ kuzatuvchi/, followers(t).length + ' kuzatuvchi');
+        if (el.animate) el.animate([{ scale: .9 }, { scale: 1 }], { duration: 260, easing: 'cubic-bezier(.3,1.6,.5,1)' });
+        QUIET_UNTIL = Date.now() + 5000; break;
+      }
+      softRender(); break;
     }
     case 'dm': {
       const t = +id, ex = DB.chats.find(x => x.type === 'dm' && x.members.includes(u.id) && x.members.includes(t));
@@ -4405,7 +4426,10 @@ document.addEventListener('click', async e => {
     case 'glbgame': GLB.g = id; render(); break;
     case 'qedit': if (!isAdmin()) { toast('🔐 Avval admin sirli frazasini kiriting, keyin ✏️ ni qayta bosing'); go('/musoojon'); break; }
       sheet(`<h2>Kun savolini o‘zgartirish ✏️</h2><form class="stack" data-form="qset"><textarea class="inp" id="qs-t" maxlength="160" style="height:110px;padding:12px 16px" placeholder="Bugungi savol…">${esc(qText())}</textarea><p class="muted" style="margin:0;font-size:13px">Faqat bugungi savol o‘zgaradi. Bo‘sh qoldirsangiz, avtomatik savol qaytadi.</p><button class="btn full">Saqlash</button></form>`); break;
-    case 'qlike': { const a = (DB.daily || []).find(x => x.id === el.dataset.id); if (a) { a.liked = !a.liked; a.likes = (a.likes || 0) + (a.liked ? 1 : -1); if ($('#modal-root .sheet')) sheet(qSheet()); } api('act', { method: 'POST', body: { t: 'qlike', id: el.dataset.id } }).then(() => sync(true)); break; }
+    case 'qlike': { const a = (DB.daily || []).find(x => x.id === el.dataset.id); if (a) { a.liked = !a.liked; a.likes = (a.likes || 0) + (a.liked ? 1 : -1);
+        // 👆 v1.86.2: faqat yurakcha va son o'zgaradi — oyna qayta chizilmaydi
+        el.classList.toggle('on', !!a.liked); el.innerHTML = I.heart(a.liked) + (a.likes || ''); if (el.animate) el.animate([{ scale: .8 }, { scale: 1.12 }, { scale: 1 }], { duration: 320, easing: 'cubic-bezier(.3,1.6,.5,1)' }); save(); }
+      QUIET_UNTIL = Date.now() + 5000; api('act', { method: 'POST', body: { t: 'qlike', id: el.dataset.id } }); break; }
     case 'qdel': { DB.daily = (DB.daily || []).filter(x => x.id !== el.dataset.id); closeSheet(); render(); server({ t: 'qdel', id: el.dataset.id }); break; }
     case 'cd-ins': { const ta = $('#post-text'); if (!ta) break; const v = el.dataset.v, pre = ta.value && !/\s$/.test(ta.value) ? ' ' : ''; ta.value += pre + v; ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); ta.dispatchEvent(new Event('input', { bubbles: true })); break; }
     case 'postimg-x': POSTIMG = POSTIMG2; POSTIMG2 = null; $('#post-prev').innerHTML = pprevHtml(); break;
@@ -5108,13 +5132,17 @@ function updAuto(sec) {
     updGo();
   }, 500);
 }
-let UPD_HID = 0;
+let UPD_HID = 0, UPD_AT0 = 0;
 function updPrompt(v) {
   // ✨ Yangi versiya: pastda “Yangi versiya tayyor” oynasi chiqadi va 10 soniyada o'zi yangilaydi.
   // Yozayotgan bo'lsangiz yoki o'yin/Reels ochiq bo'lsa — tugatguningizcha kutadi. Ilova fonga o'tsa, jimgina yangilanadi.
   if (v) UPD_V = v;
   if (!UPD_HID) { UPD_HID = 1; document.addEventListener('visibilitychange', () => { if (!document.hidden || noReload() || !!document.querySelector('.game-wrap')) return; try { sessionStorage.setItem('lahzam_upd', UPD_V || 'q'); } catch (e) {} location.reload(); }); }
   if (playing()) { clearTimeout(UPD_W); UPD_W = setTimeout(() => updPrompt(''), 3000); return; } // o'yin paytida oyna chiqmaydi
+  // 🔕 v1.86.2: "Yangi versiya" oynasi qayta-qayta chiqmasin — yangilanish sezdirmasdan bo'ladi (boshqa sahifaga o'tganda yoki ilova fonga o'tganda).
+  // Oyna faqat 20 daqiqa davomida jimgina yangilanish imkoni bo'lmasa chiqadi
+  if (!UPD_AT0) UPD_AT0 = Date.now();
+  if (Date.now() - UPD_AT0 < 20 * 60e3) { clearTimeout(UPD_W); UPD_W = setTimeout(() => updPrompt(''), 60e3); return; }
   if (document.getElementById('upd-pr') || UPD_T) return;
   const d = document.createElement('div'); d.id = 'upd-pr'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Yangi versiya');
   d.innerHTML = `<div class="upd-pr-in"><span class="upd-pr-ic">✨</span><span style="flex:1;min-width:0"><b>Yangi versiya tayyor</b><span class="upd-pr-s">${UPD_V ? 'v' + UPD_V + ' · ' : ''}10 soniyada o‘zi yangilanadi</span></span>
@@ -5778,7 +5806,7 @@ if (route()[0] === 'reels') render();
     cx.globalAlpha = 1; if (Q.length) raf = requestAnimationFrame(loop);
   };
   addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || RM.matches) return; const sp = lx == null ? 0 : Math.hypot(e.clientX - lx, e.clientY - ly); lx = e.clientX; ly = e.clientY; emit(lx, ly, 1 + Math.min(4, sp / 8 | 0), false); }, { passive: true });
-  addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || RM.matches) return; emit(e.clientX, e.clientY, e.target instanceof Element && e.target.closest(PTR) ? 46 : 18, true); }, { passive: true });
+  addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || RM.matches) return; emit(e.clientX, e.clientY, e.target instanceof Element && e.target.closest(PTR) ? 14 : 6, true); }, { passive: true }); // 🖱 v1.86.2: bosganda uchqunlar kamroq
   document.addEventListener('mouseleave', () => { lx = ly = null; });
 })();
 

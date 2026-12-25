@@ -24,10 +24,10 @@ export default async function handler(req, res) {
     if (ban) return send(res, 403, { error: 'banned', message: 'Xatolik yuz berdi' });
     const ph = pw === null ? null : await hashPassword(pw);
     const [{ n, real }] = await db`select count(*)::int as n, count(*) filter (where not is_system)::int as real from users`;
-    const promo = real < 200; // 🎁 Birinchi 200 kishiga 1 oy ✦ Lahzam+ bepul
+    const promo = Date.now() < Date.UTC(2026, 11, 31, 19, 0, 0); // 🎁 Yangi yilgacha (2027-yil 1-yanvar 00:00, Toshkent) qo'shilgan hammaga 1 oy ✦ Lahzam+ bepul
     const [u] = await db`insert into users (username, name, email, google_sub, password_hash, photo, color, terms_ver, terms_at, star_until)
       values (${un}, ${nm}, ${t.email}, ${t.sub}, ${ph}, ${t.picture || null}, ${COLORS[n % COLORS.length]}, ${agree === true ? TERMS_VER : 0}, ${agree === true ? new Date().toISOString() : null}, ${promo ? new Date(Date.now() + 30 * 864e5).toISOString() : null}) returning *`;
-    if (promo) try { await db`insert into notifications (user_id, body, link) values (${u.id}, ${'🎁 Siz birinchi 200 kishi qatoridasiz — 1 oy ✦ Lahzam+ bepul sovg‘a qilindi!'}, ${'/plus'})`; } catch (e) {}
+    if (promo) try { await db`insert into notifications (user_id, body, link) values (${u.id}, ${'🎁 Yangi yilgacha qo‘shilganingiz uchun 1 oy ✦ Lahzam+ bepul sovg‘a qilindi!'}, ${'/plus'})`; } catch (e) {}
     // 🔗 Taklif: kim olib kelgan bo'lsa, unga +1 (o'zini o'zi taklif qila olmaydi)
     const rf = String(ref || '').trim().toLowerCase();
     if (/^[a-z0-9_.]{3,32}$/.test(rf) && rf !== un) {
