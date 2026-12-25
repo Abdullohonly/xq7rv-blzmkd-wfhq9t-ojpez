@@ -46,6 +46,13 @@ async function dailyJobs(db, day, lvState) {
     await db`update users set streak = 0 where streak > 0 and (streak_day is null or streak_day < (now() at time zone 'Asia/Tashkent')::date - 3)`;
     await db`update duo_streaks set streak = 0 where status = 'active' and streak > 0 and (day is null or day < (now() at time zone 'Asia/Tashkent')::date - 3)`.catch(() => {});
   }
+  // ✦ Har kuni 10:00 dan keyin: bugun hali javob bermaganlarga "Kun savoli tayyor" bildirishnomasi (bir kunda bir marta)
+  if (hour >= 10 && await once(db, 'dqpush', day)) {
+    const rows = await db`select u.id from users u where not u.is_system and not u.is_blocked and not coalesce(u.notif_off, false)
+      and exists(select 1 from push_subs s where s.user_id = u.id)
+      and not exists(select 1 from daily_answers a where a.user_id = u.id and a.day = (now() at time zone 'Asia/Tashkent')::date)`.catch(() => []);
+    if (rows.length) await pushTo(db, rows.map(r => Number(r.id)), { title: '✦ Kun savoli tayyor!', body: 'Bugungi savolga javob bering, boshqalar nima deganini ko‘ring va olovingizni saqlang 🔥', url: '/', tag: 'dq' + day }).catch(() => {});
+  }
   // 🔥 20:00 dan keyin: seriyasi bugun tugaydiganlarga eslatma (oxirgi javobdan beri 2 kun o'tkazib yuborilgan — bugun oxirgi imkoniyat)
   if (hour >= 20 && await once(db, 'streak', day)) {
     const rows = await db`select id, streak from users where not is_system and not is_blocked and streak >= 1
@@ -360,7 +367,7 @@ export default async function handler(req, res) {
         };
       }),
       dq: !need('d') ? undefined : dq[0] ? dq[0].body : null,
-      daily: !need('d') ? undefined : daily.map(d => ({ id: 'q' + d.id, uid: Number(d.user_id), text: d.body, t: ms(d.created_at), likes: d.likes, liked: d.liked || undefined })),
+      daily: !need('d') ? undefined : (() => { const mine = daily.some(d => Number(d.user_id) === uid); /* 🔒 o'zi javob bermaguncha boshqalarning javob matni yuborilmaydi */ return daily.map(d => ({ id: 'q' + d.id, uid: Number(d.user_id), text: mine || Number(d.user_id) === uid ? d.body : '', n: mine ? undefined : String(d.body || '').length, t: ms(d.created_at), likes: d.likes, liked: d.liked || undefined })); })(),
       notifs: !need('n') ? undefined : notifs.map(n => ({ id: 'n' + n.id, text: n.body, link: n.link, read: n.is_read, t: ms(n.created_at) })),
       stars: !need('s') ? undefined : Object.fromEntries(stars.map(s => [Number(s.receiver), { all: s.total, week: s.week }])),
       my: { blocks: myRel.filter(r => r.k === 'b').map(r => Number(r.id)), blockedBy: myRel.filter(r => r.k === 'B').map(r => Number(r.id)), contacts: Object.fromEntries(myRel.filter(r => r.k === 'c').map(r => [Number(r.id), r.n])),

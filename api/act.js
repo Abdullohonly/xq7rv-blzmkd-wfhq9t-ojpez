@@ -71,11 +71,12 @@ export default async function handler(req, res) {
   if (res && !res.req) res.req = req; // send() yozishni aniqlashi uchun (kesh versiyasi)
   if (req.method !== 'POST') return send(res, 405, { error: 'method' });
   if (!sameOrigin(req)) return send(res, 403, { error: 'origin' });
+  let euid = null; const eb = req.body || {};
   try {
     const me = await currentUser(req);
     if (!me) return send(res, 401, { error: 'auth', message: 'Avval kiring' });
     const db = sql(), uid = Number(me.id), b = req.body || {}, t = String(b.t || '');
-    const admin = isAdminEmail(me.email) && hasAdminPass(req, me);
+    const admin = isAdminEmail(me.email) && hasAdminPass(req, me); euid = uid;
     if (!(await rateLimit('act:' + uid, 240, 60))) return tooMany(res);
     if (!isOwnerEmail(me.email) && vpnBlocked(req)) return vpnRes(res);
     if (!isAdminEmail(me.email)) { const mt = await maintFlag(db); if (mt) return send(res, 503, { error: 'maint', maint: mt.value, message: '🛠 Sayt ustida ishlanmoqda. Birozdan keyin urinib ko‘ring' }); }
@@ -615,6 +616,10 @@ export default async function handler(req, res) {
         if (at) { res._ubump = [uid]; return send(res, 200, { ok: true, id: 'm' + m.id, scheduled: true }); }
         await db`update chat_members set last_read = now() where chat_id = ${cid} and user_id = ${uid}`;
         if (c.kind === 'dm') await dmReadMark(db, cid, uid); // javob yozgan odam oldingi xabarlarni o'qigan
+        // ⚡ javob darhol qaytadi (xabar telefonda bir zumda "yuborildi" bo'ladi); push bildirishnomasi javobdan KEYIN yuboriladi
+        await chatBump(db, res, cid);
+        await send(res, 200, { ok: true, id: 'm' + m.id });
+        try {
         // chat xabarlari bildirishnomalar ro'yxatiga tushmaydi, lekin telefonga push keladi
         const others = await db`select user_id, muted from chat_members where chat_id = ${cid} and status = 'member' and user_id <> ${uid}`;
         if (others.length) {
@@ -626,8 +631,8 @@ export default async function handler(req, res) {
           else if (grp) { const ns = mentions(body); if (!ns.length) to = []; else { const rows = await db`select id from users where lower(username) = any(${ns}::text[])`; const ok = new Set(rows.map(r => Number(r.id))); to = to.filter(x => ok.has(x)); } }
           if (to.length) await pushTo(db, to, { title: grp ? (everyone ? '📣 ' : '') + c.name : who, body: (grp ? who + ': ' : '') + prev.slice(0, 160), url: '/c/c' + cid, tag: 'c' + cid, always: everyone });
         }
-        await chatBump(db, res, cid);
-        return send(res, 200, { ok: true, id: 'm' + m.id });
+        } catch (e) { console.error('msg push', e && e.message); }
+        return;
       }
       case 'edit': {
         const mid = idOf(b.msg, 'm'), body = clean(str(b.body, 2000)); if (!mid || !body) return bad(res, 'Matn bo‘sh');
@@ -1075,5 +1080,10 @@ export default async function handler(req, res) {
       }
       default: return bad(res, 'Noma’lum amal');
     }
-  } catch (e) { send(res, 500, { error: 'server', message: 'Serverda xato, qayta urinib ko‘ring' }); }
+  } catch (e) {
+    console.error('act', eb.t, e && (e.stack || e.message));
+    if (!res.headersSent) send(res, 500, { error: 'server', message: 'Serverda xato, qayta urinib ko‘ring' });
+    // 🧾 xatoni yozib qo'yamiz (qaysi amal, nima xato) — keyin tuzatish uchun. 7 kundan eskisi o'chadi
+    try { const db2 = sql(); await db2`insert into api_errors (act, user_id, msg) values (${String(eb.t || '').slice(0, 30)}, ${euid}, ${String((e && (e.message || e)) || '').slice(0, 500)})`; await db2`delete from api_errors where at < now() - interval '7 days'`; } catch (er) {}
+  }
 }
