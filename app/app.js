@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.86.3'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.86.4'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -994,6 +994,7 @@ const TABY = {}; // pastki menyudagi har bir bo'lim o'z joyini eslab qoladi
 function go(path, replace, tab) {
   if (tab && path === location.pathname) { if (path === '/' && FEED.hold.size) { FEED.hold.clear(); render(); } scrollTo({ top: 0, behavior: RMQ.matches ? 'auto' : 'smooth' }); return; }
   TABY[PREVP] = ancGet();
+  try { if (!replace && buildReload && quietUpdate(path)) return; } catch (e) {} // ✨ v1.86.4: yangi versiya bo'lsa — boshqa sahifaga o'tayotganda o'zi yangilanadi (oyna chiqmaydi)
   if (replace) history.replaceState({ i: HI }, '', path); else { SCRL[HI] = TABY[PREVP]; HI++; delete SCRL[HI]; history.pushState({ i: HI }, '', path); }
   render(); if (route()[0] === 'chat') chatBottom(); else ancSet(tab ? TABY[path] : null);
 }
