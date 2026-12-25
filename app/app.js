@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.86.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.86.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -5066,12 +5066,14 @@ addEventListener('scroll', () => { if (Date.now() - USR_SC < 1500) wake(); }, { 
 let MM = 0; addEventListener('mousemove', () => { const t = Date.now(); if (t - MM > 2000) { MM = t; wake(); } }, { passive: true });
 setInterval(() => {
   if (!SESSION || document.visibilityState !== 'visible') return;
-  if (Date.now() - LAST_ACT > IDLE_MS) return; // 💤 harakatsiz — hech qanday so'rov yo'q
+  const idle = Date.now() - LAST_ACT, chatOpen = route()[0] === 'chat';
+  // 💬 ochiq chatda javob kutib turgan bo'lsangiz ham yangi xabar tez kelsin: 5 daqiqagacha tekshiramiz (keyin push signali bilan)
+  if (idle > (chatOpen ? 300e3 : IDLE_MS)) return; // 💤 harakatsiz — hech qanday so'rov yo'q
   // ⚡ CPU tejash: texnik rejim yoki VPN ekranida faqat daqiqada bir tekshiramiz
   const blocked = document.getElementById('maint') || document.getElementById('vpnblock');
     // ⚡ CPU tejash: chatda 10 s, boshqa sahifalarda 60 s; oyna fokusda bo'lmasa 2–6 baravar siyrak (yangiliklar baribir push orqali darhol keladi)
   // 🐘 Neon tejash: lenta 3 daqiqada bir (yangi xabar/bildirishnoma baribir push orqali darhol keladi), chatda 15 s
-  const inChat = route()[0] === 'chat', gap = blocked ? 120000 : inChat ? (document.hasFocus() ? 15000 : 45000) : (document.hasFocus() ? 180000 : 300000);
+  const inChat = chatOpen, gap = blocked ? 120000 : inChat ? (document.hasFocus() ? (idle < 60e3 ? 2500 : 5000) : 15000) : (document.hasFocus() ? 180000 : 300000);
   if (now() - SYNC.last >= gap - 200) sync();
 }, 1000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { LAST_ACT = Date.now(); if (SESSION) sync(); } });
