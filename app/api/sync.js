@@ -2,7 +2,15 @@ import { createHash } from 'node:crypto';
 import { sql, currentUser, isOwnerEmail, isAdminEmail, hasAdminPass, send, OWNER_EMAILS, vpnBlocked, vpnRes, lvDay, lvAt, LV_WIN, readCookie, isStar, unsign } from './_lib.js';
 import { gver, uver, cget, cset, bump, skey, touch, cacheOn } from './_cache.js';
 import { pushTo } from './_push.js';
-import { r2Ready, r2List, r2DeleteKey, r2DeleteUrl, r2PublicUrl } from './_r2.js';
+import { r2Ready, r2List, sigV4 } from './_r2.js';
+// 🧹 R2'dagi bitta faylni o'chiradi va HTTP holatini qaytaradi (xato jim yutilmaydi — nima bo'lganini bazaga yozamiz)
+async function r2Del(key) {
+  const E = process.env, host = `${E.R2_ACCOUNT_ID.trim()}.r2.cloudflarestorage.com`, path = `/${E.R2_BUCKET.trim()}/${key}`;
+  const amzDate = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''), payloadHash = createHash('sha256').update('').digest('hex');
+  const { headers } = sigV4({ method: 'DELETE', host, path, payloadHash, amzDate, region: 'auto', service: 's3', headers: {}, accessKey: E.R2_ACCESS_KEY_ID.trim(), secret: E.R2_SECRET_ACCESS_KEY.trim() });
+  delete headers.host;
+  try { const r = await fetch(`https://${host}${path}`, { method: 'DELETE', headers, redirect: 'error', signal: AbortSignal.timeout(8000) }); return r.status; } catch (e) { return 'x:' + String(e && e.message || e).slice(0, 40); }
+}
 // 🔔 Aqlli bildirishnomalar: cron kerak emas — vaqti kelgach birinchi sync bajaradi (kuniga bir marta, bazadagi qulf bilan)
 const JOBS_DONE = new Set();
 // ⚡ Umumiy ma'lumot (odamlar, layklar, javoblar, yulduzlar…) 5 soniya xotirada: bir vaqtda kelgan foydalanuvchilar bazaga qayta-qayta bormaydi.
@@ -36,10 +44,13 @@ async function dailyJobs(db, day, lvState) {
     else if (await once(db, 'rp' + Math.floor(Date.now() / 6e5), day)) {
       const [{ n }] = await db`select count(*)::int as n from reels`;
       if (n === 0) {
-        const [a, c] = await Promise.all([r2List('r/'), r2List('rp/')]); const files = [...a.list, ...c.list], part = files.slice(0, 20);
-        let done = 0; for (let i = 0; i < part.length; i += 6) await Promise.all(part.slice(i, i + 6).map(async f => { try { if (f.key.startsWith('rp/')) await r2DeleteUrl(r2PublicUrl(f.key)); else await r2DeleteKey(f.key); done++; } catch (e) {} }));
+        // faqat reel fayllari: r/<uid>/<oy>/<hex>.<video> va rp/<oy>/<hex>.<rasm> — post (v/, vp/) va Lahza fayllariga tegilmaydi
+        const reelKey = k => /^r\/\d+\/\d{4}-\d{2}\/[0-9a-f]{32}\.(mp4|webm|mov|m4v)$/.test(k) || /^rp\/\d{4}-\d{2}\/[0-9a-f]{32}\.(jpg|png|webp)$/.test(k);
+        const [a, c] = await Promise.all([r2List('r/'), r2List('rp/')]); const all = [...a.list, ...c.list], files = all.filter(f => reelKey(f.key)), part = files.slice(0, 20);
+        const st = { other: all.length - files.length }; let done = 0, skip = 0;
+        for (let i = 0; i < part.length; i += 5) await Promise.all(part.slice(i, i + 5).map(async f => { if (!reelKey(f.key)) { skip++; st['skip:' + f.key.slice(0, 40)] = 1; return; } const s = await r2Del(f.key); st[s] = (st[s] || 0) + 1; if (s === 204 || s === 200) done++; }));
         const left = files.length - done + (a.more || c.more ? 1 : 0);
-        await db`insert into api_errors (act, msg) values ('rpurge', ${'reel fayllari: ' + done + ' ta o‘chdi, qoldi ' + left})`.catch(() => {});
+        await db`insert into api_errors (act, msg) values ('rpurge', ${'reel fayllari: ' + done + ' ta o‘chdi, qoldi ' + left + ' · ' + JSON.stringify(st).slice(0, 300)})`.catch(() => {});
         if (!files.length) { await once(db, 'rpurge0', day); JOBS_DONE.add('rpurge0'); }
       }
     }
