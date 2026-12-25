@@ -1,6 +1,6 @@
 // ☁️ Lahzam — Cloudflare Workers kirish nuqtasi
-// Statik fayllar (index.html, app.js, rasmlar…) Workers Static Assets'dan bepul va cheksiz beriladi — bu kod ishlamaydi.
-// Bu yerga faqat /api/*, /g/* (botlar uchun), /manifest.webmanifest va /apple-touch-icon.png keladi.
+// Rasmlar va shriftlar Workers Static Assets'dan bepul beriladi — bu kod ishlamaydi.
+// 🛡️ v1.86.8: sahifa, kod (js/css) va API shu yerdan o'tadi — skaner va botlar to'xtatiladi (gate).
 // api/ papkadagi kod Vercel (Node) uslubida yozilgan: (req, res) => … — shu yerdagi kichik moslagich uni Workers'ga ulaydi.
 import { REQ, closeDb } from '../api/_db.js';
 import act from '../api/act.js';
@@ -22,6 +22,34 @@ const ROUTES = {
   '/api/auth/signup': aSignup, '/api/auth/username': aUsername, '/api/admin/2fa': adm2fa, '/api/admin/users': admUsers
 };
 const BOT_UA = /telegrambot|facebookexternalhit|facebot|twitterbot|whatsapp|slackbot|discordbot|linkedinbot|vkshare|skypeuripreview|pinterest|googlebot|bingbot|yandex/i;
+// 🛡️ v1.86.8: skaner va botlardan himoya. Oddiy brauzer, ilova (PWA/APK), Google/Bing va havola ko'rinishi botlari o'tadi.
+// Sayt kodini yig'uvchi asboblar (curl, python, skanerlar, headless brauzerlar) 403 oladi.
+const GOOD_BOT = /googlebot|google-inspectiontool|googleother|adsbot-google|mediapartners-google|bingbot|bingpreview|yandex(bot|images)|duckduckbot|applebot|telegrambot|whatsapp|facebookexternalhit|facebot|meta-externalagent|twitterbot|slackbot|discordbot|linkedinbot|vkshare|skypeuripreview|pinterestbot|redditbot|embedly|iframely/i;
+const BAD_UA = /curl|wget|python|aiohttp|httpx|go-http|golang|java\/|okhttp|apache-httpclient|libwww|perl|ruby|php|node-fetch|axios|undici|got\s?\(|postman|insomnia|scrapy|httpclient|headlesschrome|phantomjs|puppeteer|playwright|selenium|webdriver|zgrab|masscan|nmap|nikto|sqlmap|wpscan|nuclei|gobuster|dirbuster|dirb|ffuf|feroxbuster|censys|shodan|internetmeasurement|expanse|semrush|ahrefs|mj12|dotbot|petalbot|bytespider|gptbot|chatgpt-user|oai-searchbot|ccbot|claudebot|claude-web|anthropic|perplexity|amazonbot|dataforseo|builtwith|wappalyzer|netcraft|securitytrails|whatweb|zoominfo|seokicks|blexbot|serpstat|screaming frog|siteaudit|sitecheck|site-shot|urlscan|virustotal|wordpress|^-?$|^mozilla\/5\.0$|^mozilla\/4\.0$/i;
+const BAD_PATH = /^\/(\.(env|git|svn|hg|ds_store|aws|ssh|vscode|idea|htaccess|htpasswd|npmrc|dockerignore)|wp-|wordpress|xmlrpc\.php|phpmyadmin|pma|adminer|cgi-bin|server-status|server-info|vendor\/|node_modules|config(\.|\/)|backup|\.?bak|dump|db\.|database|package(-lock)?\.json|wrangler\.|composer\.|yarn\.lock|tsconfig|webpack|vite\.config|README|LICENSE|src\/|api\/_|supabase\/|tools\/)|\.(php\d?|asp|aspx|jsp|cgi|sql|bak|old|orig|swp|zip|tar|gz|rar|7z|map|ts|log|ini|yml|yaml|toml|sh|py|rb|pem|key)$/i;
+const HUMAN_ONLY = /\.(js|css|json|webmanifest|html?)$/i;
+const RL = new Map(); // har IP uchun 1 daqiqalik hisob (har bir Worker nusxasida alohida)
+function rateHit(ip, api) {
+  const now = Date.now(), k = (api ? 'a:' : 's:') + ip, lim = api ? 1200 : 2400; // mobil operatorlarda ko'p odam bitta IP'dan chiqadi — chegara keng
+  let r = RL.get(k); if (!r || now - r.t > 60000) { r = { t: now, n: 0 }; RL.set(k, r); }
+  if (RL.size > 20000) { for (const [kk, v] of RL) if (now - v.t > 60000) RL.delete(kk); }
+  return ++r.n > lim;
+}
+const deny = (st = 403) => new Response(st === 429 ? 'Juda ko‘p so‘rov. Birozdan keyin urinib ko‘ring.' : 'Forbidden', { status: st, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', ...(st === 429 ? { 'Retry-After': '30' } : {}) } });
+function gate(request, p) {
+  const ua = (request.headers.get('user-agent') || '').trim(), h = request.headers;
+  if (BAD_PATH.test(p)) return deny(404);
+  const ip = h.get('cf-connecting-ip') || '';
+  if (ip && rateHit(ip, p.startsWith('/api/'))) return deny(429);
+  const vb = request.cf && (request.cf.verifiedBotCategory || (request.cf.botManagement && request.cf.botManagement.verifiedBot));
+  if (vb) return null; // Cloudflare tasdiqlagan bot (Google, Bing…)
+  if (GOOD_BOT.test(ua)) return HUMAN_ONLY.test(p) && !h.get('sec-fetch-dest') && !/googlebot|bingbot|google-inspectiontool|applebot|yandex/i.test(ua) ? deny() : null; // havola ko'rinishi botlari sahifani oladi, kodni emas
+  if (BAD_UA.test(ua)) return deny();
+  if (!/mozilla\/5\.0|opera/i.test(ua)) return deny(); // brauzer emas
+  // Haqiqiy brauzer har doim til sarlavhasini yuboradi; skanerlar odatda yo'q
+  if (!h.get('accept-language') && request.method === 'GET' && !p.startsWith('/api/') && p !== '/sw.js' && p !== '/version.json') return deny();
+  return null;
+}
 const MAX_BODY = 6 * 1024 * 1024; // Vercel'dagi bilan bir xil chegara (rasm data-URL'lari uchun)
 
 // Hamma javoblarga xavfsizlik sarlavhalari (statik fayllarga public/_headers orqali)
@@ -118,6 +146,7 @@ export default {
     const url = new URL(request.url);
     let p = url.pathname;
     if (p.length > 1 && p.endsWith('/')) p = p.slice(0, -1);
+    const blocked = gate(request, p); if (blocked) return blocked;
     // Vercel'dagi qayta yo'naltirishlar (rewrites)
     if (p === '/manifest.webmanifest') { url.searchParams.set('app', 'manifest'); return runNode(img, request, url, env, ctx); }
     if (p === '/apple-touch-icon.png') { url.searchParams.set('app', 'apple'); return runNode(img, request, url, env, ctx); }

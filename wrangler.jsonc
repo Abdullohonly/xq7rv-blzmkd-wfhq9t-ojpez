@@ -11,8 +11,8 @@
     "directory": "./public",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    // faqat shu yo'llar Worker kodiga keladi; qolgan hammasi (statik) bepul va limitga kirmaydi
-    "run_worker_first": ["/api/*", "/g/*", "/@*", "/manifest.webmanifest", "/apple-touch-icon.png"]
+    // 🛡️ sahifa, kod va API Worker orqali o'tadi (skanerlardan himoya); rasmlar va shriftlar to'g'ridan-to'g'ri, bepul
+    "run_worker_first": ["/*", "!/e3/*", "!/gifts/*", "!/icons/*", "!/icon-*", "!/icon.svg", "!/badge.png", "!/og.png", "!/favicon.ico", "!/chat-bg.svg"]
   },
   "hyperdrive": [
     { "binding": "HYPERDRIVE", "id": "a2489b1317424144aa3f53fbff178908" }
