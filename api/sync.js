@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { sql, currentUser, isOwnerEmail, isAdminEmail, hasAdminPass, send, OWNER_EMAILS, vpnBlocked, vpnRes, lvDay, lvAt, LV_WIN, readCookie, isStar, unsign } from './_lib.js';
 import { gver, uver, cget, cset, bump, skey, touch, cacheOn } from './_cache.js';
 import { pushTo } from './_push.js';
+import { r2Ready, r2List, r2DeleteKey, r2DeleteUrl, r2PublicUrl } from './_r2.js';
 // 🔔 Aqlli bildirishnomalar: cron kerak emas — vaqti kelgach birinchi sync bajaradi (kuniga bir marta, bazadagi qulf bilan)
 const JOBS_DONE = new Set();
 // ⚡ Umumiy ma'lumot (odamlar, layklar, javoblar, yulduzlar…) 5 soniya xotirada: bir vaqtda kelgan foydalanuvchilar bazaga qayta-qayta bormaydi.
@@ -28,6 +29,21 @@ async function once(db, job, day) {
 }
 async function dailyJobs(db, day, lvState) {
   const hour = new Date(Date.now() + 5 * 36e5).getUTCHours();
+  // 🧹 v1.86.3: reellar butunlay olib tashlandi — R2'da qolgan reel fayllari (r/, rp/) har 10 daqiqada 20 tadan o'zi o'chadi, tugagach to'xtaydi
+  if (!JOBS_DONE.has('rpurge0') && r2Ready()) {
+    const [fin] = await db`select 1 from daily_jobs where job = 'rpurge0' limit 1`;
+    if (fin) JOBS_DONE.add('rpurge0');
+    else if (await once(db, 'rp' + Math.floor(Date.now() / 6e5), day)) {
+      const [{ n }] = await db`select count(*)::int as n from reels`;
+      if (n === 0) {
+        const [a, c] = await Promise.all([r2List('r/'), r2List('rp/')]); const files = [...a.list, ...c.list], part = files.slice(0, 20);
+        let done = 0; for (let i = 0; i < part.length; i += 6) await Promise.all(part.slice(i, i + 6).map(async f => { try { if (f.key.startsWith('rp/')) await r2DeleteUrl(r2PublicUrl(f.key)); else await r2DeleteKey(f.key); done++; } catch (e) {} }));
+        const left = files.length - done + (a.more || c.more ? 1 : 0);
+        await db`insert into api_errors (act, msg) values ('rpurge', ${'reel fayllari: ' + done + ' ta o‘chdi, qoldi ' + left})`.catch(() => {});
+        if (!files.length) { await once(db, 'rpurge0', day); JOBS_DONE.add('rpurge0'); }
+      }
+    }
+  }
   // 🧹 Har kuni: 3 kun javob bermaganlarning seriyasi 0 ga tushadi (o'chiriladi).
   // 🧊 Lahzam+ a'zolari: oyiga 2 ta muzlatgich — seriya o'chish o'rniga 1 kunga uzaytiriladi (avtomatik)
   // 📲 1.67.0 chiqdi: hamma telefonga bir marta "Lahzam yangilandi" push
