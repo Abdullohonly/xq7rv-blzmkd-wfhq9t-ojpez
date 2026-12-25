@@ -9,7 +9,7 @@ async function r2Del(key) {
   const amzDate = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''), payloadHash = createHash('sha256').update('').digest('hex');
   const { headers } = sigV4({ method: 'DELETE', host, path, payloadHash, amzDate, region: 'auto', service: 's3', headers: {}, accessKey: E.R2_ACCESS_KEY_ID.trim(), secret: E.R2_SECRET_ACCESS_KEY.trim() });
   delete headers.host;
-  try { const r = await fetch(`https://${host}${path}`, { method: 'DELETE', headers, redirect: 'error', signal: AbortSignal.timeout(8000) }); return r.status; } catch (e) { return 'x:' + String(e && e.message || e).slice(0, 40); }
+  try { const r = await fetch(`https://${host}${path}`, { method: 'DELETE', headers, redirect: 'manual', signal: AbortSignal.timeout(8000) }); return r.status; } catch (e) { return 'x:' + String(e && e.message || e).slice(0, 40); }
 }
 // 🔔 Aqlli bildirishnomalar: cron kerak emas — vaqti kelgach birinchi sync bajaradi (kuniga bir marta, bazadagi qulf bilan)
 const JOBS_DONE = new Set();

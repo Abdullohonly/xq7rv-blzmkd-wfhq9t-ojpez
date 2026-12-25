@@ -53,7 +53,7 @@ export async function r2DeleteUrl(url) {
   const amzDate = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const { headers } = sigV4({ method: 'DELETE', host, path, payloadHash: sha256(Buffer.alloc(0)), amzDate, region: 'auto', service: 's3', headers: {}, accessKey: E().R2_ACCESS_KEY_ID.trim(), secret: E().R2_SECRET_ACCESS_KEY.trim() });
   delete headers.host;
-  await fetch(`https://${host}${path}`, { method: 'DELETE', headers, redirect: 'error', signal: AbortSignal.timeout(8000) }).catch(() => {});
+  await fetch(`https://${host}${path}`, { method: 'DELETE', headers, redirect: 'manual', signal: AbortSignal.timeout(8000) }).catch(() => {});
 }
 
 // R2 bucket'dagi fayllar soni va umumiy hajmi (ListObjectsV2, 1000 tadan; ko'pi bilan 20 sahifa)
@@ -110,7 +110,7 @@ export async function r2DeleteKey(key) {
   const host = host0(), path = `/${E().R2_BUCKET.trim()}/${key}`;
   const { headers } = sigV4({ method: 'DELETE', host, path, payloadHash: sha256(''), amzDate: amz(), region: 'auto', service: 's3', headers: {}, accessKey: E().R2_ACCESS_KEY_ID.trim(), secret: E().R2_SECRET_ACCESS_KEY.trim() });
   delete headers.host;
-  await fetch(`https://${host}${path}`, { method: 'DELETE', headers, redirect: 'error', signal: AbortSignal.timeout(8000) }).catch(() => {});
+  await fetch(`https://${host}${path}`, { method: 'DELETE', headers, redirect: 'manual', signal: AbortSignal.timeout(8000) }).catch(() => {});
 }
 // 🧹 Berilgan prefiksdagi fayllar ro'yxati (ListObjectsV2, bitta sahifa: 1000 tagacha)
 export async function r2List(prefix, max = 1000) {

@@ -42,7 +42,7 @@ async function sendOne(sub, data) {
   if (!pushHostOk(sub.endpoint)) return 410;
   const body = encrypt(JSON.stringify(data), sub.p256dh, sub.auth);
   const r = await fetch(sub.endpoint, {
-    method: 'POST', body, redirect: 'error', signal: AbortSignal.timeout(5000),
+    method: 'POST', body, redirect: 'manual', signal: AbortSignal.timeout(5000),
     headers: { TTL: '86400', Urgency: 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', Authorization: `vapid t=${jwt(sub.endpoint)}, k=${vapid().publicKey}` }
   });
   return r.status;

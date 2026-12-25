@@ -8,7 +8,7 @@ async function out(res, dataUrl, cache) {
   // R2 / Google havolasi: serverda olib, o'z domenimizdan beramiz (CDN keshlaydi)
   if (/^https:\/\//.test(dataUrl || '')) {
     if (!ALLOWED(dataUrl)) return send(res, 404, { error: 'not_found' });
-    const r = await fetch(dataUrl, { redirect: 'error', signal: AbortSignal.timeout(10000) });
+    const r = await fetch(dataUrl, { redirect: 'manual', signal: AbortSignal.timeout(10000) });
     const type = r.headers.get('content-type') || '';
     if (!r.ok || !/^image\/(jpeg|png|webp)/.test(type)) return send(res, 404, { error: 'not_found' });
     const buf = Buffer.from(await r.arrayBuffer());
