@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.86.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.86.3'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -985,7 +985,7 @@ function vtRun(fn, back, to) {
   if (VTX) try { VTX.skipTransition(); } catch (e) {}
   const was = PG.last || n0;
   html.dataset.vt = 'on';
-  document.querySelectorAll('.dock > .nav-ind').forEach(x => { x.style.visibility = 'hidden'; }); // 💧 eski suratda linza qolmasin — faqat yangisi suriladi (ikkita bo'lib ko'rinmaydi)
+  document.querySelectorAll('.dock > .nav-ind,.dock > .dock-gl').forEach(x => { x.style.visibility = 'hidden'; }); // 💧 eski suratda linza qolmasin — faqat yangisi suriladi (ikkita bo'lib ko'rinmaydi)
   const t = VTX = document.startViewTransition(() => { try { fn(); } catch (e) { console.error(e); } const nm = PG.last; html.dataset.vt = NAV_ORDER.includes(was) && NAV_ORDER.includes(nm) && was !== nm ? 'tab' : back ? 'back' : 'fwd'; });
   const end = () => { if (VTX === t) { VTX = null; delete html.dataset.vt; } };
   t.ready.catch(() => {}); t.finished.then(end, end);
@@ -1151,11 +1151,13 @@ function dockGLFrame() {
 function dockGLKick(ms) { DG.until = Math.max(DG.until, performance.now() + ms); if (!DG.raf) DG.raf = requestAnimationFrame(dockGLFrame); }
 function dockGL() {
   const box = document.querySelector('.dock');
-  const want = false && box && document.documentElement.getAttribute('data-glass') === 'liquid' && !document.body.classList.contains('is-desk') && getComputedStyle(box).display !== 'none';
+  // 💧 v1.86.3: asl WebGL linza qaytdi — telefonda hamma uchun (kompyuterda emas). Faqat harakat paytida chiziladi.
+  const want = box && !DESK.matches && !RMQ.matches && !document.body.classList.contains('is-desk') && getComputedStyle(box).display !== 'none';
   if (!want) { box && box.classList.remove('gl'); return; }
   if (!dockGLInit()) return;
-  if (DG.cv.parentElement !== box) box.appendChild(DG.cv);
-  box.classList.add('gl'); dockGLTex(box); dockGLKick(700);
+  if (DG.cv.parentElement !== box) box.appendChild(DG.cv); DG.cv.style.visibility = '';
+  box.classList.add('gl'); dockGLTex(box);
+  const pk = JSON.stringify(PG.ind.dock || '') + DB.theme; dockGLKick(pk !== DG.pk ? 700 : 40); DG.pk = pk; // o'zgarmagan bo'lsa bir kadr (batareya tejaladi)
 }
 addEventListener('resize', () => { DG.key = ''; dockGL(); });
 // 💻 Kompyuterdagi chap menyu pufagi: JS prujina (spring) bilan suzadi — sahifa qayta chizilsa ham harakat uzilmaydi,
@@ -1232,7 +1234,9 @@ function slideNav() {
     const from = PG.ind[k];
     PG.ind[k] = to;
     if (!from || (from.x === to.x && from.y === to.y && from.w === to.w)) return put(to);
-    put(from); void ind.offsetWidth; ind.classList.add('go'); put(to);
+    // 💧 v1.86.3: Web Animations bilan — linza doim oldingi bo'limdan suriladi (CSS transition ba'zan 1-bo'limdan boshlanardi)
+    put(to);
+    if (ind.animate && !RMQ.matches) { ind.style.transition = 'none'; const tf = r => `translate(${r.x}px,${r.y}px)`; ind.animate([{ transform: tf(from), width: from.w + 'px', height: from.h + 'px' }, { transform: tf(to), width: to.w + 'px', height: to.h + 'px' }], { duration: 380, easing: 'cubic-bezier(.32,1.28,.48,1)' }); }
     if (k === 'dock' && !RMQ.matches) { on.classList.add('pop'); setTimeout(() => on.classList.remove('pop'), 460); } // 🫧 yangi bo'lim belgisi yumshoq sakraydi
   });
   dockGL();
@@ -2570,7 +2574,9 @@ function chatsPage(tab) {
 }
 /* chat: Telegram uslubidagi funksiyalar */
 let CH = { cid: null, reply: null, edit: null, q: '', search: false };
-const clock = t => new Date(t).toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit', hour12: false });
+// ⚡ v1.86.3: soat formatlovchisi bir marta yaratiladi (har xabarda yangisini yaratish chat ochilishini sekinlatardi)
+const CLK = (() => { try { return new Intl.DateTimeFormat('uz-UZ', { hour: '2-digit', minute: '2-digit', hour12: false }); } catch (e) { return null; } })();
+const clock = t => CLK ? CLK.format(new Date(t)) : new Date(t).toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit', hour12: false });
 function dayLabel(t) {
   const d = new Date(t), today = new Date(); today.setHours(0, 0, 0, 0);
   const diff = Math.round((today - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / DAY);
@@ -2763,7 +2769,9 @@ function seenLine(c, m) {
 function msgList(c) {
   let last = '', out = '';
   if (c.vanish) c.msgs = c.msgs.filter(m => m.tmp || now() - m.t < DAY || m.sys && /yo‘qoladigan/.test(m.text || ''));
-  const list = CH.q ? c.msgs.filter(m => !m.sys && ((m.text || '').toLowerCase().includes(CH.q) || (m.poll && m.poll.q.toLowerCase().includes(CH.q)))) : c.msgs;
+  let list = CH.q ? c.msgs.filter(m => !m.sys && ((m.text || '').toLowerCase().includes(CH.q) || (m.poll && m.poll.q.toLowerCase().includes(CH.q)))) : c.msgs;
+  // ⚡ v1.86.3: chat ochilganda faqat oxirgi xabarlar chiziladi (tez ochiladi); tepaga chiqsangiz eskilari o'zi qo'shiladi
+  const lim = CH.lim || 70, more = !CH.q && list.length > lim ? list.length - lim : 0; if (more) { list = list.slice(-lim); out += `<button type="button" class="mmore" data-act="mmore">Oldingi xabarlar · ${more}</button>`; }
   const u0 = me(), lastMine = !CH.q && !isSaved(c) && [...c.msgs].reverse().find(m => !m.sys && m.uid === u0.id);
   // ketma-ket xabarlar: ism birinchisida, profil rasmi oxirgisida (Telegram kabi)
   const same = (x, y) => x && y && !x.sys && !y.sys && x.uid === y.uid && dayLabel(x.t) === dayLabel(y.t);
@@ -2821,6 +2829,12 @@ function chat(id) {
       <input type="file" id="img-file" accept="image/*" class="sr" tabindex="-1"></form>`}</div>`;
 }
 // Chatga kirganda eng oxirgi xabar ko'rinadi (rasmlar yuklangach ham pastda qoladi)
+function msgMore(all) {
+  const c = DB.chats.find(x => x.id === CH.cid), box = $('#msgs'); if (!c || !box || !box.querySelector('.mmore')) return false;
+  const h0 = document.body.scrollHeight, y0 = scrollY; CH.lim = all ? 1e9 : (CH.lim || 70) + 120; MSG_BOT = false;
+  const html = msgList(c); box.innerHTML = html; box._last = html; scrollTo(0, y0 + document.body.scrollHeight - h0); return true;
+}
+{ let q = 0; addEventListener('scroll', () => { if (q || scrollY > 260 || route()[0] !== 'chat' || MSG_BOT) return; q = requestAnimationFrame(() => { q = 0; if (scrollY <= 260 && !MSG_BOT) msgMore(); }); }, { passive: true }); }
 function chatBottom() {
   MSG_BOT = true;
   const go2 = () => window.scrollTo(0, document.body.scrollHeight);
@@ -4246,8 +4260,10 @@ document.addEventListener('click', async e => {
       closeSheet(); const r = await server({ t: 'fwd', msg: el.dataset.m, chat: to.id }, 'Uzatildi ↪️');
       if (r.ok) { await syncNow(() => hasChat(to.id)); go('/c/' + to.id); } break;
     }
+    case 'mmore': msgMore(); break;
     case 'jump': {
       if (CH.q) { CH.q = ''; CH.search = false; render(); }
+      if (!document.getElementById('m-' + el.dataset.m)) msgMore(true);
       const t = document.getElementById('m-' + el.dataset.m); if (!t) { toast('Bu xabar o‘chirilgan'); break; }
       t.scrollIntoView({ block: 'center', behavior: 'smooth' }); t.classList.add('flash'); setTimeout(() => t.classList.remove('flash'), 1400); return;
     }
