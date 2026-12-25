@@ -2898,3 +2898,25 @@ html:not([data-cbg]) .desk-chat .center::before,html[data-cbg=""] .desk-chat .ce
 .chatv.chatv.chatv.chatv .csearch input{background:rgba(255,255,255,.07);color:#EEF1F8}
 .desk-chat .chatv.chatv.chatv.chatv .chat-in .cin-row{background:rgba(9,14,30,.82);border-color:rgba(255,255,255,.08)}
 .desk-chat .chatv.chatv.chatv.chatv .chat-in.chat-in{background:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important}
+
+/* 💬 v1.86.0 — chat Telegram kabi: ixcham guruhlar, vaqt matn qatorida, oxirgi xabarda "dum", yangi xabar pastdan silliq chiqadi */
+.chatv.chatv.chatv.chatv .msgs{gap:8px}
+.chatv.chatv.chatv.chatv .m{padding:7px 11px 7px 12px;border-radius:18px}
+.chatv.chatv.chatv.chatv .m.mc{margin-top:-5px}
+.chatv.chatv.chatv.chatv .m.in.mc{border-top-left-radius:7px}
+.chatv.chatv.chatv.chatv .m.in:not(.ml){border-bottom-left-radius:7px}
+.chatv.chatv.chatv.chatv .m.out.mc{border-top-right-radius:7px}
+.chatv.chatv.chatv.chatv .m.out:not(.ml){border-bottom-right-radius:7px}
+.chatv.chatv.chatv.chatv .m.in.ml{border-bottom-left-radius:4px}
+.chatv.chatv.chatv.chatv .m.out.ml{border-bottom-right-radius:4px}
+.chatv.chatv.chatv.chatv .m.ml:not(.stkm)::before{content:"";position:absolute;bottom:0;width:12px;height:16px;pointer-events:none}
+.chatv.chatv.chatv.chatv .m.in.ml:not(.stkm)::before{left:-7px;background:rgba(17,24,43,.82);-webkit-mask:radial-gradient(circle 20px at -12px -4px,transparent 19.5px,#000 20px);mask:radial-gradient(circle 20px at -12px -4px,transparent 19.5px,#000 20px)}
+.chatv.chatv.chatv.chatv .m.out.ml:not(.stkm)::before{right:-7px;background:color-mix(in srgb,var(--acc) 82%,#E8265E);-webkit-mask:radial-gradient(circle 20px at 24px -4px,transparent 19.5px,#000 20px);mask:radial-gradient(circle 20px at 24px -4px,transparent 19.5px,#000 20px)}
+.chatv.chatv.chatv.chatv .m > .mtx[data-mt]::after{content:attr(data-mt);visibility:hidden;display:inline-block;height:0;overflow:hidden;font-size:11px;padding-left:12px;white-space:nowrap;vertical-align:top}
+.chatv.chatv.chatv.chatv .m:has(> .mtx[data-mt]) > .reacts{position:absolute;right:11px;bottom:5px;margin:0}
+.desk-chat .chatv.chatv.chatv.chatv .m > .mtx[data-mt]::after{font-size:14px}
+@keyframes mIn186{0%{opacity:0;transform:translateY(16px) scale(.96)}100%{opacity:1;transform:none}}
+.chatv.chatv.chatv.chatv .m.m-new-in,.chatv.chatv.chatv.chatv .m.m-new-out{animation:mIn186 .26s cubic-bezier(.2,.9,.3,1) both}
+.chatv.chatv.chatv.chatv .m.m-new-in{transform-origin:0 100%}
+.chatv.chatv.chatv.chatv .m.m-new-out{transform-origin:100% 100%}
+.q-sk{display:inline-flex;align-items:center;gap:2px;margin-left:6px;padding:1px 8px;border-radius:999px;background:rgba(255,255,255,.18);letter-spacing:0;font-weight:800}

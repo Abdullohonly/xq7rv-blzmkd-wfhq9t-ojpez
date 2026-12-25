@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.85.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.86.0'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -1264,6 +1264,7 @@ const TR = { i: 0, el: null, raf: 0 };
 function tourVisible(sel) { if (!sel) return null; for (const e of document.querySelectorAll(sel)) { const r = e.getBoundingClientRect(); if (r.width && r.height && getComputedStyle(e).visibility !== 'hidden') return e; } return null; }
 function tourTarget(st) { return st && (st.m || st.k) ? (DESK.matches ? tourVisible(st.k) || tourVisible(st.m) : tourVisible(st.m) || tourVisible(st.k)) : null; }
 function tourMaybe() {
+  return; // 🧭 v1.86: tanishtiruv (qadam-baqadam ko'rsatma) olib tashlandi
   try { if (localStorage.getItem(tourKey())) return; } catch (e) { return; }
   if (TR.wait || TR.el) return;
   TR.wait = setTimeout(() => {
@@ -2081,9 +2082,9 @@ function qCard() {
   const A = DB.daily || [], u = me(), mineA = A.find(a => a.uid === u.id);
   // 🔒 O'zingiz javob bermaguningizcha boshqalarning javoblari yopiq turadi (ismlar ko'rinadi, matn — yo'q)
   const locked = !mineA && A.length > 0, dots = t => '•'.repeat(Math.min(28, Math.max(6, String(t).length)));
-  const top = A.slice(0, 2).map(a => { const w = user(a.uid); return locked ? `<div class="q-ans q-lock"><b>${esc(w.name.split(' ')[0])}</b> <span class="q-blur" aria-hidden="true">${dots(a.text)}</span></div>` : `<a class="q-ans" href="/@${esc(w.u)}" data-link>${avatar({ ...w, _in: 1 }, 30)}<b>${esc(w.name.split(' ')[0])}</b> <span class="q-at">${esc(a.text)}</span>${a.likes ? `<span class="q-lk">❤️ ${a.likes}</span>` : ''}</a>`; }).join('') + (locked ? `<p class="q-lockmsg">🔒 Avval o‘zingiz javob bering — keyin ${A.length} kishining javobini ko‘rasiz</p>` : '');
+  const top = A.slice(0, 2).map(a => { const w = user(a.uid); return locked ? `<div class="q-ans q-lock"><b>${esc(w.name.split(' ')[0])}</b> <span class="q-blur" aria-hidden="true">${dots(a.text || 'x'.repeat(a.n || 10))}</span></div>` : `<a class="q-ans" href="/@${esc(w.u)}" data-link>${avatar({ ...w, _in: 1 }, 30)}<b>${esc(w.name.split(' ')[0])}</b> <span class="q-at">${esc(a.text)}</span>${a.likes ? `<span class="q-lk">❤️ ${a.likes}</span>` : ''}</a>`; }).join('') + (locked ? `<p class="q-lockmsg">🔒 Avval o‘zingiz javob bering — keyin ${A.length} kishining javobini ko‘rasiz</p>` : '');
   return `<section class="card q-card" aria-label="Kun savoli"><div class="q-hero">
-    <div class="q-top"><span class="q-tag">✦ KUN SAVOLI</span><span class="q-n">${A.length ? A.length + ' ta javob' : 'Birinchi bo‘lib javob bering'}${isAdminSession() ? ` <button class="q-edit" data-act="qedit" aria-label="Savolni o‘zgartirish">✏️</button>` : ''}</span></div>
+    <div class="q-top"><span class="q-tag">✦ KUN SAVOLI${(u.sk || 0) > 0 ? ` <span class="q-sk" title="Ketma-ket kunlar">🔥 ${u.sk}</span>` : ''}</span><span class="q-n">${A.length ? A.length + ' ta javob' : 'Birinchi bo‘lib javob bering'}${isAdminSession() ? ` <button class="q-edit" data-act="qedit" aria-label="Savolni o‘zgartirish">✏️</button>` : ''}</span></div>
     ${e3('savol', 104, 'q-3d')}<h3 class="q-q">${esc(qText())}</h3></div><div class="q-body">
     ${mineA ? `<div class="q-mine"><span class="muted">Sizning javobingiz:</span> ${esc(mineA.text)}</div>` : `<form class="q-form" data-form="qans"><label class="sr" for="q-in">Javobingiz</label><input id="q-in" maxlength="200" placeholder="Javobingizni yozing…" autocomplete="off"><button class="q-send" aria-label="Yuborish">➤</button></form>`}
     ${top}
@@ -2645,7 +2646,10 @@ function msgHtml(c, m, pos = { av: true, nm: true }) {
   if (MSEEN.cid === c.id && !MSEEN.ids.has(m.id) && !(m.tmp === undefined && MSEEN.ids.has('tmp-of-' + m.text))) fresh = mine ? ' m-new-out' : ' m-new-in';
   MSEEN.ids.add(m.id); if (m.tmp) MSEEN.ids.add('tmp-of-' + m.text);
   const gav = c.type === 'group' && !mine;
-  return `<div class="m ${mine ? 'out' : 'in'}${gav ? ' m-av' : ''}${hit}${stk ? ' stkm' : ''}${m.sched ? ' schedm' : ''}${fresh}" data-msg="${m.id}" id="m-${m.id}">${m.tmp || m.sched ? '' : `<button class="m-rep" data-act="m-reply" data-m="${m.id}" title="Javob berish (2 marta bosish)" aria-label="Javob berish"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/></svg></button>`}${gav && pos.av ? `<a class="mav" href="/@${esc(a.u)}" data-link aria-label="@${esc(a.u)} profili">${avatar(a, 32)}</a>` : ''}${gav && pos.nm ? `<a class="who" href="/@${esc(a.u)}" data-link style="text-decoration:none">${NM(a)} <span class="who-u">@${esc(a.u)}</span></a>` : ''}${fwd}${quote}${body}
+  // 💬 Telegram kabi: vaqt matn oxirida, shu qatorda (joy ajratib qo'yamiz); ketma-ket xabarlar bir-biriga yaqin, "dum" faqat oxirgisida
+  if (!m.sched && !rx.length) body = body.replace('<span class="mtx">', `<span class="mtx" data-mt="${m.edited ? 'tahrirlandi · ' : ''}${clock(m.t)}${mine && !isSaved(c) ? ' ✓✓' : ''}">`);
+  const grp = (pos.nm ? '' : ' mc') + (pos.av ? ' ml' : '');
+  return `<div class="m ${mine ? 'out' : 'in'}${grp}${gav ? ' m-av' : ''}${hit}${stk ? ' stkm' : ''}${m.sched ? ' schedm' : ''}${fresh}" data-msg="${m.id}" id="m-${m.id}">${m.tmp || m.sched ? '' : `<button class="m-rep" data-act="m-reply" data-m="${m.id}" title="Javob berish (2 marta bosish)" aria-label="Javob berish"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/></svg></button>`}${gav && pos.av ? `<a class="mav" href="/@${esc(a.u)}" data-link aria-label="@${esc(a.u)} profili">${avatar(a, 32)}</a>` : ''}${gav && pos.nm ? `<a class="who" href="/@${esc(a.u)}" data-link style="text-decoration:none">${NM(a)} <span class="who-u">@${esc(a.u)}</span></a>` : ''}${fwd}${quote}${body}
     <div class="reacts">${rx.map(([e, v]) => `<button class="rx ${v.includes(u.id) ? 'mine' : ''}" data-act="react" data-c="${c.id}" data-m="${m.id}" data-e="${e}" aria-label="${e} reaksiya, ${v.length}">${e} ${v.length}</button>`).join('')}
 ${meta}</div></div>`;
 }
@@ -2813,7 +2817,17 @@ function chatBottom() {
   go2(); requestAnimationFrame(go2); setTimeout(go2, 120); setTimeout(go2, 400);
   const box = $('#msgs'); if (box) box.querySelectorAll('img').forEach(im => { if (!im.complete) im.addEventListener('load', () => { if (innerHeight + scrollY >= document.body.scrollHeight - im.clientHeight - 200) go2(); }, { once: true }); });
 }
+// ↕️ Yozish paneli balandligi o'zgarsa (ko'p qator, emoji paneli, ogohlantirish yopilsa) yoki klaviatura ochilib-yopilsa:
+// ro'yxat ostidagi joy panelga teng bo'ladi (ortiqcha bo'sh joy qolmaydi) va pastda turgan bo'lsangiz — pastda qolasiz (Telegram kabi)
+let CIN_RO = null, CIN_H = 0;
+function cinFit() {
+  const f = document.querySelector('.chatv .chat-in'); if (!f || route()[0] !== 'chat') return;
+  const h = f.offsetHeight; if (h && h !== CIN_H) { CIN_H = h; document.documentElement.style.setProperty('--cin-h', h + 'px'); }
+  if (MSG_BOT) scrollTo(0, document.body.scrollHeight);
+}
+{ let q = 0; const on = () => { if (route()[0] !== 'chat' || q) return; q = requestAnimationFrame(() => { q = 0; cinFit(); }); }; addEventListener('resize', on); if (window.visualViewport) visualViewport.addEventListener('resize', on); }
 after.chat = () => {
+  { const f = $('.chat-in'); if (f && 'ResizeObserver' in window) { if (CIN_RO) CIN_RO.disconnect(); CIN_H = 0; CIN_RO = new ResizeObserver(() => cinFit()); CIN_RO.observe(f); } }
   { const b = $('#msgs'), c = DB.chats.find(x => x.id === CH.cid); if (b && c && c.msgs.length) b._lastId = c.msgs[c.msgs.length - 1].id; requestAnimationFrame(toBot); }
   const c0 = DB.chats.find(x => x.id === CH.cid);
   if (c0 && MSEEN.cid !== c0.id) { MSEEN.cid = c0.id; MSEEN.ids = new Set(c0.msgs.map(x => x.id)); c0.msgs.forEach(x => x.tmp && MSEEN.ids.add('tmp-of-' + x.text)); }
@@ -3167,12 +3181,12 @@ function settings(sec) {
         <div class="seg" style="grid-template-columns:repeat(3,64px)">${[['sm', 'A-'], ['md', 'A'], ['lg', 'A+']].map(([k, l]) => `<button type="button" class="${fs === k ? 'on' : ''}" data-act="fs" data-v="${k}" aria-pressed="${fs === k}">${l}</button>`).join('')}</div></div>
     </div>`);
   if (sec === 'plus') return box('✦ Lahzam+', u.star ? 'Shaxsiylashtirish' : 'Obuna', u.star ? `<a href="/plus" data-link class="card ph-link"><span style="font-size:24px">✦</span><span style="flex:1"><b>Lahzam+ boshqaruvi</b><span class="muted" style="display:block">Holat, jonli ko‘rinish va barcha imkoniyatlar qayerdaligi — bir joyda</span></span>›</a>` + starSettings(u) : starPromo());
-  if (sec === 'yordam') return box('Yordam va ma’lumot', 'Hujjatlar, o‘yinlar, tanishuv', `<div class="card st-card">
+  if (sec === 'yordam') return box('Yordam va ma’lumot', 'Hujjatlar, o‘yinlar', `<div class="card st-card">
       <a href="/yangiliklar" data-link class="li set-row"><span style="flex:1"><b>✨ Lahzam Updates</b><span class="muted" style="display:block">Ilovada nimalar yangilandi</span></span>${unreadUpdates() ? `<span class="dot">${unreadUpdates()}</span>` : '›'}</a>
       ${standalone() ? '' : `<button class="li set-row" style="width:100%;text-align:left" data-act="install"><span style="flex:1"><b>📲 Ilovani o‘rnatish</b><span class="muted" style="display:block">Lahzam telefon ekraningizda alohida ilova bo‘ladi</span></span>›</button>`}
       <a href="/oyinlar" data-link class="li set-row"><span style="flex:1"><b>🎮 O‘yinlar</b><span class="muted" style="display:block">Flappy, Tetris va 2048</span></span>›</a>
       <button class="li set-row" style="width:100%;text-align:left" data-act="opensaved"><span style="flex:1"><b>🔖 Saqlangan xabarlar</b><span class="muted" style="display:block">Faqat siz ko‘radigan shaxsiy chat</span></span>›</button>
-      <button class="li set-row" style="width:100%;text-align:left" data-act="tour"><span style="flex:1"><b>🧭 Tanishuvni qayta ko‘rish</b><span class="muted" style="display:block">Asosiy tugmalar qayerdaligini ko‘rsatadi</span></span>›</button>
+
       <a href="/shartlar" data-link class="li set-row"><span style="flex:1"><b>📄 Foydalanish shartlari</b></span>›</a>
       <a href="/maxfiylik" data-link class="li set-row"><span style="flex:1"><b>🔒 Maxfiylik siyosati</b></span>›</a>
       <a href="/qoidalar" data-link class="li set-row"><span style="flex:1"><b>🤝 Jamiyat qoidalari</b></span>›</a>
