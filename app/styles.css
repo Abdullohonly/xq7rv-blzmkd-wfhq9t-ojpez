@@ -2921,17 +2921,24 @@ html:not([data-cbg]) .desk-chat .center::before,html[data-cbg=""] .desk-chat .ce
 .chatv.chatv.chatv.chatv .m.m-new-out{transform-origin:100% 100%}
 .q-sk{display:inline-flex;align-items:center;gap:2px;margin-left:6px;padding:1px 8px;border-radius:999px;background:rgba(255,255,255,.18);letter-spacing:0;font-weight:800}
 
-/* 💧 v1.86.3: ASL liquid glass pastki menyu qaytdi (1.44–1.72 dagi): tiniq qora shisha kapsula + WebGL shisha linza
+/* 💧 v1.86.3: ASL liquid glass pastki menyu (faqat Sozlamalar → Liquid glass yoqilganda; Oddiy rejimda — oddiy menyu): tiniq qora shisha kapsula + WebGL shisha linza
    (ostidagi belgini kattalashtiradi, qirrada sindiradi). WebGL bo'lmasa — CSS shisha linza. */
 @media (max-width:1079px){
-  html:root body .dock{background:rgba(16,16,18,.34)!important;-webkit-backdrop-filter:blur(14px) saturate(190%)!important;backdrop-filter:blur(14px) saturate(190%)!important;border:0!important;box-shadow:inset 1px 1px 0 rgba(255,255,255,.38),inset -1px -1px 0 rgba(255,255,255,.1),0 14px 36px rgba(0,0,0,.3)!important;color:rgba(255,255,255,.72)!important}
-  html:root body .dock .ico,html:root body .dock .ico span:not(.num):not(.av):not(.oav){color:rgba(255,255,255,.72)!important}
-  html:root body .dock .ico.on,html:root body .dock .ico.on span:not(.num):not(.av):not(.oav){color:#fff!important}
-  html:root body .dock .dock-gl{display:block!important;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;border-radius:inherit}
-  html:root body .dock .nav-ind,html:root body .dock:not(.has-ind) .ico.on{background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,.62) 55%,rgba(255,255,255,.8))!important;box-shadow:inset 1.5px 1.5px 0 #fff,inset -1px -1px 0 rgba(255,255,255,.5),inset 0 0 12px rgba(255,255,255,.6),0 6px 18px rgba(0,0,0,.25)!important;border:0!important}
-  html:root body .dock:not(.gl) .ico.on,html:root body .dock:not(.gl) .ico.on span:not(.num):not(.av):not(.oav){color:#111!important}
-  html:root body .dock.gl .nav-ind{opacity:0!important}
-  html:root body .dock.gl .on > *{opacity:0;transition:opacity .15s}
+  html[data-glass=liquid]:root body .dock{background:rgba(16,16,18,.34)!important;-webkit-backdrop-filter:blur(14px) saturate(190%)!important;backdrop-filter:blur(14px) saturate(190%)!important;border:0!important;box-shadow:inset 1px 1px 0 rgba(255,255,255,.38),inset -1px -1px 0 rgba(255,255,255,.1),0 14px 36px rgba(0,0,0,.3)!important;color:rgba(255,255,255,.72)!important}
+  html[data-glass=liquid]:root body .dock .ico,html[data-glass=liquid]:root body .dock .ico span:not(.num):not(.av):not(.oav){color:rgba(255,255,255,.72)!important}
+  html[data-glass=liquid]:root body .dock .ico.on,html[data-glass=liquid]:root body .dock .ico.on span:not(.num):not(.av):not(.oav){color:#fff!important}
+  html[data-glass=liquid]:root body .dock .dock-gl{display:block!important;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;border-radius:inherit}
+  html[data-glass=liquid]:root body .dock .nav-ind{display:block!important}
+  html[data-glass=liquid]:root body .dock .nav-ind,html[data-glass=liquid]:root body .dock:not(.has-ind) .ico.on{background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,.62) 55%,rgba(255,255,255,.8))!important;box-shadow:inset 1.5px 1.5px 0 #fff,inset -1px -1px 0 rgba(255,255,255,.5),inset 0 0 12px rgba(255,255,255,.6),0 6px 18px rgba(0,0,0,.25)!important;border:0!important}
+  html[data-glass=liquid]:root body .dock:not(.gl) .ico.on,html[data-glass=liquid]:root body .dock:not(.gl) .ico.on span:not(.num):not(.av):not(.oav){color:#111!important}
+  html[data-glass=liquid]:root body .dock.gl .nav-ind{opacity:0!important}
+  html[data-glass=liquid]:root body .dock.gl .on > *{opacity:0;transition:opacity .15s}
 }
 /* ⚡ v1.86.3: eski xabarlarni yuklash */
 #msgs .mmore{display:block;margin:6px auto 12px;height:32px;padding:0 14px;border-radius:999px;border:0;background:rgba(0,0,0,.35);color:#fff;font:600 13px/32px var(--font,inherit);cursor:pointer;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+/* 💧 v1.86.5: linzani ushlab surganda — linza barmoq ortidan boradi, joyida qolgan belgi ko'rinadi, ostidagi belgi linzada kattalashadi */
+@media (max-width:1079px){
+  html[data-glass=liquid]:root body .dock.gl.dragging .on > *{opacity:1}
+  html[data-glass=liquid]:root body .dock.gl.dragging .hov > *{opacity:0}
+  html:root body .dock,html:root body .dock a,html:root body .dock button{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
+}

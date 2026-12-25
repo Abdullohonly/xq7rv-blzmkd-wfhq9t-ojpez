@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.86.4'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.86.5'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -1049,6 +1049,7 @@ const PG = { last: null, tm: 0, ind: {} }, NAV_ORDER = ['home', 'chats', 'anon',
     if (!D || e.pointerId !== D.id) return;
     const dx = e.clientX - D.x0;
     if (!D.drag) { if (Math.abs(dx) < 10) return; D.drag = true; D.box.classList.add('dragging'); try { D.box.setPointerCapture(e.pointerId); } catch (er) {}
+      D.box.querySelectorAll(':scope > .nav-ind').forEach(x => { try { x.getAnimations().forEach(a => a.cancel()); } catch (er) {} x.style.visibility = ''; }); // 💧 v1.86.5: surish paytida eski animatsiya linzani ushlab qolmasin
       if (!D.box.querySelector('.nav-ind')) { const ind = document.createElement('span'); ind.className = 'nav-ind'; ind.setAttribute('aria-hidden', 'true'); D.box.prepend(ind); D.box.classList.add('has-ind'); } }
     const r = D.box.getBoundingClientRect(), x = e.clientX - r.left, its = items(D.box);
     let best = its[0], bd = 1e9; its.forEach(it => { const c = it.offsetLeft + it.offsetWidth / 2, d = Math.abs(c - x); if (d < bd) { bd = d; best = it; } });
@@ -1065,6 +1066,9 @@ const PG = { last: null, tm: 0, ind: {} }, NAV_ORDER = ['home', 'chats', 'anon',
   };
   document.addEventListener('pointerup', end, true); document.addEventListener('pointercancel', end, true);
   document.addEventListener('click', e => { if (SUP && e.target.closest && e.target.closest('.dock')) { e.preventDefault(); e.stopPropagation(); SUP = false; } }, true);
+  // 📱 Androidda havolani bosib turish menyusi/sudrash surishni uzib qo'ymasin (profil belgisidagi akkaunt menyusi bundan mustasno)
+  document.addEventListener('contextmenu', e => { const dk = e.target.closest && e.target.closest('.dock'); if (!dk) return; if (D && D.drag) { e.preventDefault(); e.stopImmediatePropagation(); } else if (!e.target.closest('.dk-me')) e.preventDefault(); }, true);
+  document.addEventListener('dragstart', e => { if (e.target.closest && e.target.closest('.dock')) e.preventDefault(); }, true);
 })();
 // 💧 Liquid glass linza (WebGL): pastki menyudagi tanlangan joy haqiqiy shisha linza bo'lib chiziladi —
 // ostidagi belgi va yozuvni kattalashtiradi, qirrada sindiradi (refraction), ranglar ajraladi, harakatda cho'ziladi.
@@ -1152,8 +1156,8 @@ function dockGLFrame() {
 function dockGLKick(ms) { DG.until = Math.max(DG.until, performance.now() + ms); if (!DG.raf) DG.raf = requestAnimationFrame(dockGLFrame); }
 function dockGL() {
   const box = document.querySelector('.dock');
-  // 💧 v1.86.3: asl WebGL linza qaytdi — telefonda hamma uchun (kompyuterda emas). Faqat harakat paytida chiziladi.
-  const want = box && !DESK.matches && !RMQ.matches && !document.body.classList.contains('is-desk') && getComputedStyle(box).display !== 'none';
+  // 💧 v1.86.3: asl WebGL linza — faqat Liquid glass rejimida (Sozlamalar → Ko'rinish), telefonda. Faqat harakat paytida chiziladi.
+  const want = box && document.documentElement.getAttribute('data-glass') === 'liquid' && !DESK.matches && !RMQ.matches && !document.body.classList.contains('is-desk') && getComputedStyle(box).display !== 'none';
   if (!want) { box && box.classList.remove('gl'); return; }
   if (!dockGLInit()) return;
   if (DG.cv.parentElement !== box) box.appendChild(DG.cv); DG.cv.style.visibility = '';
@@ -1530,7 +1534,7 @@ if (window.XO && !XO.__lb) { const o = XO.open; XO.__lb = true; XO.open = opts =
 async function loadGLB(force) {
   if (GLB.loading || (!force && GLB.rows && now() - GLB.at < 60e3)) return;
   GLB.loading = true; const r = await api('act', { method: 'POST', body: { t: 'lboard' } }).catch(() => null); GLB.loading = false;
-  if (r && r.ok) { GLB.rows = r.rows; GLB.at = now(); const n = route()[0]; if (n === 'games' || n === 'profile') { const y = scrollY; render(); scrollTo(0, y); } }
+  if (r && r.ok) { GLB.rows = r.rows || []; /* 🔁 v1.86.5: bo‘sh javobda profil cheksiz qayta chizilmasin */ GLB.at = now(); const n = route()[0]; if (n === 'games' || n === 'profile') { const y = scrollY; render(); scrollTo(0, y); } }
 }
 // 🏅 Profildagi o'yin medallari: har o'yin uchun eng yaxshisi — umrbod top-3, bo'lmasa shu hafta, bo'lmasa o'tgan hafta
 // (avval faqat o'tgan hafta ko'rsatilardi — shuning uchun hozirgi 1-o'rindagilar profilida hech narsa chiqmasdi)
@@ -1722,7 +1726,7 @@ function loadGifts(uid, force) {
 function shopPage() {
   const u = me(), plus = !!(u && u.star); loadShop();
   const launch = Date.now() < GIFT_LAUNCH_END;
-  const card = k => { const g = GIFTS[k], sold = GSHOP.sold[k] || 0, left = g.total - sold, p = giftPrice(k, sold, plus), full = g.fixed ? g.base : Math.round(g.base * (1 + Math.min(3, Math.floor(sold / (g.total / 4))) / 6) / 1000) * 1000;
+  const card = k => { const g = GIFTS[k], sold = (GSHOP.sold || {})[k] || 0, left = g.total - sold, p = giftPrice(k, sold, plus), full = g.fixed ? g.base : Math.round(g.base * (1 + Math.min(3, Math.floor(sold / (g.total / 4))) / 6) / 1000) * 1000;
     return `<button class="g-card" data-act="giftshop" data-id="${k}" style="--glow:${GIFT_GLOW[k]}">${giftArt(k, '', 110)}
       <b>${esc(g.n)}</b><span class="g-r r-${g.r}">${GIFT_R[g.r]}</span>
       <span class="g-p">${left > 0 ? `${p < full ? `<s>${som(full).replace(' so‘m', '')}</s> ` : ''}${som(p)}` : 'Tugagan'}</span><span class="muted g-left">qoldi ${left} / ${g.total}</span></button>`; };
@@ -1734,7 +1738,7 @@ function shopPage() {
     <div class="card g-order"><b>✨ O‘zingizga maxsus sovg‘a kerakmi?</b><span class="muted">Ismingiz yozilgan yoki o‘zingiz o‘ylagan sovg‘ani buyurtma qiling</span><a class="btn acc full" href="https://t.me/xarp01" target="_blank" rel="noopener">📩 Zakaz qilish</a></div></div></div>`;
 }
 function giftShopSheet(k, model) {
-  const g = GIFTS[k]; if (!g) return; const u = me(), plus = !!(u && u.star), sold = (GSHOP && GSHOP.sold[k]) || 0, left = g.total - sold, p = giftPrice(k, sold, plus), m = model || (g.models ? g.models[0] : '');
+  const g = GIFTS[k]; if (!g) return; const u = me(), plus = !!(u && u.star), sold = (GSHOP && GSHOP.sold && GSHOP.sold[k]) || 0, left = g.total - sold, p = giftPrice(k, sold, plus), m = model || (g.models ? g.models[0] : '');
   const txt = f => encodeURIComponent(`Assalomu alaykum! Lahzam'da ${g.n}${m ? ' (' + GIFT_MODEL_N[m] + ')' : ''} sovg‘asini ${f} olmoqchiman. Narxi: ${som(p)}. Username: @${u ? u.u : ''}`);
   sheet(`<div class="g-sheet" style="--glow:${GIFT_GLOW[k]}"><div class="g-stage">${giftArt(k, m, 240)}</div>
     <h2 style="padding:0;text-align:center">${esc(g.n)}</h2>
@@ -1889,7 +1893,7 @@ let LVA = null;
 const UZ_MON = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'];
 function archPage() {
   const u = me(); if (!u) return notFound();
-  if (!LVA || Date.now() - LVA.at > 120000) { if (!LVA || !LVA.loading) { LVA = Object.assign(LVA || { list: [] }, { loading: true }); api('act', { method: 'POST', body: { t: 'lvarch' } }).then(r => { LVA = { list: r.ok ? r.list : [], at: Date.now(), err: r.ok ? '' : (r.message || 'Yuklab bo‘lmadi') }; if (route()[0] === 'arch') render(); }); } }
+  if (!LVA || Date.now() - LVA.at > 120000) { if (!LVA || !LVA.loading) { LVA = Object.assign(LVA || { list: [] }, { loading: true }); api('act', { method: 'POST', body: { t: 'lvarch' } }).then(r => { LVA = { list: r.ok ? (r.list || []) : [], at: Date.now(), err: r.ok ? '' : (r.message || 'Yuklab bo‘lmadi') }; if (route()[0] === 'arch') render(); }); } }
   if (!LVA.at) return `<div class="shell">${backBar('🗓 Lahza arxivi')}<div class="pad"><div class="card muted"><span class="ld-sf" aria-hidden="true"></span>Yuklanmoqda…</div></div></div>`;
   const by = Object.fromEntries(LVA.list.map(x => [x.d, x]));
   const days = LVA.list.map(x => x.d).sort(); let best = 0, run = 0, prev = null;
