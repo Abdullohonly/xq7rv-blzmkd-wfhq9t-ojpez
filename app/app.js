@@ -1024,6 +1024,7 @@ function route() {
   if (p === '/sovgalar') return ['shop'];
   if (p === '/arxiv') return ['arch'];
   if (p === '/anonim') return ['anon'];
+  if (p === '/savol') return ['savol'];
   if (p === '/reels' || /^\/reels\/@/i.test(p) || /^\/r\/\d+$/.test(p)) { history.replaceState(history.state, '', '/'); return ['home']; } // 🎬 Reels olib tashlandi: endi postga video qo'yiladi
   if (p === '/statistika') return ['stats'];
   if (p === '/shartlar' || p === '/maxfiylik' || p === '/qoidalar') return ['doc', p.slice(1)];
@@ -1346,7 +1347,7 @@ function render() {
   if (gst && name === 'profile') { try { sessionStorage.setItem('lz_from', String(arg).toLowerCase()); } catch (e) {} }
   if (gst || (!me() && !PUBLIC.includes(name))) { try { if (/^\/(g|p|@)/.test(location.pathname)) sessionStorage.setItem('lahzam_after', location.pathname); } catch (e) {} return go('/kirish', true); }
   if (me() && name === 'auth') return go(afterLogin(), true);
-  const V = { home, auth, groups, dms, chats: chatsPage, search, notifs, settings, admin, profile, post, chat, group, tag, updates, leaders, doc: docPage, games: gamesPage, star: starPage, shop: shopPage, arch: archPage, anon: anonPage, stats: statsPage, reels: a => window.__rl ? reelsPage(a) : '', '404': notFound }[name];
+  const V = { home, auth, groups, dms, chats: chatsPage, savol: savolPage, search, notifs, settings, admin, profile, post, chat, group, tag, updates, leaders, doc: docPage, games: gamesPage, star: starPage, shop: shopPage, arch: archPage, anon: anonPage, stats: statsPage, reels: a => window.__rl ? reelsPage(a) : '', '404': notFound }[name];
   { const off = name === 'auth'; if (off !== !!window.__snowOff) { window.__snowOff = off; try { snowApply(); } catch (e) {} } } // ❄️ kirish sahifasida qor ko'rinmaydi
   const html = V(arg);
   if (name !== 'reels') document.body.classList.remove('rl-on');
@@ -1430,7 +1431,7 @@ function deskChatList() {
     <label class="cl-q"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span class="sr">Chatlardan qidirish</span><input id="cl-q" type="search" placeholder="Qidirish" autocomplete="off" value="${esc(CLQ)}"></label>
     <div class="cl-l">${list.map(c => chatRow(c).replace('class="li"', `class="li${c.id === cur ? ' on' : ''}"${CLQ.trim() && !chatRow(c).replace(/<[^>]+>/g, ' ').toLowerCase().includes(CLQ.trim().toLowerCase()) ? ' hidden' : ''}`)).join('')}</div></aside>`;
 }
-const TITLES = { reels: 'Reels', stats: 'Statistika', star: 'Lahzam+', shop: 'Sovg‘alar', arch: 'Lahza arxivi', anon: 'Anonim savollar', chats: 'Chat', games: 'O‘yinlar', doc: 'Hujjatlar', auth: 'Kirish', groups: 'Guruhlar', dms: 'Shaxsiy', search: 'Qidiruv', notifs: 'Bildirishnomalar', settings: 'Sozlamalar', admin: 'Admin', updates: 'Lahzam Updates', leaders: 'Reyting', profile: 'Profil', post: 'Post', chat: 'Suhbat', group: 'Guruh', tag: 'Heshteg' };
+const TITLES = { savol: 'Kun savoli', reels: 'Reels', stats: 'Statistika', star: 'Lahzam+', shop: 'Sovg‘alar', arch: 'Lahza arxivi', anon: 'Anonim savollar', chats: 'Chat', games: 'O‘yinlar', doc: 'Hujjatlar', auth: 'Kirish', groups: 'Guruhlar', dms: 'Shaxsiy', search: 'Qidiruv', notifs: 'Bildirishnomalar', settings: 'Sozlamalar', admin: 'Admin', updates: 'Lahzam Updates', leaders: 'Reyting', profile: 'Profil', post: 'Post', chat: 'Suhbat', group: 'Guruh', tag: 'Heshteg' };
 const after = {};
 
 
@@ -1467,8 +1468,8 @@ function dock(active) {
   return `<nav class="dock" aria-label="Asosiy">
     <a href="/" data-link class="ico ${active === 'home' ? 'on' : ''}" aria-label="Ochiq maydon">${NI('home', active === 'home', 22)}<span>Ochiq</span></a>
     <a href="/chat" data-link class="ico ${active === 'chats' ? 'on' : ''}" aria-label="Chat${g + d ? ', ' + (g + d) + ' ta yangi' : ''}">${NI('dms', active === 'chats', 22)}<span>Chat</span>${g + d ? `<span class="num">${g + d > 99 ? '99+' : g + d}</span>` : ''}</a>
+    <button class="ico dk-plus" data-act="compose" aria-label="Yangi post"><span class="dk-plus-b" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span>Post</span></button>
     <a href="/anonim" data-link class="ico ${active === 'anon' ? 'on' : ''}" aria-label="Anonim savollar${anNew() ? ', ' + anNew() + ' ta yangi' : ''}">${NI('anon', active === 'anon', 22)}<span>Anonim</span>${anNew() ? `<span class="num">${anNew()}</span>` : ''}</a>
-    <button class="ico" data-act="topmenu" aria-label="Boshqa: Updates, reyting, o‘yinlar, sozlamalar${nu ? ', ' + nu + ' ta yangilik' : ''}"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg><span>Boshqa</span>${nu ? `<span class="num">${nu}</span>` : ''}</button>
     ${me() ? `<a href="/@${esc(me().u)}" data-link class="ico dk-me ${active === 'profile' ? 'on' : ''}" aria-label="Profilim. Bosib turing: akkauntlar">${avatar({ ...me(), _in: 1 }, 30)}<span>Profil</span></a>` : ''}
   </nav>`;
 }
@@ -1634,6 +1635,7 @@ function plusHub(u, until) {
 function starPage() {
   const u = me(), active = u && u.star, until = SESSION && SESSION.starUntil;
   if (active) return plusHub(u, until);
+  if (!DESK.matches) return starPageM(u);
   const perk = (ico, t, d, to) => active && to ? `<button class="li perk-go" style="width:100%;text-align:left" data-act="plusgo" data-to="${to}"><span class="perk-i">${e3(ico, 34)}</span><span style="flex:1"><b>${t}</b><span class="muted" style="display:block;font-size:14px">${d}</span></span>›</button>` : `<div class="li"><span class="perk-i">${e3(ico, 34)}</span><span style="flex:1"><b>${t}</b><span class="muted" style="display:block;font-size:14px">${d}</span></span></div>`;
   const plan = (t, pr, sub, best) => `<div class="card plan${best ? ' best' : ''}">${best ? `<span class="badge-best">${best}</span>` : ''}<span class="muted">${t}</span><b>${pr}</b><span class="muted" style="font-size:13px">${sub}</span></div>`;
   return `<div class="shell">${backBar('✦ Lahzam+')}<div class="pad stack">
@@ -1667,6 +1669,32 @@ function starPage() {
     <a class="btn acc full" style="height:54px;border-radius:999px;font-size:16px" href="${PLUS_BUY}" target="_blank" rel="noopener">${active ? 'Muddatni uzaytirish' : '✦ Lahzam+ olish'} · Telegram</a>
     <p class="muted" style="margin:0;font-size:13px;text-align:center">Telegram’da ${u ? `<b>@${esc(u.u)}</b>` : 'username’ingizni'} va tarifni yozing. To‘lovdan keyin Lahzam+ akkauntingizda yoqiladi. To‘lov qaytarilmaydi (<a href="/shartlar" data-link>shartlar</a>).</p>
   </div></div>`;
+}
+// 📱 v1.87: Lahzam+ sahifasi (telefon, maketdagidek): katta to'q sariq plyus, imkoniyatlar ro'yxati, "Obuna bo'lish"
+const PLUS3D = `<svg class="pl3d" viewBox="0 0 200 200" aria-hidden="true"><defs><linearGradient id="plg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFB27A"/><stop offset=".45" stop-color="#FF6A1A"/><stop offset="1" stop-color="#C2410C"/></linearGradient><linearGradient id="pls" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient><radialGradient id="plr" cx=".5" cy=".55" r=".55"><stop offset="0" stop-color="#FF6A1A" stop-opacity=".55"/><stop offset="1" stop-color="#FF6A1A" stop-opacity="0"/></radialGradient></defs><circle cx="100" cy="108" r="96" fill="url(#plr)"/><path d="M78 28h44a8 8 0 0 1 8 8v34h34a8 8 0 0 1 8 8v44a8 8 0 0 1-8 8h-34v34a8 8 0 0 1-8 8H78a8 8 0 0 1-8-8v-34H36a8 8 0 0 1-8-8V78a8 8 0 0 1 8-8h34V36a8 8 0 0 1 8-8z" fill="#8A2C0A" transform="translate(6 8)"/><path d="M78 28h44a8 8 0 0 1 8 8v34h34a8 8 0 0 1 8 8v44a8 8 0 0 1-8 8h-34v34a8 8 0 0 1-8 8H78a8 8 0 0 1-8-8v-34H36a8 8 0 0 1-8-8V78a8 8 0 0 1 8-8h34V36a8 8 0 0 1 8-8z" fill="url(#plg)"/><path d="M80 34h40a5 5 0 0 1 5 5v36h36a5 5 0 0 1 5 5v14H34V80a5 5 0 0 1 5-5h36V39a5 5 0 0 1 5-5z" fill="url(#pls)"/></svg>`;
+const PI = { crown: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>', img: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>', smile: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>', up: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', img2: '<rect x="3" y="6" width="13" height="13" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v11"/>', heart: '<path d="M12 20s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4L12 5.6"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>', tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.5"/>', users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>', pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', eye: '<path d="M3 3l18 18M10.6 6.2A9.8 9.8 0 0 1 21.5 12a12 12 0 0 1-3 3.6M6.5 7.5A12 12 0 0 0 2.5 12s3.5 7 9.5 7a9.6 9.6 0 0 0 4-.9"/>', pin: '<path d="M12 21v-6M7 4h10l-1.5 6 3.5 3H5l3.5-3z"/>', bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>' };
+function starPageM(u) {
+  const row = (ic, t, d) => `<div class="pl-row"><svg class="pl-ic" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PI[ic]}</svg><span class="pl-tx"><b>${t}</b><small>${d}</small></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="pl-ch"><path d="m9 6 6 6-6 6"/></svg></div>`;
+  return `<div class="shell pl2"><header class="pl2-top"><button class="ibtn" data-act="back" aria-label="Orqaga">${I.back}</button></header>
+    <div class="pl2-hero"><h1>LAHZAM<span>+</span></h1>${PLUS3D}<p>LAHZAM tajribasini yanada kengaytiring.</p></div>
+    <div class="pl2-list">
+      ${row('crown', 'Maxsus mavzular', 'Ilova rangi: 7 xil rang, rangli nametag va profil muqovasi')}
+      ${row('img', 'Chat fonlari', 'Suhbatlaringizga o‘ziga xos ko‘rinish')}
+      ${row('smile', 'Maxsus stikerlar', 'Eksklyuziv stiker to‘plamlari')}
+      ${row('up', 'Postni ko‘tarish', 'Postlaringiz ko‘proq odamlarga yetadi (Boost)')}
+      ${row('clock', 'Yo‘qoladigan xabarlar', 'Belgilangan vaqtdan so‘ng avtomatik o‘chadi')}
+      <details class="pl2-more"><summary>Yana 12 ta imkoniyat</summary>
+      ${row('img2', '2 ta rasm', 'Bitta postga ikkita rasm')}${row('heart', '3 ta reaksiya', 'Bitta xabarga 3 tagacha reaksiya')}${row('lock', 'Faqat Gmail bilan kirish', 'Akkauntni qo‘shimcha himoyalang')}
+      ${row('cam', 'Lahzani qayta olish', 'Lahza vaqtida suratni bir marta qayta olasiz')}${row('link', 'Bio’da havola', 'Kanal yoki saytingiz havolasi bosiladi')}${row('bolt', 'Kuniga 8 ta Lahza', 'Oddiy akkauntda kuniga 1 ta')}
+      ${row('users', 'Ikkinchi akkaunt', 'Bir bosishda o‘tish')}${row('tag', '3 harfli username', 'Oyiga bir marta almashtirish')}${row('pen', 'Uzun postlar', '1500 belgigacha post va 200 belgigacha bio')}
+      ${row('eye', 'Ko‘rinmas rejim', 'Onlayn holatni yashirish')}${row('pin', 'Postni qadash va statistika', 'Eng yaxshi post profil tepasida')}${row('link', 'Ishlaydigan havolalar', 'Post va chatdagi havolalar bosiladi')}</details>
+    </div>
+    <div class="pad stack" style="padding-top:6px">${plusPrices(u, false, null)}
+      <a class="btn acc full pl2-buy" href="${PLUS_BUY}" target="_blank" rel="noopener">Obuna bo‘lish</a>
+      <a class="pl2-gift" href="${PLUS_BUY}" target="_blank" rel="noopener"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1.5S9 8 12 8zm0 0c2-4 6-4 6-1.5S15 8 12 8z"/></svg>Do‘stga sovg‘a qilish</a>
+      <p class="muted" style="margin:0;font-size:12.5px;text-align:center">Telegram’da ${u ? `<b>@${esc(u.u)}</b>` : 'username’ingizni'} va tarifni yozing (do‘stga bo‘lsa — uning username’ini). To‘lov qaytarilmaydi (<a href="/shartlar" data-link>shartlar</a>).</p>
+      ${u && (u.inv || 0) < INV_GOAL ? `<button class="card inv-plus" data-act="invite"><span style="font-size:28px">🎁</span><span style="flex:1;text-align:left"><b>1 hafta Lahzam+ bepul</b><span class="muted" style="display:block">3 do‘stingizni taklif qiling · ${u.inv || 0}/${INV_GOAL}</span></span>›</button>` : ''}
+    </div>${u ? dock('') : ''}</div>`;
 }
 // Bepul foydalanuvchilar uchun: Sozlamalar tepasida jonli Yulduz kartasi
 function starPromo() {
@@ -1869,6 +1897,11 @@ function giftNewPop() {
   show();
 }
 function giftNewDone(goProfile) { const d = document.getElementById('gnew'); if (d) { d.classList.remove('on'); setTimeout(() => d.remove(), 250); } const u = me(); if (u) u.gnew = undefined; api('act', { method: 'POST', body: { t: 'giftseen' } }); if (goProfile && u) go('/@' + u.u); }
+// 📱 v1.87: telefonda sovg'alar — profil tugmasi ostida bitta qator (maketdagidek)
+function giftRowM(p) {
+  if (!me()) return ''; const c = loadGifts(p.id); if (!c || !c.list || !c.list.length) return '';
+  return `<div class="g-rowm" aria-label="Sovg‘alar">${c.list.slice(0, 24).map(x => `<button class="g-mini" style="--glow:${GIFT_GLOW[x.k] || '#333'};--gl:${giftLight(x)}" data-act="giftown" data-u="${p.id}" data-id="${x.id}" aria-label="${esc((GIFTS[x.k] || {}).n || 'Sovg‘a')} #${x.s}">${giftArt(x.k, x.m, 54)}</button>`).join('')}</div>`;
+}
 function giftShelf(p) {
   if (!me()) return '';
   const c = loadGifts(p.id); if (!c || !c.list || c.list.length <= 6) return '';
@@ -2010,6 +2043,16 @@ function coHead(p, a, c, full) {
   const L = x => `<a href="/@${esc(x.u)}" data-link>${esc(x.u)}</a>`;
   return `<div class="row co-h"><span class="co-av"><a href="/@${esc(a.u)}" data-link aria-label="${esc(a.name)} profili">${avatar({ ...a, _in: 1 }, 32)}</a><a href="/@${esc(c.u)}" data-link aria-label="${esc(c.name)} profili">${avatar({ ...c, _in: 1 }, 32)}</a></span><div class="co-t"><b>${L(a)}<span> va </span>${L(c)}</b><i>Juft lahza · ${ago(p.t)}</i></div></div>`;
 }
+// 📱 v1.87 (yangi dizayn): telefonda post tugmalari — yurak, javoblar, yuborish va o'ng tomonda saqlash (Saqlangan xabarlarga)
+function postActM(p, liked, u) {
+  const sv = u && DB.chats.find(c => isSaved(c) && c.members.includes(u.id));
+  return `<div class="pact">
+      <button class="pa ${liked ? 'on' : ''}" data-act="like" data-id="${p.id}" aria-label="Yoqtirish" aria-pressed="${!!liked}">${I.heart(liked)}<span class="cnt">${fmt(p.likes.length)}</span></button>
+      <a class="pa" href="/p/${p.id}" data-link aria-label="Javoblar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5A8.5 8.5 0 1 1 21 12z"/></svg><span>${p.replies.length}</span></a>
+      <button class="pa" data-act="sendpost" data-id="${p.id}" aria-label="Chatga yuborish"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5l7 7-7 7"/><path d="M21 12H10a7 7 0 0 0-7 7"/></svg></button>
+      ${u ? `<button class="pa pa-bm" data-act="sendto" data-id="${p.id}" data-c="${sv ? sv.id : 'saved'}" aria-label="Saqlab qo‘yish"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg></button>` : ''}
+    </div>`;
+}
 function postCard(p, full) {
   const a = user(p.uid), u = me(), C = coUser(p);
   if (u) seen(p);
@@ -2018,7 +2061,7 @@ function postCard(p, full) {
   return `<article class="card stack${p.boost > now() ? ' boosted' : ''}" data-post="${p.id}" style="gap:8px${PHT.has(p.id) ? `;contain-intrinsic-size:auto ${PHT.get(p.id)}px` : ''}">${p.boost > now() ? '<span class="boost-tag">🚀 Boost</span>' : ''}
     <div class="row" style="justify-content:space-between">
       ${C ? coHead(p, a, C, full) : `<a href="/@${esc(a.u)}" data-link class="row" style="text-decoration:none;gap:10px">${avatar(a, 42)}
-        <div style="min-width:0"><div class="name" style="font-size:15px">${full ? NM(a) + founderPill(a) : NM(a.cn ? a : { ...a, name: String(a.name || a.u).split(' ')[0] })}</div><div class="muted">${full ? '@' + esc(a.u) + ' · ' : ''}${ago(p.t)}${p.edited ? ' · tahrirlandi' : ''}${p.lahza ? ' · <span class="lahza">Lahza · 24 soat</span>' : ''}</div></div></a>`}
+        <div style="min-width:0"><div class="name" style="font-size:15px">${full || !DESK.matches ? NM(a) + (full ? founderPill(a) : '') : NM(a.cn ? a : { ...a, name: String(a.name || a.u).split(' ')[0] })}</div><div class="muted">${full ? '@' + esc(a.u) + ' · ' : ''}${ago(p.t)}${p.edited ? ' · tahrirlandi' : ''}${p.lahza ? ' · <span class="lahza">Lahza · 24 soat</span>' : ''}</div></div></a>`}
       <button class="ibtn dark" style="width:38px;height:38px" data-act="postmenu" data-id="${p.id}" aria-label="Ko‘proq">${I.dots}</button>
     </div>
     ${p.text ? `<p class="txt ${long ? 'clamp' : ''}" style="${full ? 'font-size:19px' : ''}">${linkify(p.text, canLink(a))}</p>` : ''}
@@ -2026,12 +2069,12 @@ function postCard(p, full) {
     ${C && p.img2 ? `<div class="jl-p co-p"><button class="jl-s" data-act="viewpimg" data-id="${p.id}" aria-label="1-rasmni kattalashtirish"><img src="${esc(p.img)}" alt="Juft lahza, 1-rasm" loading="lazy"></button><button class="jl-s" data-act="viewpimg" data-id="${p.id}" data-n="2" aria-label="2-rasmni kattalashtirish"><img src="${esc(p.img2)}" alt="Juft lahza, 2-rasm" loading="lazy"></button></div>${u ? `<button class="btn ghost full co-b" data-act="jlpick">Men ham do‘stim bilan qilaman</button>` : ''}` : p.img && p.img2 ? `<div class="pimg2"><div class="pm-w"><button class="pimg" data-act="viewpimg" data-id="${p.id}" aria-label="1-rasmni kattalashtirish"><img src="${esc(p.img)}" alt="Post rasmi 1" loading="lazy"></button><button type="button" class="msave" data-act="msave" data-u="${esc(p.img)}" data-k="i" aria-label="1-rasmni saqlash">${IC_DL}</button></div><div class="pm-w"><button class="pimg" data-act="viewpimg" data-id="${p.id}" data-n="2" aria-label="2-rasmni kattalashtirish"><img src="${esc(p.img2)}" alt="Post rasmi 2" loading="lazy"></button><button type="button" class="msave" data-act="msave" data-u="${esc(p.img2)}" data-k="i" aria-label="2-rasmni saqlash">${IC_DL}</button></div></div>` : p.img ? `<div class="pm-w"><button class="pimg" data-act="viewpimg" data-id="${p.id}" aria-label="Rasmni kattalashtirish"><img src="${esc(p.img)}" alt="Post rasmi" loading="lazy"${imgAr(p.img)}></button><button type="button" class="msave" data-act="msave" data-u="${esc(p.img)}" data-k="i" aria-label="Rasmni galereyaga saqlash">${IC_DL}</button></div>` : ''}
     ${long ? `<a href="/p/${p.id}" data-link class="more">Ko‘proq o‘qish</a>` : ''}
     ${p.poll ? postPoll(p) : ''}${p.quote ? quoteCard(p.quote) : ''}${p.sched ? `<div class="sched-b">⏰ ${new Date(p.t).toLocaleString('uz-UZ', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} da chiqadi · faqat siz ko‘ryapsiz</div>` : ''}
-    <div class="row" style="gap:6px;flex-wrap:wrap">
+    ${!DESK.matches ? postActM(p, liked, u) : `    <div class="row" style="gap:6px;flex-wrap:wrap">
       <button class="pill ${liked ? 'on' : ''}" data-act="like" data-id="${p.id}" aria-label="Yoqtirish" aria-pressed="${!!liked}">${I.heart(liked)}<span class="cnt">${fmt(p.likes.length)}</span></button>
       <a class="pill" href="/p/${p.id}" data-link aria-label="Javoblar">${I.reply}${p.replies.length}</a>
       <button class="pill" data-act="sendpost" data-id="${p.id}" aria-label="Chatga yuborish">${I.send}</button>
       <button class="pill" data-act="sharepost" data-id="${p.id}" aria-label="Havolani ulashish">${I.share}</button>${u && p.uid === u.id && !String(p.id).startsWith('tmp') ? `<button class="pill" data-act="editpost" data-id="${p.id}" aria-label="Postni tahrirlash" title="Tahrirlash"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button>` : ''}
-      <span class="pill" style="background:none;color:var(--mute);margin-left:auto" title="Ko‘rishlar">${I.eye}${fmt(p.views || 0)}</span>
+      <span class="pill" style="background:none;color:var(--mute);margin-left:auto" title="Ko‘rishlar">${I.eye}${fmt(p.views || 0)}</span>`}
     </div>
   </article>`;
 }
@@ -2068,10 +2111,10 @@ function lzShow() {
   let o = $('#lz-view'); if (!o) { o = document.createElement('div'); o.id = 'lz-view'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'Lahza'); document.body.appendChild(o); document.body.style.overflow = 'hidden'; }
   o.style.setProperty('--lzc', w.color || '#FF5A1F');
   o.innerHTML = `<div class="lz-bars">${g.ps.map((x, i) => `<i><em style="${i < LZ.pi ? 'width:100%' : i === LZ.pi ? `animation:lzBar ${dur}ms linear forwards` : ''}"></em></i>`).join('')}</div>
-    <div class="lz-head"><button class="lz-av" data-act="lzgo" data-href="/@${esc(w.u)}" aria-label="@${esc(w.u)} profili">${avatar(w, 36)}</button><div style="flex:1;min-width:0"><b>${NM(w)}</b><span>${ago(p.t)} · ⏳ ${Math.max(1, Math.ceil((DAY - (now() - p.t)) / 3600e3))} soat qoldi</span></div><button class="lz-x" data-act="lzclose" aria-label="Yopish">✕</button></div>
+    <div class="lz-head"><button class="lz-av" data-act="lzgo" data-href="/@${esc(w.u)}" aria-label="@${esc(w.u)} profili">${avatar(w, 36)}</button><div style="flex:1;min-width:0"><b>${NM(w)}</b><span>${ago(p.t)}${DESK.matches ? ` · ⏳ ${Math.max(1, Math.ceil((DAY - (now() - p.t)) / 3600e3))} soat qoldi` : ''}</span></div><button class="lz-x" data-act="lzclose" aria-label="Yopish">✕</button></div>
     <div class="lz-body${p.img || V ? ' has-img' : ''}">${V ? `<video src="${esc(V.u)}"${V.p ? ` poster="${esc(V.p)}"` : ''} playsinline webkit-playsinline preload="auto"></video>` : p.img ? `<img src="${esc(p.img)}" alt="">` : ''}${p.text ? `<p class="${p.img || V ? 'cap' : 'big'}">${linkify(p.text, canLink(w))}</p>` : ''}</div>
     <button class="lz-nav l" data-act="lzprev" aria-label="Oldingi"></button><button class="lz-nav r" data-act="lznext" aria-label="Keyingi"></button>
-    <div class="lz-foot">${mineLz ? `<button class="lz-reply lz-seen" data-act="lzviews" data-id="${p.id}">👁 ${nv ? nv + ' kishi ko‘rdi' : 'Ko‘rganlar'}</button>` : `<button class="lz-reply" data-act="lzgo" data-href="/p/${p.id}">💬 Javob yozish</button>`}<button class="lz-like${liked ? ' on' : ''}" data-act="lzlike" data-id="${p.id}" aria-label="Yoqtirish">${liked ? '❤️' : '🤍'} ${p.likes.length || ''}</button></div>`;
+    <div class="lz-foot">${mineLz ? `<button class="lz-reply lz-seen" data-act="lzviews" data-id="${p.id}">👁 ${nv ? nv + ' kishi ko‘rdi' : 'Ko‘rganlar'}</button>` : `<button class="lz-reply" data-act="lzgo" data-href="/p/${p.id}">${DESK.matches ? '💬 Javob yozish' : 'Javob yozing…'}</button>`}<button class="lz-like${liked ? ' on' : ''}" data-act="lzlike" data-id="${p.id}" aria-label="Yoqtirish">${DESK.matches ? (liked ? '❤️' : '🤍') : I.heart(liked)} ${p.likes.length || ''}</button></div>`;
   LZ.held = false; const em = o.querySelector('.lz-bars i:nth-child(' + (LZ.pi + 1) + ') em'), im = o.querySelector('.lz-body > img'), run = () => { if (em && !em.isConnected) return; LZ.wait = false; if (LZ.held) { LZ.left = dur; return; } if (em) em.style.animationPlayState = 'running'; clearTimeout(LZ.t); LZ.t = setTimeout(() => lzNext(), dur); LZ.end = Date.now() + dur; };
   const vd = o.querySelector('.lz-body > video');
   if (vd) { LZ.wait = true; if (em) em.style.animationPlayState = 'paused'; let st = false; const go_ = () => { if (st) return; st = true; run(); }; vd.addEventListener('playing', go_, { once: true }); vd.addEventListener('error', go_, { once: true }); vd.muted = !!(V && V.m); vd.play().catch(() => { vd.muted = true; vd.play().catch(go_); }); setTimeout(go_, 6000); }
@@ -2097,6 +2140,31 @@ document.addEventListener('keydown', e => { if (!$('#lz-view')) return; if (e.ke
 const QS = ['Bugun sizni nima xursand qildi?','Eng sevimli taomingiz qaysi va nega?','Agar bir kunlik dam olish bo‘lsa, nima qilardingiz?','O‘zbekistonda eng chiroyli joy qayer deb o‘ylaysiz?','Bolalikdagi eng shirin xotirangiz?','Hozir qaysi kitobni o‘qiyapsiz yoki o‘qimoqchisiz?','Hayotdagi eng yaxshi maslahat qaysi bo‘lgan?','5 yildan keyin o‘zingizni qayerda ko‘rasiz?','Qaysi kasbni eng qiziq deb bilasiz?','Eng yaxshi ko‘rgan fasl qaysi?','Bugun nimani o‘rgandingiz?','Agar bir tilni bir kunda o‘rgana olsangiz, qaysi biri bo‘lardi?','Sizni nima ilhomlantiradi?','Eng yoqtirgan sport turingiz?','Qaysi ilovasiz yashay olmaysiz?','Choy yoki qahva? ☕','Qaysi shahar yoki davlatga borishni orzu qilasiz?','Do‘stlaringiz sizni qanday so‘z bilan ta’riflashadi?','Eng ko‘p kulgan voqeangiz?','Hozirgi kundagi eng katta maqsadingiz?','Qaysi odatni tashlamoqchisiz?','Qaysi yangi odatni boshlamoqchisiz?','Eng yaxshi ko‘rgan o‘zbek taomi?','Ota-onangizdan o‘rgangan eng muhim narsa?','Bo‘sh vaqtingizda nima qilasiz?','Telefoningizdagi eng ko‘p ishlatiladigan ilova?','Kelajakda qanday ixtiro bo‘lishini xohlardingiz?','Sizga qaysi fan eng qiyin bo‘lgan?','Eng yaxshi sovg‘a qaysi bo‘lgan?','Ertalab turib birinchi nima qilasiz?','Qaysi mahoratni o‘rganmoqchisiz?','Hayotingizni o‘zgartirgan bitta qaror?','Yoshlarga qanday maslahat berardingiz?','Qaysi sayohatingiz esda qolarli bo‘lgan?','Sizni nima tinchlantiradi?','Agar mashhur bo‘lsangiz, nima bilan mashhur bo‘lardingiz?','Bugun kimga rahmat aytmoqchisiz? 🤍','Eng yaxshi ko‘rgan so‘zingiz?','Qaysi multfilm yoki film bolaligingizni eslatadi?','Bir million so‘m topsangiz, nimaga sarflardingiz?'];
 const qDay = () => Math.floor((Date.now() + 5 * 3600e3) / 864e5);
 const qText = () => (DB && DB.dq) || QS[qDay() % QS.length];
+// 📱 v1.87 (yangi dizayn): telefonda Kun savoli — ingichka to'q sariq tasma, bosilsa alohida sahifa (/savol)
+function qBar() {
+  const A = DB.daily || [], u = me(), mine = A.some(a => a.uid === u.id);
+  return `<a href="/savol" data-link class="q-bar" aria-label="Kun savoli">${e3('🔥', 26, 'q-bar-ic')}<b>Kun savoli</b>${mine ? '<span class="q-bar-ok">✓ javob berdingiz</span>' : A.length ? `<span class="q-bar-n">${A.length} ta javob</span>` : ''}<svg class="q-bar-ar" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>`;
+}
+// ✦ Kun savoli sahifasi (yangi dizayn): katta savol, keyingi savolgacha taymer, javob maydoni; javob bergach — hamma javoblar
+const qLeft = () => { const d = 864e5 - ((Date.now() + 5 * 3600e3) % 864e5), s = Math.floor(d / 1000), z = n => String(n).padStart(2, '0'); return `${z(Math.floor(s / 3600))}:${z(Math.floor(s % 3600 / 60))}:${z(s % 60)}`; };
+function savolPage() {
+  const u = me(), A = DB.daily || [], mineA = A.find(a => a.uid === u.id);
+  const list = A.map(a => { const w = user(a.uid); return `<div class="q-row"><a href="/@${esc(w.u)}" data-link aria-label="@${esc(w.u)} profili">${avatar(w, 36)}</a><div style="flex:1;min-width:0"><div class="row" style="gap:6px"><a href="/@${esc(w.u)}" data-link style="text-decoration:none;color:inherit">${NM(w)}</a><span class="muted" style="font-size:12px">${ago(a.t)}</span></div><div>${esc(a.text)}</div></div>
+    <button class="pill ${a.liked ? 'on' : ''}" data-act="qlike" data-id="${a.id}" aria-label="Yoqtirish">${I.heart(a.liked)}${a.likes || ''}</button>${a.uid === u.id ? `<button class="pill" data-act="qdel" data-id="${a.id}" aria-label="O‘chirish">✕</button>` : ''}</div>`; }).join('');
+  return `<div class="shell sv-page"><header class="sv-top"><button class="ibtn" data-act="back" aria-label="Orqaga">${I.back}</button><b>Kun savoli</b>
+    <span class="sv-r">${isAdminSession() ? `<button class="ibtn" data-act="qedit" aria-label="Savolni o‘zgartirish">✏️</button>` : ''}<button class="sv-sk" data-act="qtop" aria-label="Ketma-ket kunlar, faol obunachilar">${e3('🔥', 18)} ${u.sk || 0} kun</button></span></header>
+    <div class="sv-hero"><div class="sv-glow" aria-hidden="true"></div>${e3('savol', 210, 'sv-3d')}<h1 class="sv-q">${esc(qText())}</h1>
+      <div class="sv-cd" title="Keyingi savolgacha"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="sv-cd">${qLeft()}</span></div></div>
+    ${mineA ? `<div class="sv-mine"><span>Sizning javobingiz</span><b>${esc(mineA.text)}</b></div><h2 class="sv-h">${A.length} ta javob</h2><div class="stack sv-list" style="gap:8px">${list}</div>`
+      : `<form class="sv-form" data-form="qans"><label class="sr" for="q-in">Javobingiz</label><div class="sv-ta"><textarea id="q-in" maxlength="200" rows="3" placeholder="Javobingiz…"></textarea><span id="sv-cnt" class="sv-cnt">0 / 200</span></div>
+        <button class="btn acc full sv-go">Javob berish</button></form>
+        <p class="sv-lock"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>${A.length ? `${A.length} kishi javob berdi. ` : ''}Javob bergach, boshqalarning javoblarini ko‘rasiz.</span></p>`}
+  </div>${dock('')}</div>`;
+}
+after.savol = () => { const t = $('#q-in'), c = $('#sv-cnt'); if (t && c) { const up = () => { c.textContent = `${t.value.length} / 200`; }; t.addEventListener('input', up); up(); } };
+setInterval(() => { const e = document.getElementById('sv-cd'); if (e && !document.hidden) e.textContent = qLeft(); }, 1000);
+// Telefonda Lahza vaqti kartasi faqat kerak bo'lganda: vaqt ochiq, bugun kimdir joylagan yoki o'zingiz joylagansiz
+const lvCardM = () => { const L = DB.lv; if (!L) return ''; const open = L.at + L.win - now() > 0; return open || L.mine || L.n ? lvCard() : ''; };
 function qCard() {
   const A = DB.daily || [], u = me(), mineA = A.find(a => a.uid === u.id);
   // 🔒 O'zingiz javob bermaguningizcha boshqalarning javoblari yopiq turadi (ismlar ko'rinadi, matn — yo'q)
@@ -2292,10 +2360,10 @@ function home() {
     <p class="slogan">Lahza hammamizni birlashtiradi</p>
     ${bdBanner(u)}
     ${lzRing()}
-    ${lvCard()}
+    ${DESK.matches ? lvCard() : lvCardM()}
     ${obCard(u)}
-    ${qCard()}
-    ${anEntry()}
+    ${DESK.matches ? qCard() : qBar()}
+    ${DESK.matches ? anEntry() : ''}
     <button type="button" class="home-new" data-act="compose">${avatar(u, 38)}<span class="hn-t">Nima gap, ${esc(u.name.split(' ')[0])}?</span><b>+ Post</b></button>
     ${tags.length ? `<div class="home-tabs" role="tablist"><button role="tab" class="${HOMETAB === 'all' ? 'on' : ''}" data-act="hometab" data-id="all" aria-selected="${HOMETAB === 'all'}">🌍 Hammasi</button><button role="tab" class="${HOMETAB === 'tags' ? 'on' : ''}" data-act="hometab" data-id="tags" aria-selected="${HOMETAB === 'tags'}">🏷 Teglarim</button></div>${HOMETAB === 'tags' ? `<div class="tagrow">${tags.map(x => `<a href="/t/${encodeURIComponent(x)}" data-link>#${esc(x)}</a>`).join('')}</div>` : ''}` : ''}
     ${posts.map(p => postCard(p)).join('') || `<div class="card muted">${HOMETAB === 'tags' ? 'Kuzatayotgan teglaringiz bilan hali post yo‘q.' : 'Hali post yo‘q.'}</div>`}
@@ -2531,6 +2599,9 @@ function chatRow(c) {
   else { const o = peer(c, u); title = NM(o); av = `<span class="avw${o.on ? ' online' : ''}">${avatar(o, 50)}</span>`; }
   const ty = typingText(c);
   const lastTxt = ty ? `<span class="typing">${ty}</span>` : last ? (last.sys ? esc(last.text) : (c.type === 'group' && user(last.uid) ? esc(user(last.uid).name.split(' ')[0]) + ': ' : '') + esc(msgPreview(last))) : 'Hali xabar yo‘q';
+  // 📱 v1.87: telefonda — o'ngda vaqt, ostida to'q sariq son (maketdagidek)
+  if (!DESK.matches) { const tm = last ? (dayLabel(last.t) === 'Bugun' ? clock(last.t) : dayLabel(last.t)) : '';
+    return `<a href="/c/${c.id}" data-link class="li ch2-row${fresh}" data-chat="${c.id}" data-nm="${esc(c.type === 'group' ? c.name : (peer(c, u) || {}).name || '').toLowerCase()}">${av}<span class="ch2-mid"><b>${title}${c.muted ? ' <span title="Ovozsiz" aria-label="ovozsiz">🔕</span>' : ''}</b><span class="ch2-last">${lastTxt}</span></span><span class="ch2-r"><span class="ch2-t">${tm}</span>${n ? `<span class="ch2-n">${n > 99 ? '99+' : n}</span>` : ''}</span></a>`; }
   return `<a href="/c/${c.id}" data-link class="li${fresh}" data-chat="${c.id}">${av}<span style="flex:1;min-width:0"><span class="row" style="justify-content:space-between"><b>${title}${c.muted ? ' <span title="Ovozsiz" aria-label="ovozsiz">🔕</span>' : ''}</b><span class="muted">${last ? ago(last.t) : ''}</span></span>
     <span class="muted" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px">${lastTxt}</span>
     ${c.type === 'group' ? `<span class="muted" style="font-size:12px">${[c.members.length + ' a‘zo', ACCESS[c.access], c.cat && esc(c.cat)].filter(Boolean).join(' · ')}</span>` : ''}</span>${n ? `<span class="dot">${n}</span>` : ''}</a>`;
@@ -2574,9 +2645,18 @@ function chatsPage(tab) {
     ${cat.map(c => `<div class="li">${c.photo ? gAvIn(c, `background:${c.color}`) : `<span class="gav g3">${e3(CAT3[c.cat] || '💬', 38)}</span>`}<span style="flex:1"><b>${esc(c.name)}</b><span class="muted" style="display:block">${esc(c.cat)} · ${c.members.length} a‘zo · ${ACCESS[c.access]}</span></span>
       <button class="btn ${c.pending.includes(u.id) ? 'ghost' : 'ink'}" style="height:38px;font-size:13px;border-radius:999px" data-act="join" data-id="${c.id}" ${c.pending.includes(u.id) ? 'disabled' : ''}>${c.pending.includes(u.id) ? 'So‘rov yuborildi' : c.access === 'ask' ? 'So‘rov yuborish' : 'Qo‘shilish'}</button></div>`).join('') || '<p class="muted">Hozircha boshqa ochiq guruh yo‘q. Birinchisini siz oching!</p><button class="btn acc" style="border-radius:999px;margin:4px auto 0;display:flex" data-act="newgroup">+ Guruh ochish</button>'}
   `; }
+  if (!DESK.matches) { const T2 = (k, l, href) => `<a href="${href}" data-link class="ch2-tab${tab === k ? ' on' : ''}" role="tab" aria-selected="${tab === k}">${l}</a>`;
+    return `<div class="shell ch2"><header class="ch2-top"><div class="ch2-hrow"><h1>Chatlar</h1><button class="ibtn ch2-new" data-act="newgroup" aria-label="Yangi guruh"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-6"/><path d="M18.5 2.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z"/></svg></button></div>
+      <label class="ch2-q"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="sr">Chatlarni qidirish</span><input id="chq" type="search" placeholder="Qidirish" autocomplete="off"></label>
+      <div class="ch2-tabs" role="tablist" aria-label="Chat turlari">${T2('all', 'Barchasi', '/chat')}${T2('dm', 'Shaxsiy', '/shaxsiy')}${T2('grp', 'Guruhlar', '/guruhlar')}</div></header>
+      <div class="pad ch2-list">${list.map(chatRow).join('') || empty}${tab !== 'grp' ? `<div class="ch2-extra">${savedRow}${jlRow}</div>` : ''}${catalog}</div>${dock('chats')}</div>`; }
   return `<div class="shell">${header(`<div class="row" style="justify-content:space-between;margin-top:12px"><div><div class="title-h" style="margin:0">Chat</div><div class="sub-h">${g + d ? (g + d) + ' ta yangi xabar' : 'Hamma suhbatlar shu yerda'}</div></div><button class="btn ch-new" data-act="newgroup">+ Guruh</button></div>${tabs}`)}
   <div class="pad stack"><div class="card" style="padding:4px 16px">${tab !== 'grp' ? savedRow + jlRow : ''}${list.map(chatRow).join('') || empty}</div>${catalog}</div>${dock('chats')}</div>`;
 }
+// 🔍 Chatlar ro'yxatida qidirish (telefonda, faqat shu ro'yxat ichida — serverga so'rov yo'q)
+document.addEventListener('input', e => { if (e.target.id !== 'chq') return; const v = e.target.value.trim().toLowerCase();
+  document.querySelectorAll('.ch2-list .ch2-row').forEach(r => { r.hidden = !!v && !(r.dataset.nm || '').includes(v) && !r.textContent.toLowerCase().includes(v); });
+  const x = document.querySelector('.ch2-extra'); if (x) x.hidden = !!v; });
 /* chat: Telegram uslubidagi funksiyalar */
 let CH = { cid: null, reply: null, edit: null, q: '', search: false };
 // ⚡ v1.86.3: soat formatlovchisi bir marta yaratiladi (har xabarda yangisini yaratish chat ochilishini sekinlatardi)
@@ -2995,11 +3075,21 @@ function anBody() {
   const L = AN.tab === 'in' ? AN.inn : AN.out;
   if (L === false) return nil('⚙️', 'Yuklab bo‘lmadi', 'Internetni tekshirib, qayta urinib ko‘ring.', '<button class="btn acc" data-act="anre">Qayta yuklash</button>');
   if (!L) return '<div class="an-sk"></div><div class="an-sk"></div>';
-  if (AN.tab === 'in') return L.map(m => `<article class="card an-m${m.nw ? ' nw' : ''}" data-id="${m.id}"><div class="an-mh"><span>${e3('🎭', 26)}</span><b>Anonim</b><i>${ago(m.t)}</i><button class="gp-b" data-act="anmenu" data-id="${m.id}" aria-label="Amallar">${GI('dots', 20)}</button></div><p class="an-q">${esc(m.q)}</p>${m.a ? `<div class="an-a"><small>Javobingiz · profilingizda ko‘rinadi</small>${esc(m.a)}</div>` : `<form class="an-f" data-form="anans" data-id="${m.id}"><div class="an-in"><textarea rows="1" maxlength="500" placeholder="Ochiq javob yozing…" aria-label="Javob"></textarea><button class="an-go" aria-label="Javobni joylash">${GI('send', 20)}</button></div></form>`}</article>`).join('') || nil('🎭', 'Hali xabar yo‘q', 'Havolangizni Instagram yoki Telegram’ga qo‘ying: odamlar sizga ismini aytmasdan yozadi.', '<button class="btn acc" data-act="anshare">Havolani ulashish</button>');
+  if (AN.tab === 'in') return L.map(m => `<article class="card an-m${m.nw ? ' nw' : ''}" data-id="${m.id}"><div class="an-mh"><span>${e3('🎭', 26)}</span><b>Anonim</b><i>${ago(m.t)}</i><button class="gp-b" data-act="anmenu" data-id="${m.id}" aria-label="Amallar">${GI('dots', 20)}</button></div><p class="an-q">${esc(m.q)}</p>${m.a ? `<div class="an-a"><small>Javobingiz · profilingizda ko‘rinadi</small>${esc(m.a)}</div>` : `${!DESK.matches ? `<button type="button" class="an-rep" data-act="anopen" aria-label="Javob berish"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v4"/></svg>Javob berish</button>` : ''}<form class="an-f" data-form="anans" data-id="${m.id}"><div class="an-in"><textarea rows="1" maxlength="500" placeholder="Ochiq javob yozing…" aria-label="Javob"></textarea><button class="an-go" aria-label="Javobni joylash">${GI('send', 20)}</button></div></form>`}</article>`).join('') || nil('🎭', 'Hali xabar yo‘q', 'Havolangizni Instagram yoki Telegram’ga qo‘ying: odamlar sizga ismini aytmasdan yozadi.', '<button class="btn acc" data-act="anshare">Havolani ulashish</button>');
   return L.map(m => { const w = user(m.to); return `<article class="card an-m" data-id="${m.id}"><div class="an-mh"><a href="/@${esc(w.u)}" data-link>${avatar(w, 28)}</a><b>${esc(w.name)}</b><i>${ago(m.t)}</i><button class="gp-b" data-act="andel" data-out="1" data-id="${m.id}" aria-label="Ro‘yxatimdan o‘chirish">${GI('x', 20)}</button></div><p class="an-q">${esc(m.q)}</p>${m.a ? `<div class="an-a"><small>${esc(w.name.split(' ')[0])} javobi</small>${esc(m.a)}</div>` : '<small class="muted">Hali javob yo‘q</small>'}</article>`; }).join('') || nil('💬', 'Hali savol bermagansiz', 'Biror do‘stingizni tanlab, ismingizsiz savol bering.', '<button class="btn acc" data-act="antab" data-t="ask">Savol berish</button>');
 }
 function anonPage() {
   const S = SESSION || {}, ps = pushState(), T = [['in', 'Kelganlar'], ['ask', 'Savol berish'], ['out', 'Yuborilgan']];
+  // 📱 v1.87: telefonda — Kelgan / Yuborilgan, kartalarda "Javob berish", pastda katta "+ Savol berish"
+  if (!DESK.matches) { const T2 = [['in', 'Kelgan'], ['out', 'Yuborilgan']], ask = AN.tab === 'ask';
+    return `<div class="shell an2"><header class="an2-top"><button class="ibtn" data-act="${ask ? 'antab" data-t="in' : 'back'}" aria-label="Orqaga">${I.back}</button><span class="an2-t"><svg width="30" height="20" viewBox="0 0 30 20" aria-hidden="true"><path fill="#FF6A1A" d="M2 3c4-2 8-1 13 2 5-3 9-4 13-2 1 6-1 12-6 14-3 1-5-1-7-4-2 3-4 5-7 4C3 15 1 9 2 3Zm6 4c-2 0-3 1-3 2 2 1 4 1 6-1-1-1-2-1-3-1Zm14 0c-1 0-2 0-3 1 2 2 4 2 6 1 0-1-1-2-3-2Z"/></svg><b>${ask ? 'Savol berish' : 'Anonim'}</b></span><span style="width:40px"></span></header>
+      <div class="pad stack">${ask ? `<input class="inp" id="an-s" placeholder="Ism yoki username" aria-label="Odam qidirish" autocomplete="off" value="${esc(AN.q)}">` : `<div class="an2-seg" role="tablist">${T2.map(([k, l]) => `<button role="tab" class="${AN.tab === k ? 'on' : ''}" aria-selected="${AN.tab === k}" data-act="antab" data-t="${k}">${l}</button>`).join('')}</div>`}
+      <div id="an-body" class="stack">${anBody()}</div>
+      ${ask ? '' : `<button class="btn acc full an2-ask" data-act="antab" data-t="ask"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Savol berish</button>
+      <div class="an2-set"><button class="an2-row" data-act="anshare">${GI('share', 20)}<span><b>Havolani ulashish</b><small>Kim yozgani sir qoladi</small></span></button>
+        ${ps === 'off' || ps === 'ios' ? `<button class="an2-row" data-act="pushon">${GI('bell', 20)}<span><b>Telefonga xabar kelsin</b><small>${ps === 'ios' ? 'iPhone’da avval ilovani ekranga o‘rnating' : 'Anonim xabar kelganda darhol bilasiz'}</small></span></button>` : ''}
+        <div class="an2-row"><span style="flex:1"><b>Anonim xabar qabul qilish</b><small>${S.anonOff ? 'O‘chiq' : 'Yoqilgan'}</small></span><button class="switch${S.anonOff ? '' : ' on'}" data-act="anset" role="switch" aria-checked="${!S.anonOff}" aria-label="Anonim xabar qabul qilish"><i></i></button></div></div>`}
+      </div>${dock('anon')}</div>`; }
   return `<div class="shell">${backBar('Anonim savollar')}<div class="pad stack">
     <section class="card an-hero">${e3('🎭', 118, 'an-3d')}<b class="an-t">Menga anonim savol bering</b><span class="an-s">Havolani ulashing, kim yozgani sir qoladi</span><button class="btn an-lg" data-act="anshare">${GI('share', 20)} Havolani ulashish</button></section>
     ${ps === 'off' || ps === 'ios' ? `<button class="card an-push" data-act="pushon">${e3('🔔', 40)}<span><b>Telefonga xabar kelsin</b><small>${ps === 'ios' ? 'iPhone’da avval ilovani ekranga o‘rnating' : 'Anonim xabar kelganda darhol bilasiz'}</small></span><span class="an-ask">Yoqish</span></button>` : ''}
@@ -3018,11 +3108,13 @@ async function qaLoad(id) {
 function pfBody(p, L, pin) {
   if (PF.tab === 'qa') { const c = AN.qa[p.id], own = me() && me().id === p.id; if (!me()) return '<p class="gp-nil">Savollarni ko‘rish uchun kiring</p>'; if (!c) { setTimeout(() => qaLoad(p.id)); return '<div class="an-sk" style="margin-top:14px"></div>'; }
     return c.rows.map(m => `<article class="card an-m" style="margin-top:12px"><div class="an-mh"><span>${e3('🎭', 26)}</span><b>Anonim savol</b><i>${ago(m.t)}</i>${own ? `<button class="gp-b" data-act="anmenu" data-id="${m.id}" aria-label="Amallar">${GI('dots', 20)}</button>` : ''}</div><p class="an-q">${esc(m.q)}</p><div class="an-a"><small>${esc(p.name.split(' ')[0])} javobi</small>${esc(m.a)}</div></article>`).join('') || `<p class="gp-nil">${own ? 'Anonim savollarga javob bersangiz, shu yerda chiqadi. Ularni faqat siz va savolni yozgan odam ko‘radi' : 'Hali javob berilgan savol yo‘q'}</p>`; }
+  if (PF.tab === 'gifts') { const c = loadGifts(p.id); return c && c.list && c.list.length ? `<div class="g-gridm">${c.list.map(x => `<button class="g-mini" style="--glow:${GIFT_GLOW[x.k] || '#333'};--gl:${giftLight(x)}" data-act="giftown" data-u="${p.id}" data-id="${x.id}" aria-label="${esc((GIFTS[x.k] || {}).n || 'Sovg‘a')} #${x.s}">${giftArt(x.k, x.m, 64)}<span>${esc((GIFTS[x.k] || {}).n || '')}</span></button>`).join('')}</div>` : `<p class="gp-nil">Hali sovg‘a yo‘q${me() && me().id !== p.id ? ` · <a href="/sovgalar" data-link>Sovg‘a qilish</a>` : ''}</p>`; }
   if (PF.tab === 'media') { const M = L.filter(x => x.img && !x.lahza).flatMap(x => x.img2 ? [[x, 1], [x, 2]] : [[x, 1]]); return M.length ? `<div class="gp-grid">${M.map(([x, n]) => `<button data-act="viewpimg" data-id="${x.id}"${n === 2 ? ' data-n="2"' : ''} aria-label="Rasmni ochish"><img src="${esc(n === 2 ? x.img2 : x.img)}" alt="" loading="lazy"></button>`).join('')}</div>` : '<p class="gp-nil">Hali rasm yo‘q</p>'; }
   const R = L.filter(x => x !== pin), cut = SHOW_ALL ? R : R.slice(0, 12);
   return (pin ? `<div class="pin-lbl">📌 Qadalgan post</div>${postCard(pin)}` : '') + cut.map(x => postCard(x)).join('') + (R.length > cut.length ? `<button class="btn ghost full" style="margin-top:14px" data-act="allposts">Yana ${R.length - cut.length} ta post</button>` : '') || '<p class="gp-nil">Hali post yo‘q</p>';
 }
 function pfTab(t) {
+  if (t === 'arch') return go('/arxiv');
   if (PF.tab === t) return; PF.tab = t; const p = byName(PF.u), b = $('#pf-body'); if (!p || !b) return;
   document.querySelectorAll('.pf-tabs button').forEach(x => { const on = x.dataset.t === t; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); }); gpInd();
   b.innerHTML = pfBody(p, DB.posts.filter(x => (x.uid === p.id || x.co === p.id) && alive(x)).sort((a, c) => c.t - a.t), p.star && p.pin && DB.posts.find(x => x.id === p.pin));
@@ -3050,7 +3142,7 @@ function profile(name) {
   const pAv = s => ownr ? avatar({ ...p, _in: 1 }, s) : avatar(p, s);
   return `<div class="shell pm3${hasCover ? ' pm3-cv' : ''}${ownr ? ' pm-own' : ' pm4'}">
     <div class="phead${!ownr && me() && GOWN[p.id] && GOWN[p.id].list && GOWN[p.id].list.length ? ' has-g' : ''}" style="${!ownr && p.star && p.cover ? coverCss(p.cover) : ''}">${ownr ? '<span class="po-lbl" aria-hidden="true">LAHZAM · OWNER</span>' : giftCover(p)}<button class="ibtn" data-act="back" aria-label="Orqaga">${I.back}</button>
-      ${own ? `<div class="row" style="gap:6px"><button class="ibtn" data-act="proflink" aria-label="Profil havolasi">🔗</button><button class="ibtn" data-act="qr" aria-label="QR kod"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></button><button class="ibtn" data-act="logoutask" aria-label="Akkauntdan chiqish"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l5-5-5-5M15 12H4"/></svg></button><a href="/sozlamalar" data-link class="ibtn" aria-label="Sozlamalar">${I.gear}</a></div>` : ''}</div>
+      ${own ? `<div class="row" style="gap:6px"><button class="ibtn pf-gear" data-act="topmenu" aria-label="Boshqa: sozlamalar, reyting, o‘yinlar${unreadUpdates() ? ', ' + unreadUpdates() + ' ta yangilik' : ''}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>${unreadUpdates() ? '<i class="pf-gdot" aria-hidden="true"></i>' : ''}</button><button class="ibtn" data-act="proflink" aria-label="Profil havolasi">🔗</button><button class="ibtn" data-act="qr" aria-label="QR kod"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></button><button class="ibtn" data-act="logoutask" aria-label="Akkauntdan chiqish"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l5-5-5-5M15 12H4"/></svg></button><a href="/sozlamalar" data-link class="ibtn" aria-label="Sozlamalar">${I.gear}</a></div>` : ''}</div>
     <div class="pmain">${ownr ? '<div class="po-top">' : ''}<span class="pav${ownr || hasCover ? '' : ' orb'}">${own ? `<span class="av-edit">${p.photo ? `<button class="av-open" data-act="avview" data-src="${esc(p.photo)}" data-n="${esc(p.name)}" aria-label="Profil rasmini ochish">${pAv(112)}</button>` : `<button class="av-open" data-act="editprofile" aria-label="Profil rasmini qo‘yish">${pAv(112)}</button>`}<button class="cam" data-act="editprofile" aria-label="Profil rasmini almashtirish">📷</button></span>`
       : p.photo ? `<button class="av-open" data-act="avview" data-src="${esc(p.photo)}" data-n="${esc(p.name)}" aria-label="Profil rasmini ochish">${pAv(112)}</button>` : pAv(112)}</span>
 ${ownr ? '<span class="po-pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>LAHZAM ASOSCHISI</span></div>' : ''}
@@ -3065,17 +3157,18 @@ ${ownr ? '<span class="po-pill"><svg width="14" height="14" viewBox="0 0 24 24" 
 
       ${own && (!p.bio || !p.photo) ? `<button class="link-btn" style="margin-top:8px" data-act="editprofile">+ ${!p.photo ? 'Rasm' : ''}${!p.photo && !p.bio ? ' va ' : ''}${!p.bio ? 'bio' : ''} qo‘shish</button>` : ''}
       ${p.blocked ? '<span class="tag red" style="margin-top:8px">Bloklangan</span>' : ''}</div>
-    <div class="stats">
+    ${!DESK.matches ? `<div class="stats st3"><div class="stat"><b>${fmt(myPosts.length)}</b><span>Postlar</span></div><button class="stat" data-act="follist" data-id="${p.id}" data-v="fl"><b>${fmt(fl.length)}</b><span>Obunachi</span></button><button class="stat" data-act="follist" data-id="${p.id}" data-v="fw"><b>${fmt(fw.length)}</b><span>Obuna</span></button></div>` : `    <div class="stats">
       <button class="stat" data-act="follist" data-id="${p.id}" data-v="fl"><b>${fmt(fl.length)}</b><span>kuzatuvchi</span></button><button class="stat" data-act="follist" data-id="${p.id}" data-v="fw"><b>${fmt(fw.length)}</b><span>kuzatmoqda</span></button>
-      <div class="stat"><b>${myPosts.length}</b><span>post</span></div><div class="stat" title="Guruhlarda ⭐ Foydali bosgan turli odamlar soni"><b>⭐ ${foydaliCount(p.id)}</b><span>foydali</span></div></div>
+      <div class="stat"><b>${myPosts.length}</b><span>post</span></div><div class="stat" title="Guruhlarda ⭐ Foydali bosgan turli odamlar soni"><b>⭐ ${foydaliCount(p.id)}</b><span>foydali</span></div></div>`}
     <div class="row pf-act" style="gap:8px;margin:12px 16px 0">
       ${own ? `<button class="btn acc" style="flex:1" data-act="editprofile">Profilni tahrirlash</button><button class="btn ghost pm3-sq" data-act="proflink" aria-label="Profil havolasini ulashish"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/></svg></button>` : followBtn}
       ${!own ? `<button class="btn ink pf-msg" style="flex:1" data-act="dm" data-id="${p.id}">Xabar yozish</button>` : ''}
       ${!own && u && !p.system ? `<button class="btn ghost ct-btn${p.cn ? ' on' : ''}" data-act="contact" data-id="${p.id}" aria-label="${p.cn ? 'Kontaktni tahrirlash' : 'Kontaktga saqlash'}" title="${p.cn ? 'Kontaktni tahrirlash' : 'Kontaktga saqlash'}">${GI(p.cn ? 'pen' : 'add', 22)}</button>` : ''}</div>
+    ${!DESK.matches ? giftRowM(p) : ''}
     ${isAdmin() && !own ? `<div class="row" style="gap:8px;margin:8px 16px 0"><button class="btn ghost" style="flex:1;height:42px;font-size:14px" data-act="adm-block" data-u="${p.id}">${p.blocked ? 'Blokdan chiqarish' : 'Bloklash'}</button><button class="btn ghost" style="flex:1;height:42px;font-size:14px;color:var(--danger)" data-act="adm-del" data-u="${p.id}">O‘chirish</button></div>` : ''}
     <div class="pad stack">
-      ${own ? anEntry() + suggestCard() : anCard(p)}
-      <div class="gp-tabs pf-tabs" role="tablist"><i></i>${[['post', 'Postlar'], ['media', 'Rasmlar'], ...(own ? [['qa', 'Savollar']] : [])].map(([k, l]) => `<button role="tab" class="${PF.tab === k ? 'on' : ''}" aria-selected="${PF.tab === k}" data-act="pftab" data-t="${k}">${l}</button>`).join('')}</div>
+      ${own ? (DESK.matches ? anEntry() + suggestCard() : '') : anCard(p)}
+      <div class="gp-tabs pf-tabs" role="tablist"><i></i>${(!DESK.matches ? [['post', 'Postlar'], own ? ['arch', 'Arxiv'] : ['media', 'Rasmlar'], ['gifts', 'Sovg‘alar']] : [['post', 'Postlar'], ['media', 'Rasmlar'], ...(own ? [['qa', 'Savollar']] : [])]).map(([k, l]) => `<button role="tab" class="${PF.tab === k ? 'on' : ''}" aria-selected="${PF.tab === k}" data-act="pftab" data-t="${k}">${l}</button>`).join('')}</div>
       <div id="pf-body" class="stack" style="gap:0">${pfBody(p, myPosts, pinP)}</div>
     </div>${u ? dock(own ? 'profile' : '') : ''}</div>`;
 }
@@ -4185,7 +4278,7 @@ document.addEventListener('click', async e => {
       sheet(`<h2>Boshqa</h2><a href="/plus" data-link class="plus-row"><span class="plus-ic">✦</span><span style="flex:1"><b>Lahzam+</b><span style="display:block;font-size:13px;opacity:.8">${me() && me().star ? 'Faol · imkoniyatlar' : 'Boost, bio’da havola va boshqalar'}</span></span>›</a><a href="/anonim" data-link class="an-row">${e3('🎭', 40)}<span style="flex:1"><b>Anonim savollar</b><span style="display:block;font-size:13px;opacity:.8">${anNew() ? anNew() + ' ta yangi xabar' : 'Ismingizsiz so‘rang yoki savol oling'}</span></span>›</a><a href="/sovgalar" data-link class="gift-row"><span class="plus-ic">${e3('🎁', 30)}</span><span style="flex:1"><b>Sovg‘alar do‘koni</b><span class="muted" style="display:block;font-size:13px">Kolleksion, soni cheklangan · hammasi 5 000 so‘m</span></span>›</a><div class="card" style="padding:4px 16px;margin-bottom:10px">
         <button class="li" style="width:100%;text-align:left" data-act="themes"><span class="perk-i">${e3(DB.theme === 'dark' ? '☀️' : '🌙', 34)}</span><span style="flex:1"><b>${DB.theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}</b></span></button>
         <button class="li" style="width:100%;text-align:left" data-act="script"><span class="perk-i" style="font-weight:800;font-size:14px">A/Я</span><span style="flex:1"><b>Yozuv: ${DB.script === 'cyr' ? 'Кирилл' : DB.script === 'lat' ? 'Lotin' : 'Asl holida'}</b><span class="muted" style="display:block;font-size:13px">Bosib almashtiring: Кирилл → Lotin → Asl</span></span></button></div>
-        <div class="card" style="padding:4px 16px">${li('/reyting', '🏆', 'Foydali reytingi', 'Haftaning foydalilari')}<button class="li" style="width:100%;text-align:left" data-act="qtop"><span class="perk-i">${e3('🔥', 34)}</span><span style="flex:1"><b>Faol obunachilar</b><span class="muted" style="display:block;font-size:13px">Kun savoli seriyalari</span></span>›</button>${li('/oyinlar', '🎮', 'O‘yinlar', 'Flappy, Tetris, 2048')}${li('/yangiliklar', '✨', 'Lahzam Updates')}${li('/sozlamalar', '⚙️', 'Sozlamalar')}</div>`); break;
+        <div class="card" style="padding:4px 16px">${me() ? `<button class="li" style="width:100%;text-align:left" data-act="invite"><span class="perk-i">${e3('💌', 34)}</span><span style="flex:1"><b>Do‘stlarni taklif qilish</b><span class="muted" style="display:block;font-size:13px">${Math.min(me().inv || 0, INV_GOAL)}/${INV_GOAL}</span></span>›</button>` : ''}${li('/reyting', '🏆', 'Foydali reytingi', 'Haftaning foydalilari')}<button class="li" style="width:100%;text-align:left" data-act="qtop"><span class="perk-i">${e3('🔥', 34)}</span><span style="flex:1"><b>Faol obunachilar</b><span class="muted" style="display:block;font-size:13px">Kun savoli seriyalari</span></span>›</button>${li('/oyinlar', '🎮', 'O‘yinlar', 'Flappy, Tetris, 2048')}${li('/yangiliklar', '✨', 'Lahzam Updates')}${li('/sozlamalar', '⚙️', 'Sozlamalar')}</div>`); break;
     }
     case 'admrefresh': { ADM.st = null; await sync(true); render(); toast('Yangilandi ✅'); break; }
     case 'install': if (DEFER) doInstall(); else showInstall(true); break;
@@ -4342,7 +4435,7 @@ document.addEventListener('click', async e => {
     case 'dmmenu': { const x = user(+id); if (!x) break; const on = iBlocked(x.id);
       sheet(`<h2>${esc(x.name)}</h2><p class="muted" style="margin:-6px 0 12px">@${esc(x.u)}</p><div class="card" style="padding:4px 16px">
         <a href="/@${esc(x.u)}" data-link class="li set-row"><span style="flex:1"><b>👤 Profilni ko‘rish</b></span>›</a>
-        ${el.dataset.c ? (() => { const cc = DB.chats.find(z => z.id === el.dataset.c); return cc ? `<button class="li set-row" style="width:100%;text-align:left" data-act="vanish" data-id="${cc.id}" aria-pressed="${!!cc.vanish}"><span style="flex:1"><b>⏳ Yo‘qoladigan xabarlar</b><span class="muted" style="display:block">${cc.vanish ? 'Yoqilgan · xabarlar 24 soatda o‘chadi' : 'O‘chiq'}</span></span></button>` : ''; })() : ''}
+        ${el.dataset.c ? (() => { const cc = DB.chats.find(z => z.id === el.dataset.c); return cc ? `<button class="li set-row" style="width:100%;text-align:left" data-act="mute" data-id="${cc.id}" aria-pressed="${!!cc.muted}"><span style="flex:1"><b>${cc.muted ? '🔔 Bildirishnomalarni yoqish' : '🔕 Ovozsiz qilish'}</b></span></button><button class="li set-row" style="width:100%;text-align:left" data-act="vanish" data-id="${cc.id}" aria-pressed="${!!cc.vanish}"><span style="flex:1"><b>⏳ Yo‘qoladigan xabarlar</b><span class="muted" style="display:block">${cc.vanish ? 'Yoqilgan · xabarlar 24 soatda o‘chadi' : 'O‘chiq'}</span></span></button>` : ''; })() : ''}
         <button class="li set-row" style="width:100%;text-align:left;${on ? '' : 'color:var(--danger)'}" data-act="block" data-id="${x.id}" data-v="${on ? 0 : 1}"><span style="flex:1"><b>${on ? '✅ Blokdan chiqarish' : '🚫 Bloklash'}</b><span class="muted" style="display:block">${on ? 'Yana yozisha olasiz' : 'U sizga shaxsiy xabar yoza olmaydi'}</span></span></button></div>`); break; }
     case 'block': { const x = user(+id); if (!x) break; const on = el.dataset.v === '1';
       if (on && !el.dataset.ok) { sheet(`<div style="text-align:center">${avatar(x, 64)}<h3 style="margin:10px 0 4px">${esc(x.name)}ni bloklaysizmi?</h3><p class="muted" style="margin:0 0 14px">U sizga shaxsiy xabar yoza olmaydi va siz ham unga yoza olmaysiz. Bloklaganingiz haqida unga xabar berilmaydi. Istalgan vaqtda blokdan chiqarishingiz mumkin.</p>
@@ -4433,7 +4526,8 @@ document.addEventListener('click', async e => {
         <div class="stack" style="gap:8px;margin-top:12px"><button class="btn acc full" data-act="copy" data-text="${esc(url)}">📋 Havolani nusxalash</button><button class="btn ghost full" data-act="shareprof">📤 Ulashish</button>
         <p class="muted" style="margin:0;font-size:13px;text-align:center">Instagram, Telegram bio yoki istalgan joyga qo‘ying: bosgan odam profilingizni ko‘radi va Lahzam’ga qo‘shiladi ✨</p></div>`); break; }
     case 'shareprof': { const url = location.origin + '/@' + u.u; try { if (navigator.share) await navigator.share({ title: u.name + ' · Lahzam', text: 'Meni Lahzam’da kuzating 👋', url }); else { await navigator.clipboard.writeText(url); toast('Havola nusxalandi 💌'); } } catch (err) {} break; }
-    case 'mute': { const c = DB.chats.find(x => x.id === id); if (!c) break; c.muted = !c.muted; render(); toast(c.muted ? '🔕 Bildirishnomalar o‘chirildi' : '🔔 Bildirishnomalar yoqildi'); server({ t: 'mute', chat: id, on: c.muted }); break; }
+    case 'anopen': { const a = el.closest('.an-m'); if (!a) break; a.classList.add('an-open'); const t = a.querySelector('.an-f textarea'); t && t.focus(); break; }
+    case 'mute': { const c = DB.chats.find(x => x.id === id); if (!c) break; c.muted = !c.muted; if (el.closest('.sheet')) closeSheet(); render(); toast(c.muted ? '🔕 Bildirishnomalar o‘chirildi' : '🔔 Bildirishnomalar yoqildi'); server({ t: 'mute', chat: id, on: c.muted }); break; }
     case 'lzopen': { LZ.q = lzGroups(); LZ.ui = Math.max(0, LZ.q.findIndex(g => g.uid === +id || String(g.uid) === id)); const g = LZ.q[LZ.ui]; LZ.pi = Math.max(0, g ? g.ps.findIndex(p => !LZ.seen.has(p.id)) : 0); lzShow(); break; }
     case 'lznext': lzNext(); break;
     case 'lzprev': lzPrev(); break;
@@ -4582,7 +4676,7 @@ document.addEventListener('submit', async e => {
     const m = (AN.inn || []).find(x => x.id === id); if (m) { m.a = v; m.nw = undefined; } delete AN.qa[u.id]; anPaint(); toast('Javob profilingizda chiqdi'); return;
   }
   if (kind === 'qans') {
-    const v = ((f.querySelector('input') || {}).value || '').trim(); if (v.length < 2) return toast('Javob juda qisqa');
+    const v = ((f.querySelector('input,textarea') || {}).value || '').trim(); if (v.length < 2) return toast('Javob juda qisqa');
     DB.daily = [{ id: 'qtmp', uid: u.id, text: v, t: now(), likes: 0 }, ...(DB.daily || [])]; if (f.closest('.sheet')) closeSheet(); render();
     server({ t: 'qans', text: v }).then(r => { if (!r || !r.ok) return; if (r.up) streakPop(r.streak, r.lost); else toast('Javobingiz yangilandi ✨'); }); return;
   }
