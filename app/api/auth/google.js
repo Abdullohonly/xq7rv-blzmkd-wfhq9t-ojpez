@@ -21,10 +21,17 @@ async function tryLink(req, db, g) {
 // POST /api/auth/google { credential } — Google bilan kirish yoki ro'yxatdan o'tishni boshlash
 export default async function handler(req, res) {
   if (res && !res.req) res.req = req; // send() yozishni aniqlashi uchun (kesh versiyasi)
+  // 🔁 v1.87.2: Google endi GET bilan qaytaradi (id_token manzilning # qismida). Chrome Android'da boshqa saytdan kelgan POST
+  // ba'zan ERR_QUIC_PROTOCOL_ERROR bilan yiqilardi (POST qayta yuborilmaydi). GET esa xato bo'lsa o'zi qayta urinadi.
+  // Bu yerdan bosh sahifaga yo'naltiramiz — brauzer # qismini o'zi olib o'tadi, ilova tokenni o'z sahifasidan yuboradi.
+  if (req.method === 'GET' || req.method === 'HEAD') { res.statusCode = 303; res.setHeader('Location', '/?gf=1'); res.setHeader('Cache-Control', 'no-store'); return res.end(); }
   if (!onlyMethod(req, res, 'POST')) return;
   // 🔗 Oddiy havola orqali kirish: Google id_token'ni shu manzilga form_post qiladi (Google skripti yuklanmaydi — tezroq).
   // Himoya: id_token ichidagi nonce brauzerdagi lz_gn cookie bilan bir xil bo'lishi shart (begona sayt kirgizib qo'ya olmaydi).
-  if (req.body && typeof req.body.id_token === 'string' && !req.body.credential) return linkFlow(req, res);
+  if (req.body && typeof req.body.id_token === 'string' && !req.body.credential) {
+    if (req.body.fm) { if (!sameOrigin(req)) return send(res, 403, { error: 'origin' }); res._fm = true; }
+    return linkFlow(req, res);
+  }
   if (req.body && req.body.linkStart) { // 📧 Sozlamalar → Gmail ulash: Google'ga ketishdan oldin
     if (!sameOrigin(req)) return send(res, 403, { error: 'origin' });
     const me = await currentUser(req).catch(() => null);
@@ -65,6 +72,7 @@ function back(res, data, cookies = []) {
   const h = Buffer.from(JSON.stringify(data)).toString('base64url');
   res.setHeader('Set-Cookie', [...cookies, `${GN}=; Path=/api/auth; Secure; SameSite=None; Max-Age=0`]);
   res.setHeader('Cache-Control', 'no-store');
+  if (res._fm) { res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.statusCode = 200; return res.end(JSON.stringify({ g: h })); } // ilova o'zi yuborgan (fetch)
   res.statusCode = 303; res.setHeader('Location', '/#g=' + h); res.end();
 }
 async function linkFlow(req, res) {

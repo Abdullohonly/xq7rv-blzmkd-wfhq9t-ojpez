@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const KEY = 'lahzam_db_v2';
-const VERSION = '1.87.1'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
+const VERSION = '1.87.2'; // har yangilanishda oshadi: kichik tuzatish → 1.0.x, yangi funksiya → 1.x.0
 /* 🔗 Taklif havolasi: ?ref=username — ro'yxatdan o'tguncha telefonda saqlanadi */
 try { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[a-z0-9_.]{3,32}$/i.test(r)) { localStorage.setItem('lz_ref', r.toLowerCase()); history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
 // 📱 iPhone: yozish maydoniga bosilganda sayt kattalashib (zoom) qolmasin — Safari bunda baribir barmoq bilan kattalashtirishga ruxsat beradi
@@ -2475,7 +2475,7 @@ function gHref() {
   if (!GCFG) return '';
   if (!GNONCE) { try { GNONCE = sessionStorage.getItem('lz_gn'); } catch (e) {} if (!GNONCE) { GNONCE = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); try { sessionStorage.setItem('lz_gn', GNONCE); } catch (e) {} } }
   document.cookie = `lz_gn=${GNONCE}; Path=/api/auth; Max-Age=1800; SameSite=None; Secure`;
-  return 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: GCFG, redirect_uri: location.origin + '/api/auth/google', response_type: 'id_token', response_mode: 'form_post', scope: 'openid email profile', nonce: GNONCE, prompt: 'select_account' });
+  return 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: GCFG, redirect_uri: location.origin + '/api/auth/google', response_type: 'id_token', response_mode: 'fragment', scope: 'openid email profile', nonce: GNONCE, prompt: 'select_account' });
 }
 async function initGoogle() {
   if (!$('#glink')) return;
@@ -2486,9 +2486,20 @@ async function initGoogle() {
 }
 // Google'dan qaytganda: /#g=… (kirdi / username tanlash / xato)
 let G_WELCOME = null;
+// 🔁 v1.87.2: Google id_token'ni manzilning # qismida qaytaradi (GET) — shu sahifadan serverga yuboramiz, keyin #g= yo'li bilan davom etadi
+(() => {
+  if (!/[?&]gf=1/.test(location.search) && !/^#(id_token|error)=/.test(location.hash)) return;
+  const q = new URLSearchParams(location.hash.slice(1)), tok = q.get('id_token');
+  history.replaceState(null, '', location.pathname);
+  if (!tok) { if (q.get('error') && q.get('error') !== 'access_denied') setTimeout(() => toast('Google bilan kirib bo‘lmadi, qayta urinib ko‘ring', true), 400); return; }
+  const send = n => fetch('/api/auth/google', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_token: tok, fm: 1 }) })
+    .then(r => r.json()).then(d => { if (d && d.g) location.replace('/?g#g=' + d.g); else throw 0; })
+    .catch(() => { if (n < 2) setTimeout(() => send(n + 1), 900 * (n + 1)); else setTimeout(() => toast('Internet sekin — Google bilan qayta kirib ko‘ring', true), 300); });
+  send(0);
+})();
 (() => {
   const m = /^#g=([\w-]+)/.exec(location.hash); if (!m) return;
-  history.replaceState(null, '', location.pathname + location.search);
+  history.replaceState(null, '', location.pathname + (location.search === '?g' ? '' : location.search));
   let d; try { d = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), ch => ch.charCodeAt(0)))); } catch (e) { return; }
   try { sessionStorage.removeItem('lz_gn'); } catch (e) {}
   if (d.err) setTimeout(() => toast(d.err, true), 400);
